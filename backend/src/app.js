@@ -2,9 +2,13 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 
+const errorMiddleware = require("./middleware/errorMiddleware");
+
 const app = express();
 
 app.use(helmet());
+
+app.use(errorMiddleware);
 
 app.use(
   cors({
@@ -22,5 +26,15 @@ app.get("/", (req, res) => {
     message: "Watch Strap E-Commerce Platform API is running",
   });
 });
+
+app.get("/api/health", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Watch Strap API is healthy",
+    timestamp: new Date().toISOString(),
+  });
+});
+
+
 
 module.exports = app;
