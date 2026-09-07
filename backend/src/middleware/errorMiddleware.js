@@ -6,8 +6,8 @@ const errorMiddleware = (err, req, res, next) => {
     message: err.message || "Internal Server Error",
   };
 
-  if (process.env.NODE_ENV === "development") {
-    response.stack = err.stack;
+  if (err.errors && typeof err.errors === "object") {
+    response.errors = err.errors;
   }
 
   res.status(statusCode).json(response);

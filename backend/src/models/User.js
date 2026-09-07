@@ -70,18 +70,14 @@ const UserSchema = new mongoose.Schema(
  * This prevents an already hashed password from being hashed again
  * during unrelated user updates.
  */
-UserSchema.pre("save", async function (next) {
+UserSchema.pre("save", async function () {
   if (!this.isModified("password")) {
-    return next();
+    return;
   }
 
   const saltRounds = 12;
-
   this.password = await bcrypt.hash(this.password, saltRounds);
-
-  next();
 });
-
 /**
  * Compare a plain-text password with the stored password hash.
  *
