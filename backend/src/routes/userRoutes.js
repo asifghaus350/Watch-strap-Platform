@@ -1,3 +1,4 @@
+const validateRequest = require("../middleware/validateRequest");
 const express = require("express");
 
 const userController = require("../controllers/userController");
@@ -38,4 +39,12 @@ router.put(
   userController.updateUserStatus
 );
 
+router.post("/", userValidator, validateRequest, userController.createUser);
+
+router.put(
+  "/:id",
+  userValidator,
+  validateRequest,
+  userController.updateUser
+);
 module.exports = router;

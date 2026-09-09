@@ -4,6 +4,14 @@ const helmet = require("helmet");
 
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
+
+const categoryRoutes = require("./routes/categoryRoutes");
+const collectionRoutes = require("./routes/collectionRoutes");
+const materialRoutes = require("./routes/materialRoutes");
+const colorRoutes = require("./routes/colorRoutes");
+const productRoutes = require("./routes/productRoutes");
+const productVariantRoutes = require("./routes/productVariantRoutes");
+
 const errorMiddleware = require("./middleware/errorMiddleware");
 
 const app = express();
@@ -40,6 +48,14 @@ app.use("/api/auth", authRoutes);
 
 // User management routes
 app.use("/api/users", userRoutes);
+
+// Catalog routes
+app.use("/api/categories", categoryRoutes);
+app.use("/api/collections", collectionRoutes);
+app.use("/api/materials", materialRoutes);
+app.use("/api/colors", colorRoutes);
+app.use("/api/products", productRoutes);
+app.use("/api/product-variants", productVariantRoutes);
 
 // Centralized error handling
 app.use(errorMiddleware);

@@ -1,3 +1,4 @@
+const validateRequest = require("../middleware/validateRequest");
 const express = require("express");
 
 const authController = require("../controllers/authController");
@@ -78,6 +79,16 @@ router.put(
   authMiddleware,
   validateChangePassword,
   authController.changePassword
+);
+
+
+router.post("/", authValidator, validateRequest, authController.createAuth);
+
+router.put(
+  "/:id",
+  authValidator,
+  validateRequest,
+  authController.updateAuth
 );
 
 module.exports = router;
