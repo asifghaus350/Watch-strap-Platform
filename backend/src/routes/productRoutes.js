@@ -1,14 +1,15 @@
-const validateRequest = require("../middleware/validateRequest");
 const express = require("express");
 
 const productController = require("../controllers/productController");
 const productValidator = require("../validators/productValidator");
+const validateRequest = require("../middleware/validateRequest");
 
 const router = express.Router();
 
 router.post(
   "/",
   productValidator,
+  validateRequest,
   productController.createProduct
 );
 
@@ -30,21 +31,13 @@ router.get(
 router.put(
   "/:id",
   productValidator,
+  validateRequest,
   productController.updateProduct
 );
 
 router.patch(
   "/:id/deactivate",
   productController.deactivateProduct
-);
-
-router.post("/", productValidator, validateRequest, productController.createProduct);
-
-router.put(
-  "/:id",
-  productValidator,
-  validateRequest,
-  productController.updateProduct
 );
 
 module.exports = router;
