@@ -14,6 +14,13 @@ const productVariantRoutes = require("./routes/productVariantRoutes");
 
 const errorMiddleware = require("./middleware/errorMiddleware");
 
+const watchBrandRoutes = require("./routes/watchBrandRoutes");
+
+const watchModelRoutes = require("./routes/watchModelRoutes");
+
+const compatibilityRoutes = require("./routes/compatibilityRoutes");
+
+
 const app = express();
 
 app.use(helmet());
@@ -56,8 +63,13 @@ app.use("/api/materials", materialRoutes);
 app.use("/api/colors", colorRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/product-variants", productVariantRoutes);
+app.use("/api/watch-models", watchModelRoutes);
+app.use("/api/compatibility", compatibilityRoutes);
 
 // Centralized error handling
 app.use(errorMiddleware);
+
+// Watch Brand routes
+app.use("/api/watch-brands", watchBrandRoutes);
 
 module.exports = app;
