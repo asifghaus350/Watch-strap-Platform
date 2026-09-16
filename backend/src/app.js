@@ -63,6 +63,7 @@ app.use("/api/materials", materialRoutes);
 app.use("/api/colors", colorRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/product-variants", productVariantRoutes);
+app.use("/api/watch-brands", watchBrandRoutes);
 app.use("/api/watch-models", watchModelRoutes);
 app.use("/api/compatibility", compatibilityRoutes);
 

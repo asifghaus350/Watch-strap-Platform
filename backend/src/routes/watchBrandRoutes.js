@@ -7,11 +7,14 @@ const {
 
 const {
   getSeriesByBrand,
+  createSeriesForBrand,
 } = require("../controllers/watchSeriesController");
 
 const authMiddleware = require("../middleware/authMiddleware");
 const authorizeRoles = require("../middleware/roleMiddleware");
+
 const validateWatchBrand = require("../validators/watchBrandValidator");
+const validateWatchSeries = require("../validators/watchSeriesValidator");
 
 const router = express.Router();
 
@@ -28,6 +31,15 @@ router.post(
   authorizeRoles("admin"),
   validateWatchBrand,
   createWatchBrand
+);
+
+// Create watch series for a brand - Admin only
+router.post(
+  "/:id/series",
+  authMiddleware,
+  authorizeRoles("admin"),
+  validateWatchSeries,
+  createSeriesForBrand
 );
 
 module.exports = router;
