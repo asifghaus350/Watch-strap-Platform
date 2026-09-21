@@ -15,6 +15,26 @@ const getSizesByModel = async (req, res, next) => {
   }
 };
 
+const createSizeForModel = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const size = await watchSizeService.createSizeForModel(
+      id,
+      req.body
+    );
+
+    res.status(201).json({
+      success: true,
+      message: "Watch size created successfully",
+      data: size,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getSizesByModel,
+  createSizeForModel,
 };

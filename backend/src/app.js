@@ -20,6 +20,7 @@ const watchModelRoutes = require("./routes/watchModelRoutes");
 
 const compatibilityRoutes = require("./routes/compatibilityRoutes");
 
+const lugWidthRoutes = require("./routes/lugWidthRoutes");
 
 const app = express();
 
@@ -66,6 +67,7 @@ app.use("/api/product-variants", productVariantRoutes);
 app.use("/api/watch-brands", watchBrandRoutes);
 app.use("/api/watch-models", watchModelRoutes);
 app.use("/api/compatibility", compatibilityRoutes);
+app.use("/api/lug-widths", lugWidthRoutes);
 
 // Centralized error handling
 app.use(errorMiddleware);
