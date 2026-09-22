@@ -3,9 +3,11 @@ const compatibilityService = require("../services/compatibilityService");
 const createCompatibilityMapping = async (req, res, next) => {
   try {
     const mapping =
-      await compatibilityService.createCompatibilityMapping(req.body);
+      await compatibilityService.createCompatibilityMapping(
+        req.body
+      );
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: "Compatibility mapping created successfully",
       data: mapping,
@@ -15,30 +17,108 @@ const createCompatibilityMapping = async (req, res, next) => {
   }
 };
 
-const getCompatibilityMappings = async (req, res, next) => {
+const getCompatibilityMappingById = async (
+  req,
+  res,
+  next
+) => {
   try {
-    const mappings =
-      await compatibilityService.getCompatibilityMappings(req.query);
+    const mapping =
+      await compatibilityService.getCompatibilityMappingById(
+        req.params.id
+      );
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
-      data: mappings,
+      message: "Compatibility mapping retrieved successfully",
+      data: mapping,
     });
   } catch (error) {
     next(error);
   }
 };
 
-const deleteCompatibilityMapping = async (req, res, next) => {
+const listCompatibilityMappings = async (
+  req,
+  res,
+  next
+) => {
   try {
-    const { id } = req.params;
+    const {
+      variantId,
+      watchBrandId,
+      watchSeriesId,
+      watchModelId,
+      watchSizeId,
+      lugWidthId,
+      isActive,
+      page = 1,
+      limit = 20,
+    } = req.query;
 
-    const mapping =
-      await compatibilityService.deactivateCompatibilityMapping(id);
+    const result =
+      await compatibilityService.listCompatibilityMappings({
+        variantId,
+        watchBrandId,
+        watchSeriesId,
+        watchModelId,
+        watchSizeId,
+        lugWidthId,
+        isActive:
+          isActive === undefined
+            ? undefined
+            : isActive === "true",
+        page: Number(page),
+        limit: Number(limit),
+      });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
-      message: "Compatibility mapping deactivated successfully",
+      message: "Compatibility mappings retrieved successfully",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const updateCompatibilityMapping = async (
+  req,
+  res,
+  next
+) => {
+  try {
+    const mapping =
+      await compatibilityService.updateCompatibilityMapping(
+        req.params.id,
+        req.body
+      );
+
+    return res.status(200).json({
+      success: true,
+      message: "Compatibility mapping updated successfully",
+      data: mapping,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const deactivateCompatibilityMapping = async (
+  req,
+  res,
+  next
+) => {
+  try {
+    const mapping =
+      await compatibilityService.deactivateCompatibilityMapping(
+        req.params.id
+      );
+
+    return res.status(200).json({
+      success: true,
+      message:
+        "Compatibility mapping deactivated successfully",
       data: mapping,
     });
   } catch (error) {
@@ -48,6 +128,8 @@ const deleteCompatibilityMapping = async (req, res, next) => {
 
 module.exports = {
   createCompatibilityMapping,
-  getCompatibilityMappings,
-  deleteCompatibilityMapping,
+  getCompatibilityMappingById,
+  listCompatibilityMappings,
+  updateCompatibilityMapping,
+  deactivateCompatibilityMapping,
 };
