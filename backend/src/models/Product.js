@@ -80,7 +80,8 @@ const productSchema = new mongoose.Schema(
       default: false,
     },
 
-    isNew: {
+    // Not `isNew`: that name is reserved by Mongoose for its insert/update flag.
+    isNewArrival: {
       type: Boolean,
       default: false,
     },
@@ -102,13 +103,12 @@ const productSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-    suppressReservedKeysWarning: true
   }
 );
 
 productSchema.index({ isActive: 1 });
 productSchema.index({ categoryIds: 1 });
-productSchema.index({ isNew: 1 });
+productSchema.index({ isNewArrival: 1 });
 productSchema.index({ isBestSeller: 1 });
 productSchema.index({ isFeatured: 1 });
 

@@ -1,0 +1,124 @@
+const User = require("../../models/User");
+const AppError = require("../../errors/AppError");
+const { generateToken } = require("../../utils/jwt");
+
+const issueSession = (user) => ({
+  user: user.toJSON(),
+  token: generateToken(user),
+});
+
+const getActiveUser = async (userId, { withPassword = false } = {}) => {
+  const query = User.findById(userId);
+
+  if (withPassword) {
+    query.select("+password");
+  }
+
+  const user = await query;
+
+  if (!user) {
+    throw new AppError("User not found", 404);
+  }
+
+  if (!user.isActive) {
+    throw new AppError("Your account is inactive", 401);
+  }
+
+  return user;
+};
+
+/**
+ * Register a new customer. The role is never taken from the request.
+ */
+const registerCustomer = async ({ name, email, password }) => {
+  const existingUser = await User.exists({ email });
+
+  if (existingUser) {
+    throw new AppError("An account with this email already exists", 409);
+  }
+
+  const user = await User.create({
+    name,
+    email,
+    password,
+    role: "customer",
+  });
+
+  return issueSession(user);
+};
+
+/**
+ * Authenticate an existing user. The same message is used for an unknown
+ * email and a wrong password so accounts cannot be enumerated.
+ */
+const loginUser = async ({ email, password }) => {
+  const user = await User.findOne({ email }).select("+password");
+
+  if (!user || !(await user.comparePassword(password))) {
+    throw new AppError("Invalid email or password", 401);
+  }
+
+  if (!user.isActive) {
+    throw new AppError("Your account is inactive", 401);
+  }
+
+  user.lastLoginAt = new Date();
+  await user.save();
+
+  return issueSession(user);
+};
+
+const getProfile = async (userId) => {
+  const user = await getActiveUser(userId);
+  return user.toJSON();
+};
+
+/**
+ * Update basic profile fields. Email and role are not editable here.
+ */
+const updateProfile = async (userId, { name, avatar }) => {
+  if (name === undefined && avatar === undefined) {
+    throw new AppError("At least one profile field must be provided", 400);
+  }
+
+  const user = await getActiveUser(userId);
+
+  if (name !== undefined) {
+    user.name = name;
+  }
+
+  if (avatar !== undefined) {
+    user.avatar = avatar;
+  }
+
+  await user.save();
+
+  return user.toJSON();
+};
+
+/**
+ * Change password after verifying the current one. Bumps tokenVersion so
+ * every other session is logged out; returns a fresh token for this one.
+ */
+const changePassword = async (userId, { currentPassword, newPassword }) => {
+  const user = await getActiveUser(userId, { withPassword: true });
+
+  if (!(await user.comparePassword(currentPassword))) {
+    throw new AppError("Current password is incorrect", 401);
+  }
+
+  user.password = newPassword;
+  user.tokenVersion += 1;
+
+  await user.save();
+
+  return issueSession(user);
+};
+
+module.exports = {
+  registerCustomer,
+  loginUser,
+  getProfile,
+  updateProfile,
+  changePassword,
+};

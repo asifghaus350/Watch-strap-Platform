@@ -51,20 +51,24 @@ const compatibilityMappingSchema = new mongoose.Schema(
 /*
  * Prevent duplicate compatibility mappings.
  *
- * Same:
- * variant + model + size + lug width
+ * The key covers the whole watch hierarchy. Brand and series must be part
+ * of it: a brand-level mapping (model and size empty) for Apple and one for
+ * Samsung on the same variant are different mappings, not duplicates.
  *
- * cannot exist more than once.
+ * Lug width is not part of the key because it always equals the variant's
+ * lug width (enforced in the service).
  */
 compatibilityMappingSchema.index(
   {
     variantId: 1,
+    watchBrandId: 1,
+    watchSeriesId: 1,
     watchModelId: 1,
     watchSizeId: 1,
-    lugWidthId: 1,
   },
   {
     unique: true,
+    name: "unique_variant_watch_hierarchy",
   }
 );
 
