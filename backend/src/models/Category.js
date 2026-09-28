@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { CATEGORY_TYPES } = require("../constants/enums");
 
 const categorySchema = new mongoose.Schema(
   {
@@ -19,7 +20,7 @@ const categorySchema = new mongoose.Schema(
     type: {
       type: String,
       required: true,
-      enum: ["strapType", "material", "device", "collection", "sale"],
+      enum: CATEGORY_TYPES,
       trim: true,
     },
 

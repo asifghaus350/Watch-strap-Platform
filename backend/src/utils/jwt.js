@@ -11,21 +11,28 @@ const getJwtSecret = () => {
 };
 
 /**
- * Generate a JWT for an authenticated user.
+ * Issue a JWT for a user.
+ *
+ * Payload:
+ * - sub: user id
+ * - role: user role (informational; authorization re-reads it from the DB)
+ * - tv: token version; bumping User.tokenVersion invalidates older tokens
  */
-const generateToken = (payload) => {
-  return jwt.sign(payload, getJwtSecret(), {
-    expiresIn: process.env.JWT_EXPIRES_IN || "7d",
-  });
+const generateToken = (user) => {
+  return jwt.sign(
+    {
+      sub: user._id.toString(),
+      role: user.role,
+      tv: user.tokenVersion,
+    },
+    getJwtSecret(),
+    { expiresIn: process.env.JWT_EXPIRES_IN || "7d" }
+  );
 };
 
 /**
- * Verify and decode a JWT.
- *
- * jwt.verify() throws when:
- * - token is malformed
- * - token has an invalid signature
- * - token is expired
+ * Verify and decode a JWT. Throws when the token is malformed,
+ * has an invalid signature or is expired.
  */
 const verifyToken = (token) => {
   return jwt.verify(token, getJwtSecret());

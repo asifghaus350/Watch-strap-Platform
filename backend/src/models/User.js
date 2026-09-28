@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
+const { USER_ROLES } = require("../constants/enums");
 
 const UserSchema = new mongoose.Schema(
   {
@@ -33,7 +34,7 @@ const UserSchema = new mongoose.Schema(
     role: {
       type: String,
       enum: {
-        values: ["customer", "admin"],
+        values: USER_ROLES,
         message: "Role must be either customer or admin",
       },
       default: "customer",
@@ -53,6 +54,15 @@ const UserSchema = new mongoose.Schema(
     lastLoginAt: {
       type: Date,
       default: null,
+    },
+
+    /**
+     * Embedded in every JWT. Incrementing it (password change,
+     * deactivation) invalidates all previously issued tokens.
+     */
+    tokenVersion: {
+      type: Number,
+      default: 0,
     },
   },
   {
