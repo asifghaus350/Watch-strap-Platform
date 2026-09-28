@@ -68,8 +68,33 @@ const authorize =
 /** Shorthand for the most common guard: logged-in admin. */
 const adminOnly = [authenticate, authorize("admin")];
 
+/**
+ * For public routes that behave differently for admins (e.g. showing
+ * inactive records). Sets req.user when a valid token is sent; otherwise
+ * the request continues as anonymous. A stale token must not break the
+ * storefront, so token errors are ignored here.
+ */
+const optionalAuth = async (req, res, next) => {
+  try {
+    await authenticate(req, res, () => {});
+  } catch {
+    req.user = undefined;
+  }
+
+  return next();
+};
+
+/**
+ * True when an admin asked for inactive records with ?includeInactive=true.
+ * Customers and anonymous users always get active records only.
+ */
+const wantsInactive = (req) =>
+  req.query.includeInactive === "true" && req.user?.role === "admin";
+
 module.exports = {
   authenticate,
   authorize,
   adminOnly,
+  optionalAuth,
+  wantsInactive,
 };

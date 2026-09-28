@@ -15,7 +15,9 @@ const productRoutes = require("./modules/catalog/product.routes");
 const productVariantRoutes = require("./modules/catalog/productVariant.routes");
 const lugWidthRoutes = require("./modules/watches/lugWidth.routes");
 const watchBrandRoutes = require("./modules/watches/watchBrand.routes");
+const watchSeriesRoutes = require("./modules/watches/watchSeries.routes");
 const watchModelRoutes = require("./modules/watches/watchModel.routes");
+const watchSizeRoutes = require("./modules/watches/watchSize.routes");
 const compatibilityRoutes = require("./modules/compatibility/compatibility.routes");
 
 const app = express();
@@ -55,7 +57,9 @@ app.use("/api/product-variants", productVariantRoutes);
 // Watches & compatibility
 app.use("/api/lug-widths", lugWidthRoutes);
 app.use("/api/watch-brands", watchBrandRoutes);
+app.use("/api/watch-series", watchSeriesRoutes);
 app.use("/api/watch-models", watchModelRoutes);
+app.use("/api/watch-sizes", watchSizeRoutes);
 app.use("/api/compatibility", compatibilityRoutes);
 
 // Must stay last

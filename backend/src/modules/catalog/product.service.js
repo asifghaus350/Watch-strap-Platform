@@ -1,33 +1,51 @@
+const mongoose = require("mongoose");
+
 const Product = require("../../models/Product");
+const ProductVariant = require("../../models/ProductVariant");
 const Category = require("../../models/Category");
 const Collection = require("../../models/Collection");
-const Material = require("../../models/Material");
 const AppError = require("../../errors/AppError");
 
 const POPULATE = [
   { path: "categoryIds", select: "name slug type" },
   { path: "collectionIds", select: "name slug" },
-  { path: "materialId", select: "name slug" },
 ];
 
-const assertAllExist = async (Model, ids, label) => {
-  if (!ids || ids.length === 0) return;
+const uniqueIds = (ids) => [...new Set(ids.map(String))];
 
-  const uniqueIds = [...new Set(ids.map(String))];
-  const count = await Model.countDocuments({ _id: { $in: uniqueIds } });
+/**
+ * Every category must exist and at least one must be a strap type,
+ * because the strap type drives menus and filters.
+ */
+const validateCategories = async (categoryIds) => {
+  if (!categoryIds) return;
 
-  if (count !== uniqueIds.length) {
-    throw new AppError(`One or more provided ${label} ids are invalid`, 400);
+  const ids = uniqueIds(categoryIds);
+  const categories = await Category.find({ _id: { $in: ids } }).select("type").lean();
+
+  if (categories.length !== ids.length) {
+    throw new AppError("One or more provided category ids are invalid", 400);
+  }
+
+  if (!categories.some((category) => category.type === "strapType")) {
+    throw new AppError("Products need at least one category of type strapType", 400);
   }
 };
 
-const validateReferences = async ({ categoryIds, collectionIds, materialId }) => {
-  await assertAllExist(Category, categoryIds, "category");
-  await assertAllExist(Collection, collectionIds, "collection");
+const validateCollections = async (collectionIds) => {
+  if (!collectionIds || collectionIds.length === 0) return;
 
-  if (materialId && !(await Material.exists({ _id: materialId }))) {
-    throw new AppError("Provided material id is invalid", 400);
+  const ids = uniqueIds(collectionIds);
+  const count = await Collection.countDocuments({ _id: { $in: ids } });
+
+  if (count !== ids.length) {
+    throw new AppError("One or more provided collection ids are invalid", 400);
   }
+};
+
+const validateReferences = async ({ categoryIds, collectionIds }) => {
+  await validateCategories(categoryIds);
+  await validateCollections(collectionIds);
 };
 
 const assertUnique = async ({ name, slug }, excludeId) => {
@@ -50,6 +68,38 @@ const findOrThrow = async (id) => {
   return product;
 };
 
+/**
+ * Recalculates the product's derived price fields from its active variants:
+ * minPrice / maxPrice (for "From ₹X" and price sorting) and onSale.
+ * Called whenever a variant is created, updated or (de)activated.
+ */
+const refreshDerivedPricing = async (productId) => {
+  const [summary] = await ProductVariant.aggregate([
+    { $match: { productId: new mongoose.Types.ObjectId(String(productId)), isActive: true } },
+    {
+      $group: {
+        _id: null,
+        minPrice: { $min: "$price" },
+        maxPrice: { $max: "$price" },
+        onSale: {
+          $max: {
+            $cond: [{ $gt: [{ $ifNull: ["$compareAtPrice", 0] }, "$price"] }, 1, 0],
+          },
+        },
+      },
+    },
+  ]);
+
+  await Product.updateOne(
+    { _id: productId },
+    {
+      minPrice: summary ? summary.minPrice : null,
+      maxPrice: summary ? summary.maxPrice : null,
+      onSale: Boolean(summary && summary.onSale),
+    }
+  );
+};
+
 const createProduct = async (data) => {
   await assertUnique(data);
   await validateReferences(data);
@@ -59,16 +109,14 @@ const createProduct = async (data) => {
 const FILTER_FIELDS = {
   categoryId: "categoryIds",
   collectionId: "collectionIds",
-  materialId: "materialId",
-  strapType: "strapType",
 };
 
 const FLAG_FIELDS = [
   "isActive",
   "isFeatured",
   "isNewArrival",
-  "isBestSeller",
-  "isSale",
+  "bestSellerOverride",
+  "onSale",
 ];
 
 const getProducts = async (filters = {}) => {
@@ -115,6 +163,7 @@ const setProductStatus = async (id, isActive) => {
 module.exports = {
   FILTER_FIELDS,
   FLAG_FIELDS,
+  refreshDerivedPricing,
   createProduct,
   getProducts,
   getProductById,

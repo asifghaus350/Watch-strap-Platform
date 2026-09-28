@@ -1,6 +1,29 @@
 const { validationResult, matchedData } = require("express-validator");
 
 /**
+ * Keeps only fields that have a validation rule AND were sent by the client.
+ *
+ * matchedData() alone drops fields sent as null when their rule is
+ * optional({ values: "null" }), but null is meaningful: it clears a value
+ * (e.g. compareAtPrice: null ends a sale). includeOptionals lists every
+ * validated field, and the client's own keys decide which ones to keep, so
+ * fields that were not sent never appear as undefined.
+ */
+const pickValidatedBody = (req) => {
+  const validated = matchedData(req, { locations: ["body"], includeOptionals: true });
+  const sent = req.body && typeof req.body === "object" ? req.body : {};
+  const body = {};
+
+  for (const [key, value] of Object.entries(validated)) {
+    if (Object.prototype.hasOwnProperty.call(sent, key)) {
+      body[key] = value;
+    }
+  }
+
+  return body;
+};
+
+/**
  * Runs express-validator chains, then:
  * - on failure, responds 400 with { success, message, errors: [{ field, message }] }
  * - on success, replaces req.body with only the validated fields, so
@@ -34,7 +57,7 @@ const validate = (rules) => [
       });
     }
 
-    req.body = matchedData(req, { locations: ["body"] });
+    req.body = pickValidatedBody(req);
 
     return next();
   },

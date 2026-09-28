@@ -1,8 +1,11 @@
 const lugWidthService = require("./lugWidth.service");
+const { wantsInactive } = require("../../middleware/auth");
 const { sendSuccess } = require("../../utils/response");
 
 const getLugWidths = async (req, res) => {
-  const data = await lugWidthService.getLugWidths();
+  const data = await lugWidthService.getLugWidths({
+    includeInactive: wantsInactive(req),
+  });
   sendSuccess(res, { message: "Lug widths retrieved successfully", data });
 };
 

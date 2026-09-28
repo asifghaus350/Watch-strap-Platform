@@ -9,7 +9,7 @@ const { idParam, statusRules, SLUG_PATTERN } = require("../../utils/validators")
 
 const router = express.Router();
 
-// GET /api/products?categoryId=&collectionId=&materialId=&strapType=&isFeatured=&isNewArrival=&isBestSeller=&isSale=&isActive=
+// GET /api/products?categoryId=&collectionId=&isFeatured=&isNewArrival=&bestSellerOverride=&onSale=&isActive=
 router.get("/", productController.getProducts);
 
 // GET /api/products/slug/:slug

@@ -11,19 +11,10 @@ const getCompatibilityMappingById = async (req, res) => {
   sendSuccess(res, { message: "Compatibility mapping retrieved successfully", data });
 };
 
-const LIST_FILTERS = [
-  "variantId",
-  "watchBrandId",
-  "watchSeriesId",
-  "watchModelId",
-  "watchSizeId",
-  "lugWidthId",
-];
-
 const listCompatibilityMappings = async (req, res) => {
   const filters = {};
 
-  for (const key of LIST_FILTERS) {
+  for (const key of compatibilityService.LIST_FILTERS) {
     if (req.query[key]) filters[key] = req.query[key];
   }
 

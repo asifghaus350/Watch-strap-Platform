@@ -37,8 +37,10 @@ const watchSizeSchema = new mongoose.Schema(
   }
 );
 
+// A model cannot have the same size label twice (e.g. two "45mm").
 watchSizeSchema.index(
-  { modelId: 1, label: 1 }
+  { modelId: 1, label: 1 },
+  { unique: true }
 );
 
 const WatchSize = mongoose.model("WatchSize", watchSizeSchema);

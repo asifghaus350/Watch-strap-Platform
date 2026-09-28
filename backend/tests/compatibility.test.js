@@ -4,6 +4,9 @@ const LugWidth = require("../src/models/LugWidth");
 const Product = require("../src/models/Product");
 const ProductVariant = require("../src/models/ProductVariant");
 const WatchBrand = require("../src/models/WatchBrand");
+const WatchSeries = require("../src/models/WatchSeries");
+const WatchModel = require("../src/models/WatchModel");
+const WatchSize = require("../src/models/WatchSize");
 
 beforeAll(db.connect);
 afterEach(db.clear);
@@ -18,65 +21,122 @@ const setup = async () => {
     slug: "classic-tan",
     description: "Full-grain leather strap",
     categoryIds: [category._id],
-    strapType: "leather",
     images: ["https://example.com/tan.jpg"],
   });
   const variant = await ProductVariant.create({
     productId: product._id,
     sku: "CT-20",
-    price: 2499,
+    price: 249900,
     lugWidthId: lugWidth._id,
   });
-  const [seiko, citizen] = await WatchBrand.create([
-    { name: "Seiko", slug: "seiko" },
-    { name: "Citizen", slug: "citizen" },
+  const [apple, garmin, seiko] = await WatchBrand.create([
+    { name: "Apple", slug: "apple", type: "smart" },
+    { name: "Garmin", slug: "garmin", type: "smart" },
+    { name: "Seiko", slug: "seiko", type: "traditional" },
   ]);
 
-  return { token, lugWidth, variant, seiko, citizen };
+  const post = (body) =>
+    api().post("/api/compatibility/mappings").set(bearer(token)).send(body);
+
+  return { token, lugWidth, variant, apple, garmin, seiko, post };
 };
 
-const mappingBody = ({ variant, lugWidth }, brand) => ({
+const brandMapping = (variant, brand) => ({
   variantId: variant._id.toString(),
   watchBrandId: brand._id.toString(),
-  lugWidthId: lugWidth._id.toString(),
+});
+
+describe("watch brands", () => {
+  it("defaults compatibilityMode from the brand type", async () => {
+    const { apple, seiko } = await setup();
+
+    expect(apple.compatibilityMode).toBe("explicit");
+    expect(seiko.compatibilityMode).toBe("lugWidth");
+  });
+
+  it("requires a brand type on create", async () => {
+    const { token } = await setup();
+
+    const res = await api()
+      .post("/api/watch-brands")
+      .set(bearer(token))
+      .send({ name: "Casio", slug: "casio" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.errors[0].field).toBe("type");
+  });
 });
 
 describe("compatibility mappings", () => {
   it("allows brand-level mappings of one variant to two different brands", async () => {
-    const ctx = await setup();
+    const { variant, apple, garmin, post } = await setup();
 
-    const first = await api()
-      .post("/api/compatibility/mappings")
-      .set(bearer(ctx.token))
-      .send(mappingBody(ctx, ctx.seiko));
-    const second = await api()
-      .post("/api/compatibility/mappings")
-      .set(bearer(ctx.token))
-      .send(mappingBody(ctx, ctx.citizen));
+    expect((await post(brandMapping(variant, apple))).status).toBe(201);
+    expect((await post(brandMapping(variant, garmin))).status).toBe(201);
+  });
 
-    expect(first.status).toBe(201);
-    expect(second.status).toBe(201);
+  it("rejects mappings for a brand matched by lug width", async () => {
+    const { variant, seiko, post } = await setup();
+
+    const res = await post(brandMapping(variant, seiko));
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/lug width/);
   });
 
   it("rejects the same mapping twice with 409", async () => {
-    const ctx = await setup();
-    const body = mappingBody(ctx, ctx.seiko);
+    const { variant, apple, post } = await setup();
 
-    await api().post("/api/compatibility/mappings").set(bearer(ctx.token)).send(body);
-    const res = await api().post("/api/compatibility/mappings").set(bearer(ctx.token)).send(body);
+    await post(brandMapping(variant, apple));
+    const res = await post(brandMapping(variant, apple));
 
     expect(res.status).toBe(409);
   });
 
+  it("rejects a model that does not belong to the series", async () => {
+    const { variant, apple, garmin, post } = await setup();
+    const appleSeries = await WatchSeries.create({ brandId: apple._id, name: "Series 9", slug: "series-9" });
+    const garminSeries = await WatchSeries.create({ brandId: garmin._id, name: "Venu", slug: "venu" });
+    const venu3 = await WatchModel.create({ seriesId: garminSeries._id, name: "Venu 3", slug: "venu-3" });
+
+    const res = await post({
+      ...brandMapping(variant, apple),
+      watchSeriesId: appleSeries._id.toString(),
+      watchModelId: venu3._id.toString(),
+    });
+
+    expect(res.status).toBe(400);
+  });
+
+  it("clears a level when it is updated to null", async () => {
+    const { token, variant, apple, post } = await setup();
+    const series = await WatchSeries.create({ brandId: apple._id, name: "Series 9", slug: "series-9" });
+    const model = await WatchModel.create({ seriesId: series._id, name: "Series 9", slug: "s9" });
+    const size = await WatchSize.create({ modelId: model._id, label: "45mm" });
+
+    const created = await post({
+      ...brandMapping(variant, apple),
+      watchSeriesId: series._id.toString(),
+      watchModelId: model._id.toString(),
+      watchSizeId: size._id.toString(),
+    });
+
+    const res = await api()
+      .put(`/api/compatibility/mappings/${created.body.data._id}`)
+      .set(bearer(token))
+      .send({ watchSizeId: null });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.watchSizeId).toBeNull();
+    expect(res.body.data.watchModelId).toBe(model._id.toString());
+  });
+
   it("returns paginated results with meta", async () => {
-    const ctx = await setup();
+    const { token, variant, apple, post } = await setup();
 
-    await api()
-      .post("/api/compatibility/mappings")
-      .set(bearer(ctx.token))
-      .send(mappingBody(ctx, ctx.seiko));
+    await post(brandMapping(variant, apple));
 
-    const res = await api().get("/api/compatibility/mappings?limit=5").set(bearer(ctx.token));
+    const res = await api().get("/api/compatibility/mappings?limit=5").set(bearer(token));
 
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(1);
@@ -85,5 +145,22 @@ describe("compatibility mappings", () => {
 
   it("is admin-only", async () => {
     expect((await api().get("/api/compatibility/mappings")).status).toBe(401);
+  });
+});
+
+describe("watch sizes", () => {
+  it("rejects a duplicate size label for the same model", async () => {
+    const { token, apple } = await setup();
+    const series = await WatchSeries.create({ brandId: apple._id, name: "Series 9", slug: "series-9" });
+    const model = await WatchModel.create({ seriesId: series._id, name: "Series 9", slug: "s9" });
+
+    const create = () =>
+      api()
+        .post(`/api/watch-models/${model._id}/sizes`)
+        .set(bearer(token))
+        .send({ label: "45mm" });
+
+    expect((await create()).status).toBe(201);
+    expect((await create()).status).toBe(409);
   });
 });

@@ -21,6 +21,13 @@ const watchModelSchema = new mongoose.Schema(
       lowercase: true,
     },
 
+    // Tile image for the mega menu, e.g. a photo of the watch.
+    image: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+
     isActive: {
       type: Boolean,
       default: true,
