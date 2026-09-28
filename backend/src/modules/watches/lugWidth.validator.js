@@ -1,26 +1,35 @@
 const { body } = require("express-validator");
 
 const { LUG_WIDTH_UNITS } = require("../../constants/enums");
-const { requiredString } = require("../../utils/validators");
+const { requiredString, optionalString } = require("../../utils/validators");
 
-const createLugWidthRules = [
-  body("value")
-    .exists({ values: "null" })
-    .withMessage("Lug width value is required")
-    .bail()
-    .isFloat({ gt: 0 })
-    .withMessage("Lug width value must be a number greater than 0")
-    .toFloat(),
-  body("unit")
-    .default("mm")
-    .isString()
-    .withMessage("Lug width unit must be a string")
-    .bail()
-    .trim()
-    .toLowerCase()
-    .isIn(LUG_WIDTH_UNITS)
-    .withMessage(`Lug width unit must be one of: ${LUG_WIDTH_UNITS.join(", ")}`),
-  requiredString("label", false, "Lug width label"),
-];
+/** @param {boolean} partial true for update */
+const lugWidthRules = (partial) => {
+  const value = body("value");
 
-module.exports = { createLugWidthRules };
+  return [
+    (partial
+      ? value.optional()
+      : value.exists({ values: "null" }).withMessage("Lug width value is required").bail())
+      .isFloat({ gt: 0 })
+      .withMessage("Lug width value must be a number greater than 0")
+      .toFloat(),
+    // Defaults to "mm" in the service when omitted on create.
+    body("unit")
+      .optional()
+      .isString()
+      .withMessage("Lug width unit must be a string")
+      .bail()
+      .trim()
+      .toLowerCase()
+      .isIn(LUG_WIDTH_UNITS)
+      .withMessage(`Lug width unit must be one of: ${LUG_WIDTH_UNITS.join(", ")}`),
+    requiredString("label", partial, "Lug width label"),
+    optionalString("image", "Image"),
+  ];
+};
+
+module.exports = {
+  createLugWidthRules: lugWidthRules(false),
+  updateLugWidthRules: lugWidthRules(true),
+};

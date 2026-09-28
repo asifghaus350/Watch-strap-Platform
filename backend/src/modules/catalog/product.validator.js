@@ -5,7 +5,6 @@ const {
   requiredString,
   optionalString,
   slugField,
-  optionalObjectId,
   booleanField,
 } = require("../../utils/validators");
 
@@ -16,6 +15,7 @@ const productRules = (partial) => [
   requiredString("description", partial, "Product description"),
   optionalString("shortDescription", "Short description"),
 
+  // Must include one category of type "strapType" (checked in the service).
   field("categoryIds", partial, "At least one category is required")
     .isArray({ min: 1 })
     .withMessage("At least one category is required"),
@@ -30,10 +30,6 @@ const productRules = (partial) => [
   body("collectionIds.*")
     .isMongoId()
     .withMessage("Each collectionId must be a valid id"),
-
-  optionalObjectId("materialId", "materialId"),
-  optionalString("brand", "Brand"),
-  requiredString("strapType", partial, "Strap type"),
 
   field("images", partial, "At least one product image is required")
     .isArray({ min: 1 })
@@ -50,8 +46,7 @@ const productRules = (partial) => [
   optionalString("warranty", "Warranty"),
   booleanField("isFeatured"),
   booleanField("isNewArrival"),
-  booleanField("isBestSeller"),
-  booleanField("isSale"),
+  booleanField("bestSellerOverride"),
   booleanField("isActive"),
 ];
 

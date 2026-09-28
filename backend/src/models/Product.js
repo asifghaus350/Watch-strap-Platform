@@ -1,5 +1,10 @@
 const mongoose = require("mongoose");
 
+/**
+ * The marketing identity of a strap (name, story, images, categories).
+ * Everything purchasable — SKU, price, stock, material, colour, lug width —
+ * lives on ProductVariant.
+ */
 const productSchema = new mongoose.Schema(
   {
     name: {
@@ -27,13 +32,17 @@ const productSchema = new mongoose.Schema(
       trim: true,
     },
 
-    categoryIds: [
-      {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "Category",
-        required: true,
+    /**
+     * Must include at least one category of type "strapType"
+     * (enforced in the product service).
+     */
+    categoryIds: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: "Category" }],
+      validate: {
+        validator: (ids) => ids.length > 0,
+        message: "At least one category is required",
       },
-    ],
+    },
 
     collectionIds: [
       {
@@ -42,28 +51,13 @@ const productSchema = new mongoose.Schema(
       },
     ],
 
-    materialId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Material",
-    },
-
-    brand: {
-      type: String,
-      trim: true,
-    },
-
-    strapType: {
-      type: String,
-      required: true,
-      trim: true,
-    },
-
-    images: [
-      {
-        type: String,
-        trim: true,
+    images: {
+      type: [{ type: String, trim: true }],
+      validate: {
+        validator: (images) => images.length > 0,
+        message: "At least one product image is required",
       },
-    ],
+    },
 
     careInstructions: {
       type: String,
@@ -75,6 +69,7 @@ const productSchema = new mongoose.Schema(
       trim: true,
     },
 
+    // Merchandising flags set by admins.
     isFeatured: {
       type: Boolean,
       default: false,
@@ -86,12 +81,8 @@ const productSchema = new mongoose.Schema(
       default: false,
     },
 
-    isBestSeller: {
-      type: Boolean,
-      default: false,
-    },
-
-    isSale: {
+    // Forces the product into "Best sellers" regardless of soldCount.
+    bestSellerOverride: {
       type: Boolean,
       default: false,
     },
@@ -100,16 +91,53 @@ const productSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+
+    /*
+     * Derived fields, recalculated by the service whenever a variant
+     * changes. Never accepted from API requests.
+     */
+    minPrice: {
+      type: Number, // paise, lowest active variant price
+      default: null,
+    },
+
+    maxPrice: {
+      type: Number, // paise, highest active variant price
+      default: null,
+    },
+
+    onSale: {
+      type: Boolean, // any active variant has compareAtPrice > price
+      default: false,
+    },
+
+    ratingAvg: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 5,
+    },
+
+    ratingCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    soldCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
   },
   {
     timestamps: true,
   }
 );
 
-productSchema.index({ isActive: 1 });
-productSchema.index({ categoryIds: 1 });
-productSchema.index({ isNewArrival: 1 });
-productSchema.index({ isBestSeller: 1 });
-productSchema.index({ isFeatured: 1 });
+productSchema.index({ isActive: 1, categoryIds: 1 });
+productSchema.index({ isActive: 1, minPrice: 1 });
+productSchema.index({ isActive: 1, soldCount: -1 });
+productSchema.index({ isActive: 1, createdAt: -1 });
 
 module.exports = mongoose.model("Product", productSchema);

@@ -4,6 +4,7 @@ const Material = require("../../models/Material");
 const Color = require("../../models/Color");
 const LugWidth = require("../../models/LugWidth");
 const AppError = require("../../errors/AppError");
+const { refreshDerivedPricing } = require("./product.service");
 
 const POPULATE = [
   { path: "productId", select: "name slug" },
@@ -34,6 +35,12 @@ const validatePricing = ({ price, compareAtPrice }) => {
   }
 };
 
+const validateWristRange = ({ wristSizeMin, wristSizeMax }) => {
+  if (wristSizeMin != null && wristSizeMax != null && wristSizeMax < wristSizeMin) {
+    throw new AppError("wristSizeMax cannot be smaller than wristSizeMin", 400);
+  }
+};
+
 const assertSkuAvailable = async (sku, excludeId) => {
   if (!sku) return;
 
@@ -56,7 +63,10 @@ const createProductVariant = async (data) => {
   await validateReferences(data);
   validatePricing(data);
 
-  return ProductVariant.create(data);
+  const variant = await ProductVariant.create(data);
+  await refreshDerivedPricing(variant.productId);
+
+  return variant;
 };
 
 const FILTER_FIELDS = ["productId", "materialId", "colorId", "lugWidthId"];
@@ -94,15 +104,32 @@ const updateProductVariant = async (id, data) => {
     price: data.price ?? variant.price,
     compareAtPrice: data.compareAtPrice !== undefined ? data.compareAtPrice : variant.compareAtPrice,
   });
+  validateWristRange({
+    wristSizeMin: data.wristSizeMin !== undefined ? data.wristSizeMin : variant.wristSizeMin,
+    wristSizeMax: data.wristSizeMax !== undefined ? data.wristSizeMax : variant.wristSizeMax,
+  });
+
+  const previousProductId = variant.productId.toString();
 
   Object.assign(variant, data);
-  return variant.save();
+  await variant.save();
+
+  await refreshDerivedPricing(variant.productId);
+  if (previousProductId !== variant.productId.toString()) {
+    await refreshDerivedPricing(previousProductId);
+  }
+
+  return variant;
 };
 
 const setProductVariantStatus = async (id, isActive) => {
   const variant = await findOrThrow(id);
   variant.isActive = isActive;
-  return variant.save();
+  await variant.save();
+
+  await refreshDerivedPricing(variant.productId);
+
+  return variant;
 };
 
 module.exports = {

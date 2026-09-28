@@ -1,5 +1,18 @@
 const mongoose = require("mongoose");
 
+const paiseField = (required) => ({
+  type: Number,
+  required,
+  min: 0,
+  validate: {
+    validator: (value) => value === null || value === undefined || Number.isInteger(value),
+    message: "Amounts must be whole paise (integers)",
+  },
+});
+
+/**
+ * A purchasable configuration of a product. All money is integer paise.
+ */
 const productVariantSchema = new mongoose.Schema(
   {
     productId: {
@@ -16,15 +29,11 @@ const productVariantSchema = new mongoose.Schema(
       unique: true,
     },
 
-    price: {
-      type: Number,
-      required: true,
-      min: 0,
-    },
+    price: paiseField(true),
 
     compareAtPrice: {
-      type: Number,
-      min: 0,
+      ...paiseField(false),
+      default: null,
     },
 
     materialId: {
@@ -48,9 +57,15 @@ const productVariantSchema = new mongoose.Schema(
       trim: true,
     },
 
-    wristSize: {
-      type: String,
-      trim: true,
+    // Supported wrist circumference range in mm, e.g. 150–200.
+    wristSizeMin: {
+      type: Number,
+      min: 0,
+    },
+
+    wristSizeMax: {
+      type: Number,
+      min: 0,
     },
 
     closureType: {
@@ -80,6 +95,12 @@ const productVariantSchema = new mongoose.Schema(
       },
     },
 
+    lowStockThreshold: {
+      type: Number,
+      default: 5,
+      min: 0,
+    },
+
     isActive: {
       type: Boolean,
       default: true,
@@ -91,11 +112,8 @@ const productVariantSchema = new mongoose.Schema(
 );
 
 productVariantSchema.index({ productId: 1, isActive: 1 });
-
-productVariantSchema.index({
-  lugWidthId: 1,
-  materialId: 1,
-  colorId: 1,
-});
+productVariantSchema.index({ lugWidthId: 1, isActive: 1 });
+productVariantSchema.index({ materialId: 1 });
+productVariantSchema.index({ colorId: 1 });
 
 module.exports = mongoose.model("ProductVariant", productVariantSchema);

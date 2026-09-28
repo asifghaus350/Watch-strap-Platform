@@ -1,5 +1,13 @@
 const mongoose = require("mongoose");
 
+/**
+ * Links a strap variant to watches it fits. Only used for brands whose
+ * compatibilityMode is "explicit" (proprietary fittings such as Apple Watch).
+ * Traditional watches match by lug width and need no rows here.
+ *
+ * Empty levels widen the mapping: no size = every size of the model,
+ * no model = every model of the series, no series = the whole brand.
+ */
 const compatibilityMappingSchema = new mongoose.Schema(
   {
     variantId: {
@@ -32,12 +40,6 @@ const compatibilityMappingSchema = new mongoose.Schema(
       default: null,
     },
 
-    lugWidthId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "LugWidth",
-      required: [true, "Lug width ID is required"],
-    },
-
     isActive: {
       type: Boolean,
       default: true,
@@ -49,14 +51,9 @@ const compatibilityMappingSchema = new mongoose.Schema(
 );
 
 /*
- * Prevent duplicate compatibility mappings.
- *
- * The key covers the whole watch hierarchy. Brand and series must be part
- * of it: a brand-level mapping (model and size empty) for Apple and one for
- * Samsung on the same variant are different mappings, not duplicates.
- *
- * Lug width is not part of the key because it always equals the variant's
- * lug width (enforced in the service).
+ * Prevent duplicate mappings. The key covers the whole watch hierarchy so a
+ * brand-level mapping for Apple and one for Samsung on the same variant are
+ * different mappings, not duplicates.
  */
 compatibilityMappingSchema.index(
   {
@@ -72,20 +69,13 @@ compatibilityMappingSchema.index(
   }
 );
 
-/*
- * Supports Find My Strap compatibility lookups.
- */
+// Find My Strap: variants for a brand / series / model / size.
 compatibilityMappingSchema.index({
+  watchBrandId: 1,
+  watchSeriesId: 1,
   watchModelId: 1,
   watchSizeId: 1,
-  lugWidthId: 1,
-});
-
-/*
- * Supports reverse lookup by product variant.
- */
-compatibilityMappingSchema.index({
-  variantId: 1,
+  isActive: 1,
 });
 
 const CompatibilityMapping = mongoose.model(

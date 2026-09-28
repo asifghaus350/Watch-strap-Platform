@@ -1,8 +1,11 @@
 const watchBrandService = require("./watchBrand.service");
+const { wantsInactive } = require("../../middleware/auth");
 const { sendSuccess } = require("../../utils/response");
 
 const getWatchBrands = async (req, res) => {
-  const data = await watchBrandService.getWatchBrands();
+  const data = await watchBrandService.getWatchBrands({
+    includeInactive: wantsInactive(req),
+  });
   sendSuccess(res, { message: "Watch brands retrieved successfully", data });
 };
 

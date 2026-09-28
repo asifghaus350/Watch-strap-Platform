@@ -22,6 +22,13 @@ const lugWidthSchema = new mongoose.Schema(
       trim: true,
     },
 
+    // Tile image for the "Shop by lug width" menu.
+    image: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+
     isActive: {
       type: Boolean,
       default: true,

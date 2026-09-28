@@ -83,3 +83,17 @@ describe("categories", () => {
     expect((await api().get("/api/categories/64b7f0c2a1b2c3d4e5f60718")).status).toBe(404);
   });
 });
+
+describe("lug widths", () => {
+  it("defaults the unit to mm", async () => {
+    const { token } = await createAdmin();
+
+    const res = await api()
+      .post("/api/lug-widths")
+      .set(bearer(token))
+      .send({ value: 20, label: "20mm" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.unit).toBe("mm");
+  });
+});

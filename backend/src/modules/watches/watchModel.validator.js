@@ -1,15 +1,29 @@
 const { query } = require("express-validator");
 
-const { objectIdField, requiredString, slugField } = require("../../utils/validators");
+const {
+  objectIdField,
+  optionalObjectId,
+  requiredString,
+  optionalString,
+  slugField,
+} = require("../../utils/validators");
 
 const listWatchModelRules = [
   query("seriesId").optional().isMongoId().withMessage("Invalid seriesId"),
 ];
 
-const createWatchModelRules = [
-  objectIdField("seriesId", false, "Watch series"),
-  requiredString("name", false, "Watch model name"),
-  slugField(false, "Watch model slug"),
+/** @param {boolean} partial true for update (seriesId then moves the model) */
+const watchModelRules = (partial) => [
+  partial
+    ? optionalObjectId("seriesId", "seriesId")
+    : objectIdField("seriesId", false, "Watch series"),
+  requiredString("name", partial, "Watch model name"),
+  slugField(partial, "Watch model slug"),
+  optionalString("image", "Image"),
 ];
 
-module.exports = { listWatchModelRules, createWatchModelRules };
+module.exports = {
+  listWatchModelRules,
+  createWatchModelRules: watchModelRules(false),
+  updateWatchModelRules: watchModelRules(true),
+};

@@ -15,7 +15,6 @@ const mappingBodyRules = (partial) => [
   objectIdField("watchBrandId", partial, "watchBrandId"),
   // null clears an optional level, e.g. to widen a mapping to the whole series.
   ...HIERARCHY_FIELDS.map((name) => optionalObjectId(name, name)),
-  objectIdField("lugWidthId", partial, "lugWidthId"),
   booleanField("isActive"),
 ];
 
@@ -26,7 +25,7 @@ const updateMappingRules = [idParam(), ...mappingBodyRules(true)];
 const mappingIdRules = [idParam()];
 
 const listMappingRules = [
-  ...["variantId", "watchBrandId", "lugWidthId", ...HIERARCHY_FIELDS].map((name) =>
+  ...["variantId", "watchBrandId", ...HIERARCHY_FIELDS].map((name) =>
     query(name).optional().isMongoId().withMessage(`Invalid ${name}`)
   ),
   query("isActive").optional().isIn(["true", "false"]).withMessage("isActive must be true or false"),
