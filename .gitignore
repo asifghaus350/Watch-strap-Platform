@@ -17,6 +17,9 @@ build/
 # Coverage
 coverage/
 
+# Uploaded images (runtime data, not source)
+backend/uploads/
+
 # OS files
 .DS_Store
 Thumbs.db
