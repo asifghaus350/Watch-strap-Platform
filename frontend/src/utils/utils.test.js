@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest'
+
+import { countActiveFilters, readFilters, updateFilters } from './filters'
+import { formatPrice, pluralize } from './format'
+import { initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from './variants'
+import { validateLogin, validateRegister } from './validators'
+
+describe('formatPrice', () => {
+  it('turns paise into rupees with Indian grouping', () => {
+    expect(formatPrice(249900)).toBe('₹2,499')
+    expect(formatPrice(12345650)).toBe('₹1,23,456.5')
+    expect(formatPrice(null)).toBe('')
+  })
+
+  it('pluralizes', () => {
+    expect(pluralize(1, 'review')).toBe('1 review')
+    expect(pluralize(3, 'review')).toBe('3 reviews')
+  })
+})
+
+describe('filters in the URL', () => {
+  it('reads only known, non-empty keys', () => {
+    const params = new URLSearchParams('material=suede&page=2&unknown=x&color=')
+    expect(readFilters(params)).toEqual({ material: 'suede', page: '2' })
+  })
+
+  it('applies changes, removes cleared keys and resets the page', () => {
+    const params = new URLSearchParams('material=suede&page=3')
+
+    expect(updateFilters(params, { color: 'tan' }).toString()).toBe('material=suede&color=tan')
+    expect(updateFilters(params, { material: null }).toString()).toBe('')
+    expect(updateFilters(params, { page: 4 }).get('page')).toBe('4')
+  })
+
+  it('counts filters but not search, sort or page', () => {
+    expect(countActiveFilters({ search: 'x', sort: 'newest', page: '2', material: 'suede', onSale: 'true' })).toBe(2)
+  })
+})
+
+describe('variant selection', () => {
+  const tan = { _id: 'tan', name: 'Tan' }
+  const black = { _id: 'black', name: 'Black' }
+  const variants = [
+    { _id: 'v1', colorId: tan, lugWidthId: { label: '20mm' }, stock: 0 },
+    { _id: 'v2', colorId: tan, lugWidthId: { label: '22mm' }, stock: 4 },
+    { _id: 'v3', colorId: black, lugWidthId: { label: '20mm' }, stock: 2 },
+  ]
+
+  it('uses the option label before the lug width as the size', () => {
+    expect(sizeOf({ optionLabel: 'Small · 40–42mm', lugWidthId: { label: '20mm' } })).toBe('Small · 40–42mm')
+    expect(sizeOptions(variants)).toEqual(['20mm', '22mm'])
+  })
+
+  it('starts on the requested variant, else the first in stock', () => {
+    expect(initialVariant(variants, 'v3')._id).toBe('v3')
+    expect(initialVariant(variants, 'missing')._id).toBe('v2')
+  })
+
+  it('keeps the other option when possible and falls back when not', () => {
+    expect(pickVariant(variants, { colorId: 'black', size: '20mm' }, 'color')._id).toBe('v3')
+    // Black has no 22mm variant: switching colour keeps black, drops 22mm.
+    expect(pickVariant(variants, { colorId: 'black', size: '22mm' }, 'color')._id).toBe('v3')
+    expect(isAvailable(variants, 'black', '22mm')).toBe(false)
+  })
+})
+
+describe('form validation', () => {
+  it('checks login fields', () => {
+    expect(validateLogin({ email: '', password: '' })).toEqual({
+      email: 'Enter your email',
+      password: 'Enter your password',
+    })
+    expect(validateLogin({ email: 'not-an-email', password: 'x' }).email).toBe('Enter a valid email address')
+  })
+
+  it('applies the backend password and name rules on register', () => {
+    const errors = validateRegister({ name: 'A', email: 'a@example.com', password: 'short' })
+    expect(errors).toEqual({
+      name: 'Name must be at least 2 characters',
+      password: 'Password must be at least 8 characters',
+    })
+  })
+})

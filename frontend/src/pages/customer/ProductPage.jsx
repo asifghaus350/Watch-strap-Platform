@@ -1,0 +1,285 @@
+import { useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+
+import Icon from '../../components/common/Icon'
+import { Badge, Button, ErrorState, Skeleton } from '../../components/common/ui'
+import FitsList from '../../components/product/FitsList'
+import RatingStars from '../../components/product/RatingStars'
+import { useProduct } from '../../hooks/queries'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { formatPrice } from '../../utils/format'
+import { colorOf, colorOptions, initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from '../../utils/variants'
+import NotFoundPage from './NotFoundPage'
+
+function Gallery({ images, name }) {
+  const [index, setIndex] = useState(0)
+  const current = images[Math.min(index, images.length - 1)]
+
+  return (
+    <div>
+      <div className="aspect-square overflow-hidden rounded-card bg-sand">
+        {current ? <img src={current} alt={name} className="size-full object-cover" /> : null}
+      </div>
+      {images.length > 1 ? (
+        <div className="mt-3 grid grid-cols-5 gap-2">
+          {images.map((image, i) => (
+            <button
+              key={image}
+              type="button"
+              onClick={() => setIndex(i)}
+              aria-label={`Show image ${i + 1}`}
+              aria-current={i === index}
+              className={`aspect-square overflow-hidden rounded-lg border-2 ${
+                i === index ? 'border-ink' : 'border-transparent opacity-70 hover:opacity-100'
+              }`}
+            >
+              <img src={image} alt="" className="size-full object-cover" />
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function StockStatus({ variant }) {
+  if (variant.stock <= 0) return <p className="text-sm font-medium text-sale">Out of stock</p>
+  if (variant.stock <= (variant.lowStockThreshold ?? 5)) {
+    return <p className="text-sm font-medium text-cognac">Only {variant.stock} left</p>
+  }
+  return <p className="text-sm font-medium text-success">In stock, ready to ship</p>
+}
+
+function Specs({ variant, product }) {
+  const rows = [
+    ['Material', variant.materialId?.name],
+    ['Colour', variant.colorId?.name],
+    ['Lug width', variant.lugWidthId?.label],
+    ['Fitting', variant.fitting === 'proprietary' ? 'Brand-specific connector' : 'Standard spring bars'],
+    ['Strap length', variant.strapLength],
+    [
+      'Fits wrists',
+      variant.wristSizeMin && variant.wristSizeMax ? `${variant.wristSizeMin}–${variant.wristSizeMax} mm` : null,
+    ],
+    ['Closure', variant.closureType],
+    ['Thickness', variant.thickness ? `${variant.thickness} mm` : null],
+    ['Warranty', product.warranty],
+    ['SKU', variant.sku],
+  ].filter(([, value]) => value)
+
+  return (
+    <dl className="divide-y divide-line text-sm">
+      {rows.map(([label, value]) => (
+        <div key={label} className="grid grid-cols-[8rem_1fr] gap-4 py-2.5">
+          <dt className="text-muted">{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function ProductSkeleton() {
+  return (
+    <div className="container-page grid gap-10 py-10 lg:grid-cols-2">
+      <Skeleton className="aspect-square w-full rounded-card" />
+      <div className="space-y-4">
+        <Skeleton className="h-10 w-3/4" />
+        <Skeleton className="h-6 w-1/4" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-12 w-full" />
+      </div>
+    </div>
+  )
+}
+
+function ProductDetail({ product }) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const variants = product.variants
+  const variant = initialVariant(variants, searchParams.get('variant'))
+
+  useDocumentTitle(product.name)
+
+  const select = (changes, changed) => {
+    const next = pickVariant(
+      variants,
+      { colorId: colorOf(variant)?._id, size: sizeOf(variant), ...changes },
+      changed
+    )
+    if (next) setSearchParams({ variant: next._id }, { replace: true })
+  }
+
+  const colors = colorOptions(variants)
+  const sizes = sizeOptions(variants)
+  const images = [...new Set([...(variant?.images || []), ...product.images])]
+  const strapType = product.categoryIds?.find((category) => category.type === 'strapType')
+
+  return (
+    <div className="container-page py-8">
+      <nav aria-label="Breadcrumb" className="mb-6 text-sm text-muted">
+        <ol className="flex flex-wrap items-center gap-1.5">
+          <li>
+            <Link to="/" className="hover:text-ink">Home</Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li>
+            <Link to="/shop" className="hover:text-ink">Shop</Link>
+          </li>
+          {strapType ? (
+            <>
+              <li aria-hidden="true">/</li>
+              <li>
+                <Link to={`/shop?category=${strapType.slug}`} className="hover:text-ink">
+                  {strapType.name}
+                </Link>
+              </li>
+            </>
+          ) : null}
+        </ol>
+      </nav>
+
+      <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
+        <Gallery key={variant?._id} images={images} name={product.name} />
+
+        <div>
+          <div className="flex flex-wrap gap-2">
+            {variant?.compareAtPrice > variant?.price ? <Badge tone="sale">Sale</Badge> : null}
+            {product.isNewArrival ? <Badge tone="new">New</Badge> : null}
+          </div>
+
+          <h1 className="mt-3 text-3xl sm:text-4xl">{product.name}</h1>
+          {product.ratingCount > 0 ? (
+            <RatingStars value={product.ratingAvg} count={product.ratingCount} className="mt-2 text-sm" />
+          ) : null}
+
+          {variant ? (
+            <>
+              <p className="mt-5 flex items-baseline gap-3">
+                <span className="text-2xl font-semibold">{formatPrice(variant.price)}</span>
+                {variant.compareAtPrice > variant.price ? (
+                  <>
+                    <span className="text-base text-muted line-through">{formatPrice(variant.compareAtPrice)}</span>
+                    <span className="text-sm font-medium text-sale">
+                      Save {Math.round((1 - variant.price / variant.compareAtPrice) * 100)}%
+                    </span>
+                  </>
+                ) : null}
+              </p>
+              <p className="mt-1 text-xs text-muted">Inclusive of all taxes</p>
+            </>
+          ) : null}
+
+          {product.shortDescription ? <p className="mt-5 text-ink-soft">{product.shortDescription}</p> : null}
+
+          {colors.length > 0 ? (
+            <div className="mt-6">
+              <p className="text-sm font-medium">
+                Colour: <span className="font-normal text-ink-soft">{colorOf(variant)?.name}</span>
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {colors.map((color) => {
+                  const active = colorOf(variant)?._id === color._id
+                  return (
+                    <button
+                      key={color._id}
+                      type="button"
+                      onClick={() => select({ colorId: color._id }, 'color')}
+                      aria-pressed={active}
+                      aria-label={color.name}
+                      title={color.name}
+                      className={`size-10 rounded-full border-2 p-0.5 transition ${
+                        active ? 'border-ink' : 'border-transparent hover:border-line'
+                      }`}
+                    >
+                      <span className="block size-full rounded-full border border-ink/10" style={{ backgroundColor: color.hexCode }} />
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          {sizes.length > 1 ? (
+            <div className="mt-6">
+              <p className="text-sm font-medium">{variant?.optionLabel ? 'Size' : 'Lug width'}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {sizes.map((size) => {
+                  const active = sizeOf(variant) === size
+                  const available = isAvailable(variants, colorOf(variant)?._id, size)
+                  return (
+                    <button
+                      key={size}
+                      type="button"
+                      onClick={() => select({ size }, 'size')}
+                      aria-pressed={active}
+                      className={`rounded-full border px-4 py-2 text-sm transition ${
+                        active
+                          ? 'border-ink bg-ink text-paper'
+                          : available
+                            ? 'border-line hover:border-ink'
+                            : 'border-dashed border-line text-muted'
+                      }`}
+                    >
+                      {size}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          {variant ? (
+            <div className="mt-6 space-y-4">
+              <StockStatus variant={variant} />
+              <Button size="lg" className="w-full" disabled title="The cart arrives in the next release">
+                <Icon name="bag" className="size-4" />
+                Add to cart — coming soon
+              </Button>
+              <FitsList variantId={variant._id} />
+            </div>
+          ) : (
+            <p className="mt-6 text-sm text-muted">This strap is not available right now.</p>
+          )}
+
+          <div className="mt-10 space-y-8">
+            <section>
+              <h2 className="font-sans text-base font-semibold">Details</h2>
+              <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-soft">{product.description}</p>
+            </section>
+            {variant ? (
+              <section>
+                <h2 className="font-sans text-base font-semibold">Specifications</h2>
+                <div className="mt-2">
+                  <Specs variant={variant} product={product} />
+                </div>
+              </section>
+            ) : null}
+            {product.careInstructions ? (
+              <section>
+                <h2 className="font-sans text-base font-semibold">Care</h2>
+                <p className="mt-3 text-sm text-ink-soft">{product.careInstructions}</p>
+              </section>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function ProductPage() {
+  const { slug } = useParams()
+  const { data: product, isLoading, isError, error, refetch } = useProduct(slug)
+
+  if (isLoading) return <ProductSkeleton />
+  if (isError && error.status === 404) return <NotFoundPage title="Strap not found" />
+  if (isError) {
+    return (
+      <div className="container-page py-16">
+        <ErrorState error={error} onRetry={refetch} />
+      </div>
+    )
+  }
+
+  return <ProductDetail key={product._id} product={product} />
+}

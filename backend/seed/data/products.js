@@ -174,7 +174,8 @@ const standardFamilies = [
 
 /**
  * Proprietary straps: one variant per colour × size group. Each group lists
- * the exact watches (series/model/size) it fits.
+ * the exact watches (series/model/size) it fits; `option` is the size name
+ * customers see on the product page.
  */
 const proprietaryFamilies = [
   {
@@ -190,8 +191,8 @@ const proprietaryFamilies = [
     soldCount: 75,
     rating: [4.7, 39],
     groups: [
-      { label: "S", fits: [["series-9", "series-9", "41mm"], ["series-10", "series-10", "42mm"], ["se", "se-2", "40mm"]] },
-      { label: "L", fits: [["series-9", "series-9", "45mm"], ["series-10", "series-10", "46mm"], ["se", "se-2", "44mm"], ["ultra", "ultra-2", "49mm"]] },
+      { label: "S", option: "Small · 40–42mm", fits: [["series-9", "series-9", "41mm"], ["series-10", "series-10", "42mm"], ["se", "se-2", "40mm"]] },
+      { label: "L", option: "Large · 44–49mm", fits: [["series-9", "series-9", "45mm"], ["series-10", "series-10", "46mm"], ["se", "se-2", "44mm"], ["ultra", "ultra-2", "49mm"]] },
     ],
   },
   {
@@ -205,8 +206,8 @@ const proprietaryFamilies = [
     colors: ["black", "orange"],
     onSale: true,
     groups: [
-      { label: "S", fits: [["series-9", "series-9", "41mm"], ["series-10", "series-10", "42mm"], ["se", "se-2", "40mm"]] },
-      { label: "L", fits: [["series-9", "series-9", "45mm"], ["series-10", "series-10", "46mm"], ["se", "se-2", "44mm"], ["ultra", "ultra-2", "49mm"]] },
+      { label: "S", option: "Small · 40–42mm", fits: [["series-9", "series-9", "41mm"], ["series-10", "series-10", "42mm"], ["se", "se-2", "40mm"]] },
+      { label: "L", option: "Large · 44–49mm", fits: [["series-9", "series-9", "45mm"], ["series-10", "series-10", "46mm"], ["se", "se-2", "44mm"], ["ultra", "ultra-2", "49mm"]] },
     ],
   },
   {
@@ -220,8 +221,8 @@ const proprietaryFamilies = [
     colors: ["black", "tan"],
     flags: { isNewArrival: true },
     groups: [
-      { label: "41", fits: [["pixel-watch", "pixel-watch-2", "41mm"], ["pixel-watch", "pixel-watch-3", "41mm"]] },
-      { label: "45", fits: [["pixel-watch", "pixel-watch-3", "45mm"]] },
+      { label: "41", option: "41mm", fits: [["pixel-watch", "pixel-watch-2", "41mm"], ["pixel-watch", "pixel-watch-3", "41mm"]] },
+      { label: "45", option: "45mm", fits: [["pixel-watch", "pixel-watch-3", "45mm"]] },
     ],
   },
   {
@@ -234,7 +235,7 @@ const proprietaryFamilies = [
     price: 2499,
     colors: ["black", "green"],
     // Model-level mapping: fits every size of the fēnix 7.
-    groups: [{ label: "22", fits: [["fenix", "fenix-7"]] }],
+    groups: [{ label: "22", option: "QuickFit 22", fits: [["fenix", "fenix-7"]] }],
   },
 ];
 
