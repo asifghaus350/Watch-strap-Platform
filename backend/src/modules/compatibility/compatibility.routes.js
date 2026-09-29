@@ -6,15 +6,28 @@ const {
   updateMappingRules,
   mappingIdRules,
   listMappingRules,
+  bulkMappingRules,
+  searchRules,
 } = require("./compatibility.validator");
 const validate = require("../../middleware/validate");
 const { adminOnly } = require("../../middleware/auth");
 
 const router = express.Router();
 
-// Mapping management is admin-only. The public Find My Strap search
-// endpoint arrives in M1.
+// GET /api/compatibility/search — public Find My Strap
+// ?brand=&series=&model=&size=  or  ?lugWidth=20mm
+// &material=&color=&strapType=&minPrice=&maxPrice= (rupees)&inStock=&sort=&page=&limit=
+router.get("/search", validate(searchRules), compatibilityController.searchStraps);
+
+// Mapping management is admin-only.
 router.use("/mappings", adminOnly);
+
+// POST /api/compatibility/mappings/bulk — { mappings: [...] }, duplicates skipped
+router.post(
+  "/mappings/bulk",
+  validate(bulkMappingRules),
+  compatibilityController.createMappingsBulk
+);
 
 // GET /api/compatibility/mappings?variantId=&watchBrandId=&...&page=&limit=
 router.get("/mappings", validate(listMappingRules), compatibilityController.listCompatibilityMappings);

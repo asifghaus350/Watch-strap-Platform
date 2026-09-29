@@ -81,17 +81,18 @@ describe("products", () => {
     expect(res.body.data.soldCount).toBe(0);
   });
 
-  it("filters by isNewArrival", async () => {
-    const { productBody, createProduct } = await setup();
+  it("hides an inactive product's page from the public but not from admins", async () => {
+    const { token, productBody, createProduct } = await setup();
+    const created = await createProduct(productBody);
+    const id = created.body.data._id;
 
-    await createProduct({ ...productBody, isNewArrival: true });
-    await createProduct({ ...productBody, name: "Classic Black", slug: "classic-black" });
+    await api().patch(`/api/products/${id}/status`).set(bearer(token)).send({ isActive: false });
 
-    const res = await api().get("/api/products?isNewArrival=true");
-
-    expect(res.status).toBe(200);
-    expect(res.body.data).toHaveLength(1);
-    expect(res.body.data[0].slug).toBe("classic-tan");
+    expect((await api().get(`/api/products/${id}`)).status).toBe(404);
+    expect((await api().get("/api/products/slug/classic-tan")).status).toBe(404);
+    expect(
+      (await api().get(`/api/products/${id}?includeInactive=true`).set(bearer(token))).status
+    ).toBe(200);
   });
 });
 
@@ -110,6 +111,24 @@ describe("product variants", () => {
       price: 2499.5,
     });
     expect(fraction.status).toBe(400);
+  });
+
+  it("requires a lug width for standard straps but not for proprietary ones", async () => {
+    const { token, createProduct } = await setup();
+    const product = await createProduct();
+    const post = (body) =>
+      api()
+        .post("/api/product-variants")
+        .set(bearer(token))
+        .send({ productId: product.body.data._id, price: 349900, ...body });
+
+    const standard = await post({ sku: "std-1" });
+    expect(standard.status).toBe(400);
+    expect(standard.body.errors[0].field).toBe("lugWidthId");
+
+    const proprietary = await post({ sku: "apple-1", fitting: "proprietary" });
+    expect(proprietary.status).toBe(201);
+    expect(proprietary.body.data.fitting).toBe("proprietary");
   });
 
   it("rejects compareAtPrice below price and an inverted wrist range", async () => {

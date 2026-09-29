@@ -171,6 +171,50 @@ const deactivateCompatibilityMapping = async (mappingId) => {
   return mapping;
 };
 
+/**
+ * Creates many mappings at once, e.g. one Apple strap for ten models.
+ *
+ * Every entry is validated first; if any entry is invalid nothing is
+ * written and the error names the entry's index. Mappings that already
+ * exist (or repeat inside the request) are skipped, not treated as errors.
+ */
+const createMappingsBulk = async (entries) => {
+  const keys = entries.map(toMappingKey);
+
+  for (const [index, key] of keys.entries()) {
+    try {
+      await validateMapping(key);
+    } catch (error) {
+      throw new AppError(`Mapping ${index + 1}: ${error.message}`, error.statusCode || 400);
+    }
+  }
+
+  const created = [];
+  let skipped = 0;
+  const seen = new Set();
+
+  for (const key of keys) {
+    const fingerprint = JSON.stringify(key);
+
+    if (seen.has(fingerprint) || (await CompatibilityMapping.exists(key))) {
+      skipped += 1;
+      continue;
+    }
+
+    seen.add(fingerprint);
+
+    try {
+      created.push(await CompatibilityMapping.create(key));
+    } catch (error) {
+      // A concurrent request created the same mapping.
+      if (error.code !== 11000) throw error;
+      skipped += 1;
+    }
+  }
+
+  return { created, createdCount: created.length, skippedCount: skipped };
+};
+
 const LIST_FILTERS = ["variantId", "watchBrandId", "watchSeriesId", "watchModelId", "watchSizeId"];
 
 const listCompatibilityMappings = async ({ isActive, page = 1, limit = 10, ...filters }) => {
@@ -207,6 +251,7 @@ const listCompatibilityMappings = async ({ isActive, page = 1, limit = 10, ...fi
 module.exports = {
   LIST_FILTERS,
   createCompatibilityMapping,
+  createMappingsBulk,
   getCompatibilityMappingById,
   updateCompatibilityMapping,
   deactivateCompatibilityMapping,

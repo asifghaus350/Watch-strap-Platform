@@ -1,10 +1,37 @@
 const productService = require("./product.service");
+const productSearchService = require("./productSearch.service");
 const { sendSuccess } = require("../../utils/response");
+const { rupeesToPaise } = require("../../utils/money");
+const { wantsInactive } = require("../../middleware/auth");
 
-const parseBoolean = (value) => {
-  if (value === "true") return true;
-  if (value === "false") return false;
-  return undefined;
+const STRING_PARAMS = ["search", "category", "collection", "material", "color", "lugWidth", "sort"];
+const FLAG_PARAMS = ["inStock", "onSale", "newArrival", "bestSeller", "featured"];
+
+/**
+ * Reads the validated listing query. Express 5 re-parses req.query on
+ * access, so values are converted here rather than by validator sanitizers.
+ */
+const readListParams = (req) => {
+  const params = {};
+
+  for (const key of STRING_PARAMS) {
+    const value = req.query[key];
+    if (typeof value === "string" && value.trim() !== "") params[key] = value.trim();
+  }
+
+  for (const key of FLAG_PARAMS) {
+    if (req.query[key] === "true") params[key] = true;
+  }
+
+  if (req.query.minPrice !== undefined) params.minPrice = rupeesToPaise(req.query.minPrice);
+  if (req.query.maxPrice !== undefined) params.maxPrice = rupeesToPaise(req.query.maxPrice);
+  if (req.query.minRating !== undefined) params.minRating = Number(req.query.minRating);
+
+  params.includeInactive = wantsInactive(req);
+  params.page = Number(req.query.page) || 1;
+  params.limit = Number(req.query.limit) || 10;
+
+  return params;
 };
 
 const createProduct = async (req, res) => {
@@ -13,28 +40,21 @@ const createProduct = async (req, res) => {
 };
 
 const getProducts = async (req, res) => {
-  const filters = {};
-
-  for (const key of Object.keys(productService.FILTER_FIELDS)) {
-    if (typeof req.query[key] === "string") filters[key] = req.query[key];
-  }
-
-  for (const flag of productService.FLAG_FIELDS) {
-    const value = parseBoolean(req.query[flag]);
-    if (value !== undefined) filters[flag] = value;
-  }
-
-  const data = await productService.getProducts(filters);
-  sendSuccess(res, { message: "Products retrieved successfully", data });
+  const { items, meta } = await productSearchService.searchProducts(readListParams(req));
+  sendSuccess(res, { message: "Products retrieved successfully", data: items, meta });
 };
 
 const getProductById = async (req, res) => {
-  const data = await productService.getProductById(req.params.id);
+  const data = await productService.getProductById(req.params.id, {
+    includeInactive: wantsInactive(req),
+  });
   sendSuccess(res, { message: "Product retrieved successfully", data });
 };
 
 const getProductBySlug = async (req, res) => {
-  const data = await productService.getProductBySlug(req.params.slug);
+  const data = await productService.getProductBySlug(req.params.slug, {
+    includeInactive: wantsInactive(req),
+  });
   sendSuccess(res, { message: "Product retrieved successfully", data });
 };
 

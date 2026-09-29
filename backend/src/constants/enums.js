@@ -25,6 +25,14 @@ const WATCH_BRAND_TYPES = Object.freeze(["smart", "traditional"]);
  */
 const COMPATIBILITY_MODES = Object.freeze(["lugWidth", "explicit"]);
 
+/**
+ * How a strap attaches to a watch:
+ * - standard:    spring bars; fits any watch with the same lug width
+ * - proprietary: brand-specific connector (Apple Watch, Samsung...);
+ *                only fits the watches it is explicitly mapped to
+ */
+const STRAP_FITTINGS = Object.freeze(["standard", "proprietary"]);
+
 const DEFAULT_COMPATIBILITY_MODE = Object.freeze({
   smart: "explicit",
   traditional: "lugWidth",
@@ -36,5 +44,6 @@ module.exports = {
   LUG_WIDTH_UNITS,
   WATCH_BRAND_TYPES,
   COMPATIBILITY_MODES,
+  STRAP_FITTINGS,
   DEFAULT_COMPATIBILITY_MODE,
 };

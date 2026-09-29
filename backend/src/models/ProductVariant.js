@@ -1,5 +1,7 @@
 const mongoose = require("mongoose");
 
+const { STRAP_FITTINGS } = require("../constants/enums");
+
 const paiseField = (required) => ({
   type: Number,
   required,
@@ -46,10 +48,26 @@ const productVariantSchema = new mongoose.Schema(
       ref: "Color",
     },
 
+    /**
+     * standard straps match traditional watches by lug width;
+     * proprietary straps only match through compatibility mappings.
+     */
+    fitting: {
+      type: String,
+      enum: STRAP_FITTINGS,
+      default: "standard",
+    },
+
+    // Required for standard straps, optional for proprietary ones.
     lugWidthId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "LugWidth",
-      required: true,
+      required: [
+        function () {
+          return this.fitting !== "proprietary";
+        },
+        "Lug width is required for standard straps",
+      ],
     },
 
     strapLength: {
@@ -112,7 +130,8 @@ const productVariantSchema = new mongoose.Schema(
 );
 
 productVariantSchema.index({ productId: 1, isActive: 1 });
-productVariantSchema.index({ lugWidthId: 1, isActive: 1 });
+// Find My Strap (lug-width mode)
+productVariantSchema.index({ lugWidthId: 1, fitting: 1, isActive: 1 });
 productVariantSchema.index({ materialId: 1 });
 productVariantSchema.index({ colorId: 1 });
 
