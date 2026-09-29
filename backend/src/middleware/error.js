@@ -1,10 +1,25 @@
 const mongoose = require("mongoose");
+const multer = require("multer");
+
+const uploadConfig = require("../config/uploads");
 
 const JWT_ERRORS = new Set([
   "TokenExpiredError",
   "JsonWebTokenError",
   "NotBeforeError",
 ]);
+
+const MAX_MB = uploadConfig.maxFileSizeBytes / (1024 * 1024);
+
+const MULTER_ERRORS = {
+  LIMIT_FILE_SIZE: { status: 413, message: `Each image must be ${MAX_MB} MB or smaller` },
+  LIMIT_FILE_COUNT: {
+    status: 400,
+    message: `Upload at most ${uploadConfig.maxFilesPerRequest} images at a time`,
+  },
+  LIMIT_UNEXPECTED_FILE: { status: 400, message: "Send images in the 'images' field" },
+  LIMIT_FIELD_COUNT: { status: 400, message: "Only image files are accepted" },
+};
 
 /**
  * Converts any thrown error into the standard error envelope:
@@ -18,6 +33,14 @@ const toHttpError = (err) => {
 
   if (err.type === "entity.too.large") {
     return { status: 413, message: "Request body is too large" };
+  }
+
+  if (err instanceof multer.MulterError) {
+    // Multer reports "too many files in the right field" as an unexpected file.
+    if (err.code === "LIMIT_UNEXPECTED_FILE" && err.field === "images") {
+      return MULTER_ERRORS.LIMIT_FILE_COUNT;
+    }
+    return MULTER_ERRORS[err.code] || { status: 400, message: "Invalid file upload" };
   }
 
   if (err.isOperational || err.statusCode) {

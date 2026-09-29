@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 
+const uploadConfig = require("./config/uploads");
 const { globalLimiter } = require("./middleware/rateLimit");
 const { errorHandler, notFound } = require("./middleware/error");
 
@@ -19,6 +20,7 @@ const watchSeriesRoutes = require("./modules/watches/watchSeries.routes");
 const watchModelRoutes = require("./modules/watches/watchModel.routes");
 const watchSizeRoutes = require("./modules/watches/watchSize.routes");
 const compatibilityRoutes = require("./modules/compatibility/compatibility.routes");
+const uploadRoutes = require("./modules/uploads/upload.routes");
 
 const app = express();
 
@@ -39,6 +41,22 @@ app.get("/api/health", (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+// Uploaded images. Helmet's default Cross-Origin-Resource-Policy
+// (same-origin) would stop the frontend, served from another origin, from
+// showing them, so it is relaxed for these static files only.
+app.use(
+  uploadConfig.publicPath,
+  express.static(uploadConfig.dir, {
+    fallthrough: false,
+    index: false,
+    maxAge: "30d",
+    immutable: true, // file names are random and never reused
+    setHeaders: (res) => {
+      res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    },
+  })
+);
 
 app.use("/api", globalLimiter);
 
@@ -61,6 +79,9 @@ app.use("/api/watch-series", watchSeriesRoutes);
 app.use("/api/watch-models", watchModelRoutes);
 app.use("/api/watch-sizes", watchSizeRoutes);
 app.use("/api/compatibility", compatibilityRoutes);
+
+// Uploads
+app.use("/api/uploads", uploadRoutes);
 
 // Must stay last
 app.use(notFound);
