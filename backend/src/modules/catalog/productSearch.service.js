@@ -1,0 +1,270 @@
+const Product = require("../../models/Product");
+const ProductVariant = require("../../models/ProductVariant");
+const Category = require("../../models/Category");
+const Collection = require("../../models/Collection");
+const Material = require("../../models/Material");
+const Color = require("../../models/Color");
+const LugWidth = require("../../models/LugWidth");
+const AppError = require("../../errors/AppError");
+const { escapeRegex } = require("../../utils/regex");
+
+/** A product counts as a new arrival for this many days after creation. */
+const NEW_ARRIVAL_DAYS = 30;
+
+/** Units sold before a product counts as a best seller (or set bestSellerOverride). */
+const BEST_SELLER_MIN_SOLD = 10;
+
+const SORTS = {
+  relevance: { relevance: -1, createdAt: -1, _id: 1 },
+  newest: { createdAt: -1, _id: 1 },
+  oldest: { createdAt: 1, _id: 1 },
+  price_asc: { fromPrice: 1, _id: 1 },
+  price_desc: { fromPrice: -1, _id: 1 },
+  best_selling: { bestSellerOverride: -1, soldCount: -1, _id: 1 },
+  top_rated: { ratingAvg: -1, ratingCount: -1, _id: 1 },
+  featured: { isFeatured: -1, createdAt: -1, _id: 1 },
+};
+
+const newArrivalSince = () => new Date(Date.now() - NEW_ARRIVAL_DAYS * 24 * 60 * 60 * 1000);
+
+const idBySlug = async (Model, slug, label) => {
+  const doc = await Model.findOne({ slug, isActive: true }).select("_id").lean();
+  if (!doc) throw new AppError(`${label} not found`, 404);
+  return doc._id;
+};
+
+/**
+ * Products that match the search term through something other than their
+ * own text: a variant SKU, or the name of a category, collection, material
+ * or colour ("suede" finds suede straps even if the name says "Sand").
+ */
+const findRelatedProductIds = async (pattern) => {
+  const byName = { name: pattern, isActive: true };
+
+  const [categories, collections, materials, colors] = await Promise.all([
+    Category.find(byName).distinct("_id"),
+    Collection.find(byName).distinct("_id"),
+    Material.find(byName).distinct("_id"),
+    Color.find(byName).distinct("_id"),
+  ]);
+
+  const variantProductIds = await ProductVariant.distinct("productId", {
+    isActive: true,
+    $or: [{ sku: pattern }, { materialId: { $in: materials } }, { colorId: { $in: colors } }],
+  });
+
+  const referencedProductIds = await Product.distinct("_id", {
+    $or: [{ categoryIds: { $in: categories } }, { collectionIds: { $in: collections } }],
+  });
+
+  return [...variantProductIds, ...referencedProductIds];
+};
+
+/**
+ * Product-level conditions: status, categories, collections, flags, search.
+ */
+const buildProductMatch = async (params) => {
+  const match = {};
+
+  if (!params.includeInactive) match.isActive = true;
+
+  if (params.category) match.categoryIds = await idBySlug(Category, params.category, "Category");
+  if (params.collection) {
+    match.collectionIds = await idBySlug(Collection, params.collection, "Collection");
+  }
+
+  if (params.featured) match.isFeatured = true;
+
+  const and = [];
+
+  if (params.newArrival) {
+    and.push({ $or: [{ isNewArrival: true }, { createdAt: { $gte: newArrivalSince() } }] });
+  }
+
+  if (params.bestSeller) {
+    and.push({ $or: [{ bestSellerOverride: true }, { soldCount: { $gte: BEST_SELLER_MIN_SOLD } }] });
+  }
+
+  if (params.minRating !== undefined) match.ratingAvg = { $gte: params.minRating };
+
+  let pattern = null;
+
+  if (params.search) {
+    pattern = new RegExp(escapeRegex(params.search), "i");
+    const relatedIds = await findRelatedProductIds(pattern);
+
+    and.push({
+      $or: [{ name: pattern }, { shortDescription: pattern }, { _id: { $in: relatedIds } }],
+    });
+  }
+
+  if (and.length) match.$and = and;
+
+  return { match, pattern };
+};
+
+/**
+ * Variant-level conditions. A product matches when at least one of its
+ * variants satisfies all of them together (a tan 20mm variant, not a tan
+ * 22mm one plus a black 20mm one).
+ */
+const buildVariantMatch = async (params) => {
+  const match = {};
+
+  if (!params.includeInactive) match.isActive = true;
+
+  if (params.material) match.materialId = await idBySlug(Material, params.material, "Material");
+  if (params.color) match.colorId = await idBySlug(Color, params.color, "Color");
+
+  if (params.lugWidth) {
+    const value = Number.parseFloat(params.lugWidth);
+    const lugWidth = await LugWidth.findOne({ value, unit: "mm", isActive: true }).select("_id").lean();
+    if (!lugWidth) throw new AppError("Lug width not found", 404);
+    match.lugWidthId = lugWidth._id;
+  }
+
+  if (params.minPrice !== undefined || params.maxPrice !== undefined) {
+    match.price = {};
+    if (params.minPrice !== undefined) match.price.$gte = params.minPrice;
+    if (params.maxPrice !== undefined) match.price.$lte = params.maxPrice;
+  }
+
+  if (params.inStock) match.stock = { $gt: 0 };
+
+  const expr = [{ $eq: ["$productId", "$$productId"] }];
+
+  if (params.onSale) {
+    expr.push({ $gt: [{ $ifNull: ["$compareAtPrice", 0] }, "$price"] });
+  }
+
+  return { ...match, $expr: { $and: expr } };
+};
+
+const relevanceStage = (pattern) => ({
+  $addFields: {
+    relevance: pattern
+      ? {
+          $switch: {
+            branches: [
+              {
+                case: { $regexMatch: { input: "$name", regex: pattern } },
+                then: 3,
+              },
+              {
+                case: {
+                  $regexMatch: { input: { $ifNull: ["$shortDescription", ""] }, regex: pattern },
+                },
+                then: 2,
+              },
+            ],
+            default: 1,
+          },
+        }
+      : 0,
+  },
+});
+
+/**
+ * Storefront and admin product listing: search, filters, sorting and
+ * server-side pagination in one aggregation.
+ *
+ * Public results only include active products with at least one active
+ * variant matching the variant filters. With includeInactive (admins),
+ * products without variants are listed too.
+ *
+ * @param {object} params validated query (prices in paise)
+ */
+const searchProducts = async (params) => {
+  const { page = 1, limit = 10 } = params;
+  const sort = params.sort || (params.search ? "relevance" : "newest");
+
+  const { match, pattern } = await buildProductMatch(params);
+  const variantMatch = await buildVariantMatch(params);
+
+  const requireVariant = !params.includeInactive || hasVariantFilter(params);
+
+  const [result] = await Product.aggregate([
+    { $match: match },
+    {
+      $lookup: {
+        from: "productvariants",
+        let: { productId: "$_id" },
+        pipeline: [
+          { $match: variantMatch },
+          { $project: { price: 1, compareAtPrice: 1, stock: 1 } },
+        ],
+        as: "variants",
+      },
+    },
+    ...(requireVariant ? [{ $match: { "variants.0": { $exists: true } } }] : []),
+    {
+      $addFields: {
+        fromPrice: { $min: "$variants.price" },
+        variantCount: { $size: "$variants" },
+        inStock: { $anyElementTrue: { $map: { input: "$variants", in: { $gt: ["$$this.stock", 0] } } } },
+        onSale: {
+          $anyElementTrue: {
+            $map: {
+              input: "$variants",
+              in: { $gt: [{ $ifNull: ["$$this.compareAtPrice", 0] }, "$$this.price"] },
+            },
+          },
+        },
+        isNewArrival: {
+          $or: ["$isNewArrival", { $gte: ["$createdAt", newArrivalSince()] }],
+        },
+        isBestSeller: {
+          $or: ["$bestSellerOverride", { $gte: ["$soldCount", BEST_SELLER_MIN_SOLD] }],
+        },
+      },
+    },
+    relevanceStage(pattern),
+    { $sort: SORTS[sort] },
+    {
+      $facet: {
+        items: [
+          { $skip: (page - 1) * limit },
+          { $limit: limit },
+          {
+            $project: {
+              name: 1,
+              slug: 1,
+              shortDescription: 1,
+              image: { $arrayElemAt: ["$images", 0] },
+              fromPrice: 1,
+              variantCount: 1,
+              inStock: 1,
+              onSale: 1,
+              isNewArrival: 1,
+              isBestSeller: 1,
+              isFeatured: 1,
+              ratingAvg: 1,
+              ratingCount: 1,
+              ...(params.includeInactive ? { isActive: 1 } : {}),
+            },
+          },
+        ],
+        total: [{ $count: "count" }],
+      },
+    },
+  ]);
+
+  const total = result.total[0] ? result.total[0].count : 0;
+
+  return {
+    items: result.items,
+    meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+  };
+};
+
+const VARIANT_FILTERS = ["material", "color", "lugWidth", "minPrice", "maxPrice", "inStock", "onSale"];
+
+const hasVariantFilter = (params) =>
+  VARIANT_FILTERS.some((key) => params[key] !== undefined && params[key] !== false);
+
+module.exports = {
+  SORTS,
+  NEW_ARRIVAL_DAYS,
+  BEST_SELLER_MIN_SOLD,
+  searchProducts,
+};

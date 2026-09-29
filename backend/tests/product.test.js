@@ -81,17 +81,18 @@ describe("products", () => {
     expect(res.body.data.soldCount).toBe(0);
   });
 
-  it("filters by isNewArrival", async () => {
-    const { productBody, createProduct } = await setup();
+  it("hides an inactive product's page from the public but not from admins", async () => {
+    const { token, productBody, createProduct } = await setup();
+    const created = await createProduct(productBody);
+    const id = created.body.data._id;
 
-    await createProduct({ ...productBody, isNewArrival: true });
-    await createProduct({ ...productBody, name: "Classic Black", slug: "classic-black" });
+    await api().patch(`/api/products/${id}/status`).set(bearer(token)).send({ isActive: false });
 
-    const res = await api().get("/api/products?isNewArrival=true");
-
-    expect(res.status).toBe(200);
-    expect(res.body.data).toHaveLength(1);
-    expect(res.body.data[0].slug).toBe("classic-tan");
+    expect((await api().get(`/api/products/${id}`)).status).toBe(404);
+    expect((await api().get("/api/products/slug/classic-tan")).status).toBe(404);
+    expect(
+      (await api().get(`/api/products/${id}?includeInactive=true`).set(bearer(token))).status
+    ).toBe(200);
   });
 });
 

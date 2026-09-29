@@ -106,44 +106,38 @@ const createProduct = async (data) => {
   return Product.create(data);
 };
 
-const FILTER_FIELDS = {
-  categoryId: "categoryIds",
-  collectionId: "collectionIds",
-};
-
-const FLAG_FIELDS = [
-  "isActive",
-  "isFeatured",
-  "isNewArrival",
-  "bestSellerOverride",
-  "onSale",
+const VARIANT_POPULATE = [
+  { path: "materialId", select: "name slug" },
+  { path: "colorId", select: "name slug hexCode" },
+  { path: "lugWidthId", select: "value unit label" },
 ];
 
-const getProducts = async (filters = {}) => {
-  const query = {};
+/**
+ * Product page data: the product plus its variants, cheapest first.
+ * Public callers only see an active product and its active variants;
+ * admins (includeInactive) see everything.
+ */
+const getProductDetail = async (query, { includeInactive = false } = {}) => {
+  const productQuery = { ...query };
+  if (!includeInactive) productQuery.isActive = true;
 
-  for (const [filter, path] of Object.entries(FILTER_FIELDS)) {
-    if (filters[filter]) query[path] = filters[filter];
-  }
-
-  for (const flag of FLAG_FIELDS) {
-    if (filters[flag] !== undefined) query[flag] = filters[flag];
-  }
-
-  return Product.find(query).populate(POPULATE).sort({ createdAt: -1 });
-};
-
-const getProductById = async (id) => {
-  const product = await Product.findById(id).populate(POPULATE);
+  const product = await Product.findOne(productQuery).populate(POPULATE).lean();
   if (!product) throw new AppError("Product not found", 404);
+
+  const variantQuery = { productId: product._id };
+  if (!includeInactive) variantQuery.isActive = true;
+
+  product.variants = await ProductVariant.find(variantQuery)
+    .populate(VARIANT_POPULATE)
+    .sort({ price: 1, createdAt: 1 })
+    .lean();
+
   return product;
 };
 
-const getProductBySlug = async (slug) => {
-  const product = await Product.findOne({ slug }).populate(POPULATE);
-  if (!product) throw new AppError("Product not found", 404);
-  return product;
-};
+const getProductById = (id, options) => getProductDetail({ _id: id }, options);
+
+const getProductBySlug = (slug, options) => getProductDetail({ slug }, options);
 
 const updateProduct = async (id, data) => {
   const product = await findOrThrow(id);
@@ -161,11 +155,8 @@ const setProductStatus = async (id, isActive) => {
 };
 
 module.exports = {
-  FILTER_FIELDS,
-  FLAG_FIELDS,
   refreshDerivedPricing,
   createProduct,
-  getProducts,
   getProductById,
   getProductBySlug,
   updateProduct,
