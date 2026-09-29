@@ -1,0 +1,82 @@
+const { db, api } = require("./helpers");
+const { seedDatabase } = require("../seed/seedDatabase");
+
+beforeAll(db.connect);
+afterAll(db.disconnect);
+
+let summary;
+
+beforeAll(async () => {
+  summary = await seedDatabase();
+});
+
+const search = (query) => api().get(`/api/compatibility/search?${query}`);
+const slugs = (res) => res.body.data.items.map((item) => item.slug);
+
+describe("seed data", () => {
+  it("creates the demo catalog", () => {
+    expect(summary).toMatchObject({
+      users: 3,
+      watchBrands: 8,
+      products: 18,
+      variants: 96,
+    });
+    expect(summary.mappings).toBeGreaterThan(0);
+  });
+
+  it("can be run twice (wipes before inserting)", async () => {
+    const again = await seedDatabase();
+    expect(again.products).toBe(18);
+
+    const res = await api().get("/api/products?limit=50");
+    expect(res.body.meta.total).toBe(18);
+  });
+
+  it("lets the demo admin log in", async () => {
+    const res = await api()
+      .post("/api/auth/login")
+      .send({ email: "admin@watchstrap.local", password: "Admin@12345" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.user.role).toBe("admin");
+  });
+});
+
+// M1 exit criterion: Find My Strap works for a smartwatch and a traditional watch.
+describe("Find My Strap on seed data", () => {
+  it("Apple Watch Series 9 45mm gets only the large Apple bands", async () => {
+    const res = await search("brand=apple&series=series-9&model=series-9&size=45mm");
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.mode).toBe("explicit");
+    expect(slugs(res).sort()).toEqual(["apple-watch-leather-link", "apple-watch-sport-rubber"]);
+    for (const item of res.body.data.items) {
+      expect(item.matchingVariantIds).toHaveLength(2); // one L variant per colour
+    }
+  });
+
+  it("Seiko Cocktail Time gets standard 20mm straps and no Apple bands", async () => {
+    const res = await search("brand=seiko&series=presage&model=cocktail-time&size=40.5mm&limit=50");
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.mode).toBe("lugWidth");
+    expect(res.body.data.resolved.lugWidth.label).toBe("20mm");
+    expect(slugs(res)).not.toContain("apple-watch-leather-link");
+    expect(slugs(res)).toContain("heritage-full-grain-leather");
+    expect(res.body.meta.total).toBe(13); // every standard family except Slim Dress (16–19mm)
+  });
+
+  it("Samsung (smart, lug-width mode) gets standard 20mm straps", async () => {
+    const res = await search("brand=samsung&series=galaxy-watch&model=galaxy-watch6&size=44mm&limit=50");
+
+    expect(res.body.data.mode).toBe("lugWidth");
+    expect(res.body.meta.total).toBe(13);
+  });
+
+  it("Garmin Venu 3 gets its mapped 22mm standard straps", async () => {
+    const res = await search("brand=garmin&series=venu&model=venu-3");
+
+    expect(res.body.data.mode).toBe("explicit");
+    expect(slugs(res).sort()).toEqual(["diver-fkm-rubber", "single-pass-nylon", "tropic-rubber"]);
+  });
+});

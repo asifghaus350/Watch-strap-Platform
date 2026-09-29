@@ -1,7 +1,13 @@
 const { rateLimit } = require("express-rate-limit");
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
-const isTest = process.env.NODE_ENV === "test";
+
+const env = (process.env.NODE_ENV || "").toLowerCase();
+const isTest = env === "test";
+
+// Local development (Postman runs, frontend reloads, repeated logins) gets
+// ten times the production allowance; limits stay strict everywhere else.
+const multiplier = env === "development" ? 10 : 1;
 
 const limitResponse = (message) => ({
   success: false,
@@ -11,7 +17,7 @@ const limitResponse = (message) => ({
 /** Applied to the whole API. */
 const globalLimiter = rateLimit({
   windowMs: FIFTEEN_MINUTES,
-  limit: 300,
+  limit: 300 * multiplier,
   standardHeaders: "draft-7",
   legacyHeaders: false,
   skip: () => isTest,
@@ -21,7 +27,7 @@ const globalLimiter = rateLimit({
 /** Applied to login and register to slow down credential guessing. */
 const authLimiter = rateLimit({
   windowMs: FIFTEEN_MINUTES,
-  limit: 10,
+  limit: 10 * multiplier,
   standardHeaders: "draft-7",
   legacyHeaders: false,
   skip: () => isTest,

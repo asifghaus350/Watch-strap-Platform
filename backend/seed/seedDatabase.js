@@ -1,0 +1,239 @@
+const mongoose = require("mongoose");
+
+const User = require("../src/models/User");
+const Category = require("../src/models/Category");
+const Collection = require("../src/models/Collection");
+const Material = require("../src/models/Material");
+const Color = require("../src/models/Color");
+const LugWidth = require("../src/models/LugWidth");
+const Product = require("../src/models/Product");
+const ProductVariant = require("../src/models/ProductVariant");
+const WatchBrand = require("../src/models/WatchBrand");
+const WatchSeries = require("../src/models/WatchSeries");
+const WatchModel = require("../src/models/WatchModel");
+const WatchSize = require("../src/models/WatchSize");
+const CompatibilityMapping = require("../src/models/CompatibilityMapping");
+const { refreshDerivedPricing } = require("../src/modules/catalog/product.service");
+const { rupeesToPaise } = require("../src/utils/money");
+
+const catalog = require("./data/catalog");
+const { watchBrands } = require("./data/watches");
+const { standardFamilies, proprietaryFamilies, garminStandardFits } = require("./data/products");
+
+const bySlug = (docs) => new Map(docs.map((doc) => [doc.slug, doc]));
+
+const slugify = (text) =>
+  text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+/** Placeholder image in the strap's colour until real photos are uploaded. */
+const placeholderImage = (text, hexCode = "#444444") =>
+  `https://placehold.co/800x800/${hexCode.replace("#", "")}/FFFFFF/png?text=${encodeURIComponent(text)}`;
+
+/**
+ * Deterministic "random" stock so every seed produces the same data:
+ * roughly one variant in seven is out of stock.
+ */
+const stockFor = (index) => (index % 7 === 3 ? 0 : 3 + ((index * 5) % 18));
+
+const clearDatabase = async () => {
+  await Promise.all(
+    Object.values(mongoose.models).map((model) => model.deleteMany({}))
+  );
+};
+
+const seedWatches = async (lugWidthByValue) => {
+  const watch = { brands: new Map(), sizes: 0 };
+
+  for (const brandData of watchBrands) {
+    const { series: seriesList, ...brandFields } = brandData;
+    const brand = await WatchBrand.create(brandFields);
+    const brandEntry = { doc: brand, series: new Map() };
+    watch.brands.set(brand.slug, brandEntry);
+
+    for (const { models, ...seriesFields } of seriesList) {
+      const series = await WatchSeries.create({ ...seriesFields, brandId: brand._id });
+      const seriesEntry = { doc: series, models: new Map() };
+      brandEntry.series.set(series.slug, seriesEntry);
+
+      for (const { sizes, ...modelFields } of models) {
+        const model = await WatchModel.create({ ...modelFields, seriesId: series._id });
+        const modelEntry = { doc: model, sizes: new Map() };
+        seriesEntry.models.set(model.slug, modelEntry);
+
+        for (const size of sizes) {
+          const [label, lugWidthValue] = Array.isArray(size) ? size : [size, null];
+          const sizeDoc = await WatchSize.create({
+            modelId: model._id,
+            label,
+            lugWidthId: lugWidthValue ? lugWidthByValue.get(lugWidthValue)._id : null,
+          });
+          modelEntry.sizes.set(label, sizeDoc);
+          watch.sizes += 1;
+        }
+      }
+    }
+  }
+
+  return watch;
+};
+
+/** Resolves [series, model, size?] slugs under a brand to a mapping key. */
+const mappingKey = (watch, brandSlug, [seriesSlug, modelSlug, sizeLabel]) => {
+  const brand = watch.brands.get(brandSlug);
+  const series = brand.series.get(seriesSlug);
+  const model = series.models.get(modelSlug);
+  const size = sizeLabel ? model.sizes.get(sizeLabel) : null;
+
+  return {
+    watchBrandId: brand.doc._id,
+    watchSeriesId: series.doc._id,
+    watchModelId: model.doc._id,
+    watchSizeId: size ? size._id : null,
+  };
+};
+
+const productFields = (family, ref, extraCategory) => ({
+  name: family.name,
+  slug: slugify(family.name),
+  description:
+    `${family.name} in ${family.colors.join(", ")}. ` +
+    "Demo product created by the seed script for local development.",
+  shortDescription: `${ref.materials.get(family.material).name} strap`,
+  categoryIds: [ref.categories.get(family.category)._id, extraCategory]
+    .filter(Boolean)
+    .map((category) => category._id || category),
+  collectionIds: (family.collections || []).map((slug) => ref.collections.get(slug)._id),
+  images: family.colors.map((slug) =>
+    placeholderImage(`${family.name} ${ref.colors.get(slug).name}`, ref.colors.get(slug).hexCode)
+  ),
+  careInstructions: "Wipe clean with a soft dry cloth. Keep away from prolonged moisture.",
+  warranty: "1 year",
+  soldCount: family.soldCount || 0,
+  ratingAvg: family.rating ? family.rating[0] : 0,
+  ratingCount: family.rating ? family.rating[1] : 0,
+  ...(family.flags || {}),
+});
+
+const pricing = (family) => {
+  const price = rupeesToPaise(family.price);
+  return {
+    price,
+    compareAtPrice: family.onSale ? Math.round((price * 1.25) / 100) * 100 : null,
+  };
+};
+
+/**
+ * Wipes the database and fills it with demo data.
+ * Returns counts so the CLI (and tests) can report what was created.
+ */
+const seedDatabase = async () => {
+  await clearDatabase();
+  await Promise.all(Object.values(mongoose.models).map((model) => model.syncIndexes()));
+
+  const users = await User.create(catalog.users);
+  const lugWidths = await LugWidth.create(catalog.lugWidths);
+  const ref = {
+    materials: bySlug(await Material.create(catalog.materials)),
+    colors: bySlug(await Color.create(catalog.colors)),
+    categories: bySlug(await Category.create(catalog.categories)),
+    collections: bySlug(await Collection.create(catalog.collections)),
+  };
+  const lugWidthByValue = new Map(lugWidths.map((width) => [width.value, width]));
+
+  const watch = await seedWatches(lugWidthByValue);
+
+  let variantIndex = 0;
+  let variantCount = 0;
+  let mappingCount = 0;
+  const productIds = [];
+
+  const createVariant = (product, fields) => {
+    variantIndex += 1;
+    variantCount += 1;
+    return ProductVariant.create({ productId: product._id, stock: stockFor(variantIndex), ...fields });
+  };
+
+  for (const family of standardFamilies) {
+    const extraCategory = family.garmin ? ref.categories.get("garmin-watch-straps") : null;
+    const product = await Product.create(productFields(family, ref, extraCategory));
+    productIds.push(product._id);
+
+    for (const colorSlug of family.colors) {
+      for (const width of family.widths) {
+        const color = ref.colors.get(colorSlug);
+        const variant = await createVariant(product, {
+          sku: `${family.code}-${width}-${colorSlug.toUpperCase()}`,
+          ...pricing(family),
+          materialId: ref.materials.get(family.material)._id,
+          colorId: color._id,
+          lugWidthId: lugWidthByValue.get(width)._id,
+          fitting: "standard",
+          strapLength: "120/75 mm",
+          wristSizeMin: 150,
+          wristSizeMax: 200,
+          closureType: "Pin buckle",
+          images: [placeholderImage(`${family.name} ${color.name} ${width}mm`, color.hexCode)],
+        });
+
+        // Standard 22mm straps also fit Garmin watches with spring-bar pins.
+        if (family.garmin && width === 22) {
+          for (const fit of garminStandardFits) {
+            await CompatibilityMapping.create({ variantId: variant._id, ...mappingKey(watch, "garmin", fit) });
+            mappingCount += 1;
+          }
+        }
+      }
+    }
+  }
+
+  for (const family of proprietaryFamilies) {
+    const product = await Product.create(
+      productFields(family, ref, ref.categories.get(family.device))
+    );
+    productIds.push(product._id);
+
+    for (const colorSlug of family.colors) {
+      for (const group of family.groups) {
+        const color = ref.colors.get(colorSlug);
+        const variant = await createVariant(product, {
+          sku: `${family.code}-${group.label}-${colorSlug.toUpperCase()}`,
+          ...pricing(family),
+          materialId: ref.materials.get(family.material)._id,
+          colorId: color._id,
+          fitting: "proprietary",
+          closureType: "Connector",
+          images: [placeholderImage(`${family.name} ${color.name} ${group.label}`, color.hexCode)],
+        });
+
+        for (const fit of group.fits) {
+          await CompatibilityMapping.create({
+            variantId: variant._id,
+            ...mappingKey(watch, family.brand, fit),
+          });
+          mappingCount += 1;
+        }
+      }
+    }
+  }
+
+  for (const productId of productIds) {
+    await refreshDerivedPricing(productId);
+  }
+
+  return {
+    users: users.length,
+    watchBrands: watch.brands.size,
+    watchSizes: watch.sizes,
+    products: productIds.length,
+    variants: variantCount,
+    mappings: mappingCount,
+    credentials: catalog.users.map(({ email, password, role }) => ({ email, password, role })),
+  };
+};
+
+module.exports = { seedDatabase };
