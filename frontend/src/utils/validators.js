@@ -12,6 +12,21 @@ export const validateLogin = ({ email, password }) => {
   return errors
 }
 
+/** "+91 98765-43210" → "9876543210" (same rule as the API). */
+export const normalizePhone = (value) =>
+  value.replace(/[\s()-]/g, '').replace(/^(\+91|91|0)(?=\d{10}$)/, '')
+
+export const validateAddress = ({ fullName, phone, addressLine1, city, state, postalCode }) => {
+  const errors = {}
+  if (!fullName.trim()) errors.fullName = 'Enter the full name'
+  if (!/^[6-9]\d{9}$/.test(normalizePhone(phone))) errors.phone = 'Enter a valid 10-digit mobile number'
+  if (!addressLine1.trim()) errors.addressLine1 = 'Enter the house number and street'
+  if (!city.trim()) errors.city = 'Enter the city'
+  if (!state) errors.state = 'Choose a state'
+  if (!/^[1-9]\d{5}$/.test(postalCode.replace(/\s/g, ''))) errors.postalCode = 'Enter a valid 6-digit PIN code'
+  return errors
+}
+
 export const validateRegister = ({ name, email, password }) => {
   const errors = {}
   if (name.trim().length < 2) errors.name = 'Name must be at least 2 characters'

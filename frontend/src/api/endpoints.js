@@ -36,3 +36,27 @@ export const watchApi = {
 export const compatibilityApi = {
   search: (params) => request({ url: '/compatibility/search', params: cleanParams(params) }),
 }
+
+export const cartApi = {
+  get: () => request({ url: '/cart' }),
+  add: (variantId, quantity) => request({ method: 'post', url: '/cart/items', data: { variantId, quantity } }),
+  update: (variantId, quantity) => request({ method: 'put', url: `/cart/items/${variantId}`, data: { quantity } }),
+  remove: (variantId) => request({ method: 'delete', url: `/cart/items/${variantId}` }),
+  clear: () => request({ method: 'delete', url: '/cart' }),
+  merge: (items) => request({ method: 'post', url: '/cart/merge', data: { items } }),
+  preview: (items) => request({ method: 'post', url: '/cart/preview', data: { items } }),
+}
+
+export const wishlistApi = {
+  get: () => request({ url: '/wishlist' }),
+  add: (productId) => request({ method: 'post', url: `/wishlist/${productId}` }),
+  remove: (productId) => request({ method: 'delete', url: `/wishlist/${productId}` }),
+}
+
+export const addressApi = {
+  list: () => request({ url: '/addresses' }),
+  create: (body) => request({ method: 'post', url: '/addresses', data: body }),
+  update: (id, body) => request({ method: 'put', url: `/addresses/${id}`, data: body }),
+  remove: (id) => request({ method: 'delete', url: `/addresses/${id}` }),
+  setDefault: (id) => request({ method: 'patch', url: `/addresses/${id}/default` }),
+}

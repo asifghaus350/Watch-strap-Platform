@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 
 import { AuthProvider } from '../context/AuthContext'
+import { CartProvider } from '../context/CartContext'
+import { ToastProvider } from '../context/ToastContext'
 
 /** Exposes the current URL to assertions. */
 function LocationProbe() {
@@ -23,11 +25,15 @@ export function renderWithProviders(ui, { url = '/', path = '*' } = {}) {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[url]}>
         <AuthProvider>
-          <Routes>
-            <Route path={path} element={ui} />
-            <Route path="*" element={<p>Other page</p>} />
-          </Routes>
-          <LocationProbe />
+          <CartProvider>
+            <ToastProvider>
+              <Routes>
+                <Route path={path} element={ui} />
+                <Route path="*" element={<p>Other page</p>} />
+              </Routes>
+              <LocationProbe />
+            </ToastProvider>
+          </CartProvider>
         </AuthProvider>
       </MemoryRouter>
     </QueryClientProvider>
