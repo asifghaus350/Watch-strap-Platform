@@ -112,6 +112,24 @@ describe("product variants", () => {
     expect(fraction.status).toBe(400);
   });
 
+  it("requires a lug width for standard straps but not for proprietary ones", async () => {
+    const { token, createProduct } = await setup();
+    const product = await createProduct();
+    const post = (body) =>
+      api()
+        .post("/api/product-variants")
+        .set(bearer(token))
+        .send({ productId: product.body.data._id, price: 349900, ...body });
+
+    const standard = await post({ sku: "std-1" });
+    expect(standard.status).toBe(400);
+    expect(standard.body.errors[0].field).toBe("lugWidthId");
+
+    const proprietary = await post({ sku: "apple-1", fitting: "proprietary" });
+    expect(proprietary.status).toBe(201);
+    expect(proprietary.body.data.fitting).toBe("proprietary");
+  });
+
   it("rejects compareAtPrice below price and an inverted wrist range", async () => {
     const { createProduct, createVariant } = await setup();
     const product = await createProduct();

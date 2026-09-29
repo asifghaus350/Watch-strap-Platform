@@ -1,5 +1,7 @@
 const { body } = require("express-validator");
+const { isValidObjectId } = require("mongoose");
 
+const { STRAP_FITTINGS } = require("../../constants/enums");
 const {
   field,
   objectIdField,
@@ -27,6 +29,29 @@ const wristSizeRule = (name) =>
     .withMessage(`${name} must be a whole number of mm between 100 and 300`)
     .toInt();
 
+/**
+ * Standard straps need a lug width on create; proprietary straps may omit
+ * it. On update it is optional here and the model enforces the rule
+ * against the variant's final fitting.
+ */
+const lugWidthRule = (partial) =>
+  // One custom check: .optional() would apply to the whole chain and skip
+  // the "required" branch when the field is missing.
+  body("lugWidthId").custom((value, { req }) => {
+    if (value === undefined || value === null || value === "") {
+      if (!partial && req.body.fitting !== "proprietary") {
+        throw new Error("lugWidthId is required for standard straps");
+      }
+      return true;
+    }
+
+    if (!isValidObjectId(value)) {
+      throw new Error("lugWidthId must be a valid id");
+    }
+
+    return true;
+  });
+
 /** @param {boolean} partial true for update */
 const productVariantRules = (partial) => [
   objectIdField("productId", partial, "productId"),
@@ -45,7 +70,13 @@ const productVariantRules = (partial) => [
 
   optionalObjectId("materialId", "materialId"),
   optionalObjectId("colorId", "colorId"),
-  objectIdField("lugWidthId", partial, "lugWidthId"),
+
+  body("fitting")
+    .optional()
+    .isIn(STRAP_FITTINGS)
+    .withMessage(`fitting must be one of: ${STRAP_FITTINGS.join(", ")}`),
+
+  lugWidthRule(partial),
 
   optionalString("strapLength", "strapLength"),
   wristSizeRule("wristSizeMin"),

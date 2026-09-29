@@ -2,6 +2,7 @@ const express = require("express");
 const { param } = require("express-validator");
 
 const productVariantController = require("./productVariant.controller");
+const compatibilityController = require("../compatibility/compatibility.controller");
 const { productVariantRules } = require("./productVariant.validator");
 const validate = require("../../middleware/validate");
 const { adminOnly } = require("../../middleware/auth");
@@ -21,6 +22,13 @@ router.get(
 
 // GET /api/product-variants/:id
 router.get("/:id", validate([idParam()]), productVariantController.getProductVariantById);
+
+// GET /api/product-variants/:id/compatibility — "Fits" list for the product page
+router.get(
+  "/:id/compatibility",
+  validate([idParam()]),
+  compatibilityController.getVariantCompatibility
+);
 
 // POST /api/product-variants (admin)
 router.post(
