@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { site } from '../../config/site'
 import { useAuth } from '../../context/AuthContext'
+import { useCart } from '../../context/CartContext'
 import { useMenu } from '../../hooks/useMenu'
 import Icon from '../common/Icon'
 import MegaMenu from './MegaMenu'
@@ -78,6 +79,21 @@ function AccountLink() {
       {open ? (
         <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-card border border-line bg-surface p-2 shadow-lg">
           <p className="truncate px-3 py-2 text-xs text-muted">{user.email}</p>
+          {[
+            ['My account', '/account'],
+            ['Wishlist', '/account/wishlist'],
+            ['Addresses', '/account/addresses'],
+          ].map(([label, to]) => (
+            <Link
+              key={to}
+              to={to}
+              onClick={() => setOpen(false)}
+              className="block rounded-md px-3 py-2 text-sm hover:bg-sand"
+            >
+              {label}
+            </Link>
+          ))}
+          <div className="my-1 border-t border-line" />
           <button
             type="button"
             onClick={() => {
@@ -91,6 +107,25 @@ function AccountLink() {
         </div>
       ) : null}
     </div>
+  )
+}
+
+function CartLink() {
+  const { count } = useCart()
+
+  return (
+    <Link
+      to="/cart"
+      className="relative rounded-full p-2.5 hover:bg-sand"
+      aria-label={count ? `Cart, ${count} ${count === 1 ? 'item' : 'items'}` : 'Cart'}
+    >
+      <Icon name="bag" />
+      {count ? (
+        <span className="absolute right-0.5 top-0.5 flex min-w-5 items-center justify-center rounded-full bg-cognac px-1 text-[11px] font-semibold leading-5 text-white">
+          {count > 99 ? '99+' : count}
+        </span>
+      ) : null}
+    </Link>
   )
 }
 
@@ -127,13 +162,7 @@ export default function Header() {
             Find my strap
           </Link>
           <AccountLink />
-          <span
-            className="relative rounded-full p-2.5 text-muted"
-            title="Cart is coming in the next release"
-            aria-label="Cart (coming soon)"
-          >
-            <Icon name="bag" />
-          </span>
+          <CartLink />
         </div>
       </div>
 

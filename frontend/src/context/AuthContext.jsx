@@ -19,7 +19,11 @@ export function AuthProvider({ children }) {
     tokenStorage.clear()
     setUser(null)
     setStatus('guest')
-    queryClient.removeQueries({ queryKey: ['me'] })
+    // Drop the previous account's private data so the next visitor on this
+    // browser never sees it.
+    for (const key of ['me', 'cart', 'wishlist', 'addresses']) {
+      queryClient.removeQueries({ queryKey: [key] })
+    }
   }, [queryClient])
 
   useEffect(() => {

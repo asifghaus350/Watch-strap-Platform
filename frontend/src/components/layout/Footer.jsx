@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 
 import { site } from '../../config/site'
+import { useAuth } from '../../context/AuthContext'
 import { useStrapTypes } from '../../hooks/queries'
 import Icon from '../common/Icon'
 
@@ -28,6 +29,7 @@ export function TrustBlocks() {
 
 export default function Footer() {
   const { data: strapTypes = [] } = useStrapTypes()
+  const { isAuthenticated } = useAuth()
 
   const columns = [
     {
@@ -49,10 +51,16 @@ export default function Footer() {
     },
     {
       title: 'Account',
-      links: [
-        { label: 'Sign in', to: '/login' },
-        { label: 'Create account', to: '/register' },
-      ],
+      links: isAuthenticated
+        ? [
+            { label: 'My account', to: '/account' },
+            { label: 'Wishlist', to: '/account/wishlist' },
+            { label: 'Addresses', to: '/account/addresses' },
+          ]
+        : [
+            { label: 'Sign in', to: '/login' },
+            { label: 'Create account', to: '/register' },
+          ],
     },
   ]
 

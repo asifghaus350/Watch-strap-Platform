@@ -1,11 +1,16 @@
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import Icon from '../../components/common/Icon'
+import QuantityStepper from '../../components/common/QuantityStepper'
 import { Badge, Button, ErrorState, Skeleton } from '../../components/common/ui'
 import FitsList from '../../components/product/FitsList'
 import RatingStars from '../../components/product/RatingStars'
+import { useAuth } from '../../context/AuthContext'
+import { useCart } from '../../context/CartContext'
+import { useToast } from '../../context/ToastContext'
 import { useProduct } from '../../hooks/queries'
+import { useWishlist } from '../../hooks/useWishlist'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { formatPrice } from '../../utils/format'
 import { colorOf, colorOptions, initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from '../../utils/variants'
@@ -76,6 +81,73 @@ function Specs({ variant, product }) {
         </div>
       ))}
     </dl>
+  )
+}
+
+const MAX_PER_ITEM = 10
+
+/** Quantity, add to cart and save to wishlist for the selected variant. */
+function PurchaseBox({ variant, product }) {
+  const { addItem } = useCart()
+  const { isAuthenticated } = useAuth()
+  const wishlist = useWishlist()
+  const toast = useToast()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [quantity, setQuantity] = useState(1)
+  const [adding, setAdding] = useState(false)
+
+  const max = Math.max(1, Math.min(variant.stock, MAX_PER_ITEM))
+  const soldOut = variant.stock <= 0
+  const saved = wishlist.isSaved(product._id)
+
+  const add = async () => {
+    setAdding(true)
+    try {
+      await addItem(variant._id, quantity)
+      toast.show(`${product.name} added to cart`, { action: { label: 'View cart', to: '/cart' } })
+    } catch (error) {
+      toast.show(error.message, { tone: 'error' })
+    } finally {
+      setAdding(false)
+    }
+  }
+
+  const toggleWishlist = async () => {
+    if (!isAuthenticated) {
+      navigate('/login', { state: { from: `${location.pathname}${location.search}` } })
+      return
+    }
+    try {
+      await wishlist.toggle(product._id)
+      toast.show(saved ? 'Removed from wishlist' : 'Saved to wishlist', {
+        action: saved ? undefined : { label: 'View', to: '/account/wishlist' },
+      })
+    } catch (error) {
+      toast.show(error.message, { tone: 'error' })
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {!soldOut ? <QuantityStepper value={quantity} max={max} onChange={setQuantity} /> : null}
+      <Button size="lg" className="min-w-48 flex-1" onClick={add} loading={adding} disabled={soldOut}>
+        <Icon name="bag" className="size-4" />
+        {soldOut ? 'Out of stock' : 'Add to cart'}
+      </Button>
+      <button
+        type="button"
+        onClick={toggleWishlist}
+        disabled={wishlist.isToggling}
+        aria-pressed={saved}
+        aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
+        className={`flex size-12 items-center justify-center rounded-full border transition ${
+          saved ? 'border-cognac text-cognac' : 'border-line hover:border-ink'
+        }`}
+      >
+        <Icon name="heart" filled={saved} />
+      </button>
+    </div>
   )
 }
 
@@ -231,10 +303,7 @@ function ProductDetail({ product }) {
           {variant ? (
             <div className="mt-6 space-y-4">
               <StockStatus variant={variant} />
-              <Button size="lg" className="w-full" disabled title="The cart arrives in the next release">
-                <Icon name="bag" className="size-4" />
-                Add to cart — coming soon
-              </Button>
+              <PurchaseBox key={variant._id} variant={variant} product={product} />
               <FitsList variantId={variant._id} />
             </div>
           ) : (

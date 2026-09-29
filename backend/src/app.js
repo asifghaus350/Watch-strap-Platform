@@ -21,6 +21,9 @@ const watchModelRoutes = require("./modules/watches/watchModel.routes");
 const watchSizeRoutes = require("./modules/watches/watchSize.routes");
 const compatibilityRoutes = require("./modules/compatibility/compatibility.routes");
 const uploadRoutes = require("./modules/uploads/upload.routes");
+const addressRoutes = require("./modules/addresses/address.routes");
+const cartRoutes = require("./modules/cart/cart.routes");
+const wishlistRoutes = require("./modules/wishlist/wishlist.routes");
 
 const app = express();
 
@@ -79,6 +82,11 @@ app.use("/api/watch-series", watchSeriesRoutes);
 app.use("/api/watch-models", watchModelRoutes);
 app.use("/api/watch-sizes", watchSizeRoutes);
 app.use("/api/compatibility", compatibilityRoutes);
+
+// Customer account
+app.use("/api/addresses", addressRoutes);
+app.use("/api/cart", cartRoutes);
+app.use("/api/wishlist", wishlistRoutes);
 
 // Uploads
 app.use("/api/uploads", uploadRoutes);
