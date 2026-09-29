@@ -1,0 +1,149 @@
+import { useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+
+import { site } from '../../config/site'
+import { useAuth } from '../../context/AuthContext'
+import { useMenu } from '../../hooks/useMenu'
+import Icon from '../common/Icon'
+import MegaMenu from './MegaMenu'
+import MobileMenu from './MobileMenu'
+
+function AnnouncementBar() {
+  return (
+    <div className="bg-forest text-xs text-forest-soft">
+      <ul className="container-page flex h-9 items-center justify-center gap-8 overflow-hidden">
+        {site.announcements.map((text, index) => (
+          <li key={text} className={index > 0 ? 'hidden md:block' : ''}>
+            {text}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function SearchForm({ id, className = '' }) {
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const [term, setTerm] = useState(searchParams.get('search') || '')
+
+  const submit = (event) => {
+    event.preventDefault()
+    const query = term.trim()
+    navigate(query ? `/shop?search=${encodeURIComponent(query)}` : '/shop')
+  }
+
+  return (
+    <form role="search" onSubmit={submit} className={`relative ${className}`}>
+      <label htmlFor={id} className="sr-only">
+        Search straps
+      </label>
+      <input
+        id={id}
+        type="search"
+        value={term}
+        onChange={(event) => setTerm(event.target.value)}
+        placeholder="Search leather, 20mm, Apple Watch…"
+        className="h-11 w-full rounded-full border border-line bg-paper pl-11 pr-4 text-sm placeholder:text-muted focus:border-ink focus:outline-none"
+      />
+      <Icon name="search" className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted" />
+    </form>
+  )
+}
+
+function AccountLink() {
+  const { user, isAuthenticated, logout } = useAuth()
+  const [open, setOpen] = useState(false)
+
+  if (!isAuthenticated) {
+    return (
+      <Link to="/login" className="rounded-full p-2.5 hover:bg-sand" aria-label="Sign in">
+        <Icon name="user" />
+      </Link>
+    )
+  }
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="flex items-center gap-2 rounded-full p-2.5 hover:bg-sand"
+        aria-label="Account"
+      >
+        <Icon name="user" />
+        <span className="hidden max-w-28 truncate text-sm font-medium xl:inline">{user.name}</span>
+      </button>
+      {open ? (
+        <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-card border border-line bg-surface p-2 shadow-lg">
+          <p className="truncate px-3 py-2 text-xs text-muted">{user.email}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false)
+              logout()
+            }}
+            className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-sand"
+          >
+            Sign out
+          </button>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+export default function Header() {
+  const sections = useMenu()
+  const [mobileOpen, setMobileOpen] = useState(false)
+
+  return (
+    <header className="sticky top-0 z-40 bg-surface/95 backdrop-blur">
+      <AnnouncementBar />
+
+      <div className="container-page flex h-16 items-center gap-3 lg:h-20 lg:gap-8">
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          className="-ml-2 rounded-full p-2.5 hover:bg-sand lg:hidden"
+          aria-label="Open menu"
+        >
+          <Icon name="menu" />
+        </button>
+
+        <Link to="/" className="shrink-0 font-display text-xl font-semibold tracking-tight lg:text-2xl">
+          {site.name}
+        </Link>
+
+        <SearchForm id="site-search" className="hidden flex-1 md:block lg:max-w-xl" />
+
+        <div className="ml-auto flex items-center gap-1">
+          <Link
+            to="/find-my-strap"
+            className="mr-2 hidden items-center gap-2 rounded-full bg-forest px-4 py-2.5 text-sm font-medium text-white hover:bg-forest/90 lg:inline-flex"
+          >
+            <Icon name="watch" className="size-4" />
+            Find my strap
+          </Link>
+          <AccountLink />
+          <span
+            className="relative rounded-full p-2.5 text-muted"
+            title="Cart is coming in the next release"
+            aria-label="Cart (coming soon)"
+          >
+            <Icon name="bag" />
+          </span>
+        </div>
+      </div>
+
+      <div className="container-page pb-3 md:hidden">
+        <SearchForm id="site-search-mobile" />
+      </div>
+
+      <MegaMenu sections={sections} />
+      <MobileMenu open={mobileOpen} onClose={() => setMobileOpen(false)} sections={sections} />
+      <div className="border-b border-line" />
+    </header>
+  )
+}

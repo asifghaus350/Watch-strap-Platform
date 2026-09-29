@@ -70,6 +70,15 @@ const productVariantSchema = new mongoose.Schema(
       ],
     },
 
+    /**
+     * Customer-facing size option, e.g. "Small · 40–42mm" for a proprietary
+     * Apple band. Standard straps leave it empty and show their lug width.
+     */
+    optionLabel: {
+      type: String,
+      trim: true,
+    },
+
     strapLength: {
       type: String,
       trim: true,

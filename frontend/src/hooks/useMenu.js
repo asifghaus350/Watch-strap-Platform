@@ -1,0 +1,62 @@
+import { useColors, useLugWidths, useMaterials, useStrapTypes, useWatchBrands } from './queries'
+
+/**
+ * Navigation built from live catalog data, so new categories, brands or
+ * widths appear in the menu without code changes.
+ *
+ * Each section: { key, label, to?, links?: [{ label, to, swatch? }] }
+ */
+export function useMenu() {
+  const strapTypes = useStrapTypes()
+  const brands = useWatchBrands()
+  const lugWidths = useLugWidths()
+  const materials = useMaterials()
+  const colors = useColors()
+
+  const brandLinks = (type) =>
+    (brands.data || [])
+      .filter((brand) => brand.type === type)
+      .map((brand) => ({ label: brand.name, to: `/find-my-strap?brand=${brand.slug}` }))
+
+  return [
+    {
+      key: 'strap-type',
+      label: 'Strap type',
+      links: [
+        { label: 'Shop all straps', to: '/shop' },
+        ...(strapTypes.data || []).map((category) => ({
+          label: category.name,
+          to: `/shop?category=${category.slug}`,
+        })),
+      ],
+    },
+    { key: 'smartwatch', label: 'Smartwatch', links: brandLinks('smart') },
+    { key: 'brands', label: 'Watch brands', links: brandLinks('traditional') },
+    {
+      key: 'lug-width',
+      label: 'Lug width',
+      links: (lugWidths.data || []).map((width) => ({
+        label: `${width.label} straps`,
+        to: `/shop?lugWidth=${width.label}`,
+      })),
+    },
+    {
+      key: 'material',
+      label: 'Material',
+      links: (materials.data || []).map((material) => ({
+        label: material.name,
+        to: `/shop?material=${material.slug}`,
+      })),
+    },
+    {
+      key: 'colour',
+      label: 'Colour',
+      links: (colors.data || []).map((color) => ({
+        label: color.name,
+        to: `/shop?color=${color.slug}`,
+        swatch: color.hexCode,
+      })),
+    },
+    { key: 'sale', label: 'Sale', to: '/shop?onSale=true' },
+  ]
+}

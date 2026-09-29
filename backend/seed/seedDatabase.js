@@ -206,6 +206,7 @@ const seedDatabase = async () => {
           materialId: ref.materials.get(family.material)._id,
           colorId: color._id,
           fitting: "proprietary",
+          optionLabel: group.option,
           closureType: "Connector",
           images: [placeholderImage(`${family.name} ${color.name} ${group.label}`, color.hexCode)],
         });
@@ -223,6 +224,20 @@ const seedDatabase = async () => {
 
   for (const productId of productIds) {
     await refreshDerivedPricing(productId);
+  }
+
+  // Products not flagged as new get an older creation date, so the
+  // 30-day "new arrival" window does not mark the whole catalog as new.
+  // The raw driver is used because Mongoose treats createdAt as immutable.
+  const allFamilies = [...standardFamilies, ...proprietaryFamilies];
+  for (const [index, productId] of productIds.entries()) {
+    if (allFamilies[index].flags?.isNewArrival) continue;
+
+    const ageInDays = 60 + index * 9;
+    await Product.collection.updateOne(
+      { _id: productId },
+      { $set: { createdAt: new Date(Date.now() - ageInDays * 24 * 60 * 60 * 1000) } }
+    );
   }
 
   return {

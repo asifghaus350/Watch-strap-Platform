@@ -78,6 +78,7 @@ const productVariantRules = (partial) => [
 
   lugWidthRule(partial),
 
+  optionalString("optionLabel", "optionLabel"),
   optionalString("strapLength", "strapLength"),
   wristSizeRule("wristSizeMin"),
   wristSizeRule("wristSizeMax").custom((max, { req }) => {

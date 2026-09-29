@@ -1,0 +1,107 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+
+import { onUnauthorized, tokenStorage } from '../api/client'
+import { authApi } from '../api/endpoints'
+
+const AuthContext = createContext(null)
+
+/**
+ * Holds the logged-in user. The JWT lives in localStorage; on load the
+ * profile is fetched to confirm the token is still valid.
+ */
+export function AuthProvider({ children }) {
+  const queryClient = useQueryClient()
+  const [user, setUser] = useState(null)
+  const [status, setStatus] = useState(tokenStorage.get() ? 'loading' : 'guest')
+
+  const clearSession = useCallback(() => {
+    tokenStorage.clear()
+    setUser(null)
+    setStatus('guest')
+    queryClient.removeQueries({ queryKey: ['me'] })
+  }, [queryClient])
+
+  useEffect(() => {
+    const unsubscribe = onUnauthorized(clearSession)
+    return () => {
+      unsubscribe()
+    }
+  }, [clearSession])
+
+  useEffect(() => {
+    if (!tokenStorage.get()) return
+
+    let cancelled = false
+
+    authApi
+      .profile()
+      .then(({ data }) => {
+        if (cancelled) return
+        setUser(data.user)
+        setStatus('authenticated')
+      })
+      .catch(() => {
+        if (!cancelled) clearSession()
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [clearSession])
+
+  const startSession = useCallback(({ user: nextUser, token }) => {
+    tokenStorage.set(token)
+    setUser(nextUser)
+    setStatus('authenticated')
+  }, [])
+
+  const login = useCallback(
+    async (credentials) => {
+      const { data } = await authApi.login(credentials)
+      startSession(data)
+      return data.user
+    },
+    [startSession]
+  )
+
+  const register = useCallback(
+    async (details) => {
+      const { data } = await authApi.register(details)
+      startSession(data)
+      return data.user
+    },
+    [startSession]
+  )
+
+  const logout = useCallback(async () => {
+    try {
+      await authApi.logout()
+    } catch {
+      // The token is discarded locally either way.
+    }
+    clearSession()
+  }, [clearSession])
+
+  const value = useMemo(
+    () => ({
+      user,
+      status,
+      isAuthenticated: status === 'authenticated',
+      isAdmin: user?.role === 'admin',
+      login,
+      register,
+      logout,
+    }),
+    [user, status, login, register, logout]
+  )
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export const useAuth = () => {
+  const context = useContext(AuthContext)
+  if (!context) throw new Error('useAuth must be used inside <AuthProvider>')
+  return context
+}
