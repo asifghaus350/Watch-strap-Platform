@@ -164,12 +164,15 @@ The tests start a throwaway in-memory MongoDB, so no local database is needed. T
 |---|---|---|
 | M0 | Stabilize backend: admin auth, unified errors and validation, tests | Done |
 | M1 | Catalog + watches API: schema cleanup, watch hierarchy CRUD, **Find My Strap**, search/filter/sort/pagination, image upload, seed data, Postman collection | Done |
-| M2 | React storefront: layout, mega menu, home, shop, product page, Find My Strap | Planned |
-| M3 | Cart, wishlist, addresses | Planned |
-| M4 | Checkout, orders, COD + mock online payment, inventory | Planned |
-| M5 | Admin back office | Planned |
-| M6 | Verified reviews, QA, documentation | Planned |
+| M2 | React storefront: layout, mega menu, home, shop, product page, Find My Strap | Done |
+| M3 | Cart, wishlist, addresses | Done |
+| M4 | Checkout, orders, coupons, COD + mock online payment, inventory, order tracking | Planned |
+| M5 | Admin back office: dashboard, order management, reports | Planned |
+| M6 | Verified reviews with photos, QA, documentation | Planned |
 | M7 | Promotions, CMS, blog, customer gallery, newsletter | Planned |
+| M8 | Account extras: forgot password, email verification, profile edit, log out everywhere, Google sign-in, mobile OTP | Planned |
+| M9 | Shopping extras: My Watches, lug width guide, recently viewed, back-in-stock alerts, compare, search suggestions, bundles | Planned |
+| M10 | Launch: live deploy, PWA, dark mode, WhatsApp updates, strap-on-watch preview | Planned |
 
 The full product specification (data model, API contract, business rules) is in [`docs/`](docs/).
 
