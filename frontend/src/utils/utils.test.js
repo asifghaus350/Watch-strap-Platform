@@ -8,7 +8,8 @@ import { validateLogin, validateRegister } from './validators'
 describe('formatPrice', () => {
   it('turns paise into rupees with Indian grouping', () => {
     expect(formatPrice(249900)).toBe('₹2,499')
-    expect(formatPrice(12345650)).toBe('₹1,23,456.5')
+    expect(formatPrice(12345650)).toBe('₹1,23,456.50')
+    expect(formatPrice(0)).toBe('₹0')
     expect(formatPrice(null)).toBe('')
   })
 

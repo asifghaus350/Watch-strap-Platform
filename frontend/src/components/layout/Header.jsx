@@ -81,6 +81,7 @@ function AccountLink() {
           <p className="truncate px-3 py-2 text-xs text-muted">{user.email}</p>
           {[
             ['My account', '/account'],
+            ['My orders', '/account/orders'],
             ['Wishlist', '/account/wishlist'],
             ['Addresses', '/account/addresses'],
           ].map(([label, to]) => (

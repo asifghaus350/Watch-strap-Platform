@@ -14,7 +14,7 @@ const getOrCreateCart = async (userId) => {
     return await Cart.findOneAndUpdate(
       { userId },
       { $setOnInsert: { userId, items: [] } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: "after" }
     );
   } catch (error) {
     // Two upserts can still collide; the loser reads the winner's cart.

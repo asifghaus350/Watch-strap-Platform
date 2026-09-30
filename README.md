@@ -4,7 +4,7 @@ A full-stack e-commerce platform for watch straps, built with the MERN stack. It
 
 The platform targets the Indian market (INR, COD + online payments) and is designed as a production-style product, not a CRUD demo.
 
-> **Status:** in active development. The catalog and Find My Strap API are done; the React storefront and commerce (cart, checkout, orders) are next. See the roadmap below.
+> **Status:** in active development. The storefront, Find My Strap, cart, checkout (COD and a simulated online payment), orders and inventory work end to end; the admin back office is next. See the roadmap below.
 
 ## ✨ Highlights
 
@@ -15,7 +15,9 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Money as integer paise.** No floating-point rounding errors in prices or totals.
 - **Secure by default.** JWT auth with token revocation (password change or account deactivation logs out every device), role-based access, rate-limited login, and server-side validation that strips unknown and server-controlled fields.
 - **One API contract.** Every response uses the same envelope; every error maps to the right HTTP status.
-- **Tested.** 143 API tests run against an in-memory MongoDB; a 70-request Postman collection covers the same API.
+- **Checkout that cannot oversell.** Stock is taken with one atomic check-and-decrement per item, and the whole order (stock, stock ledger, coupon use, order, payment, emptied cart) is written all-or-nothing. A retried checkout with the same `Idempotency-Key` returns the first order instead of placing a second one.
+- **Order lifecycle with side effects.** Placed → confirmed → packed → shipped → delivered, with cancellation and returns that put stock back, refund paid orders and release coupon uses. Every stock change is recorded in an append-only ledger.
+- **Tested.** 193 API tests run against in-memory MongoDB (both a replica set and a standalone server), 47 frontend tests, and a 115-request Postman collection covers the same API.
 
 ## 🛠️ Tech stack
 
@@ -25,8 +27,8 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 | Auth & security | JWT, bcryptjs, Helmet, CORS, express-rate-limit |
 | Validation | express-validator |
 | Uploads | Multer (local disk storage) |
-| Testing | Jest, Supertest, mongodb-memory-server |
-| Frontend (planned) | React 19, Vite, Tailwind CSS 4, React Router, TanStack Query |
+| Frontend | React 19, Vite, Tailwind CSS 4, React Router, TanStack Query, Axios |
+| Testing | Jest, Supertest, mongodb-memory-server (backend); Vitest, Testing Library (frontend) |
 
 ## 📁 Project structure
 
@@ -41,13 +43,14 @@ Watch-strap-Platform/
 │   │   ├── models/        Mongoose models
 │   │   ├── modules/       one folder per domain: routes, controller, service, validator
 │   │   │   ├── auth/  users/  catalog/  watches/  compatibility/  uploads/
+│   │   │   ├── addresses/  cart/  wishlist/  coupons/  orders/  payments/  inventory/
 │   │   ├── utils/
 │   │   ├── app.js
 │   │   └── server.js
 │   ├── seed/              demo data, seed, migration and index-sync scripts
 │   ├── uploads/           uploaded images (created at runtime, not in Git)
 │   └── tests/
-├── frontend/              React app (in progress)
+├── frontend/              React storefront (pages, components, contexts, hooks)
 └── docs/                  master specification (PDF, DOCX) and Postman collection
 ```
 
@@ -72,9 +75,21 @@ npm run dev                 # http://localhost:5000
 
 Check that it runs: `GET http://localhost:5000/api/health`.
 
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev                 # http://localhost:5173
+```
+
+The storefront calls `http://localhost:5000/api` by default; set `VITE_API_BASE_URL` in `frontend/.env` to use another backend.
+
 ### Demo data
 
-`npm run seed` wipes the database and loads 8 watch brands (Apple, Google, Garmin, Samsung, Seiko, Casio, Titan, Fossil), 18 products with 96 variants, and compatibility mappings. It only runs when `NODE_ENV=development`. Watch lug widths and products are illustrative demo data, not manufacturer specifications.
+`npm run seed` wipes the database and loads 8 watch brands (Apple, Google, Garmin, Samsung, Seiko, Casio, Titan, Fossil), 18 products with 96 variants, compatibility mappings, a saved address for each customer, 3 coupons and 5 orders in different states (placed through the real checkout, so stock and the stock ledger match). It only runs when `NODE_ENV=development`. Watch lug widths and products are illustrative demo data, not manufacturer specifications.
+
+Coupons to try at checkout: `FLAT200` (₹200 off above ₹1,499), `FESTIVE15` (15% off above ₹2,499, up to ₹500) and `WELCOME10` (10% off, once per customer; Asha has already used it).
 
 | Role | Email | Password |
 |---|---|---|
@@ -134,6 +149,13 @@ Base URL: `/api`. Write routes marked **admin** need an admin JWT (`Authorizatio
 | Find My Strap | `GET /compatibility/search` |
 | Compatibility (admin) | `GET /compatibility/mappings` · `POST` · `POST /bulk` · `GET /:id` · `PUT /:id` · `DELETE /:id` (deactivates) |
 | Uploads (admin) | `POST /uploads` (multipart field `images`: 1–10 jpg/png/webp files, 5 MB each) |
+| Addresses (customer) | `GET /addresses` · `POST` · `GET /:id` · `PUT /:id` · `PATCH /:id/default` · `DELETE /:id` |
+| Cart | `POST /cart/preview` (guest, public) · `GET /cart` · `POST /cart/items` · `PUT /cart/items/:variantId` · `DELETE /cart/items/:variantId` · `DELETE /cart` · `POST /cart/merge` |
+| Wishlist (customer) | `GET /wishlist` · `POST /wishlist/:productId` · `DELETE /wishlist/:productId` |
+| Coupons | `POST /coupons/validate` (customer) · `GET /coupons` · `POST` · `GET /:id` · `PUT /:id` · `PATCH /:id/status` (admin) |
+| Orders | `POST /orders/quote` · `POST /orders` (`Idempotency-Key` header) · `GET /orders` (own; admins see all, with `status`, `paymentStatus`, `paymentMethod`, `search`) · `GET /orders/:id` · `PATCH /orders/:id/cancel` · `PATCH /orders/:id/status` (admin) |
+| Payments (customer) | `POST /payments/create` · `POST /payments/verify` · `GET /payments/:id` |
+| Inventory (admin) | `GET /inventory?lowStock=true&search=` · `POST /inventory/adjust` · `GET /inventory/:variantId/history` |
 
 Records are never hard-deleted; they are deactivated. Admins can list inactive records with `?includeInactive=true`. Prices in JSON bodies are integer paise (₹2,499 = `249900`); prices in query strings are rupees.
 
@@ -141,13 +163,15 @@ Records are never hard-deleted; they are deactivated. Admins can list inactive r
 
 **Find My Strap:** `GET /compatibility/search?brand=seiko&series=presage&model=cocktail-time&size=40.5mm`, or `?lugWidth=20mm` for watches not in the catalogue. The same material, colour, strap type, price and stock filters apply. Results are product cards with the matching variant ids; when nothing matches in lug-width mode, nearby in-stock widths come back as `suggestions`.
 
+**Checkout:** the order is priced by the same function as the cart and the checkout quote, so the customer is charged exactly what they were shown. With a replica set (MongoDB Atlas, the test database) the order is written in a MongoDB transaction; on a standalone local `mongod`, which cannot run transactions, every step registers how to undo itself and a failed checkout is rolled back. **Online payment is simulated** (`mockpay`): it follows a real gateway's create → pay → verify steps but takes no money and has no signature check, so it is for demos only.
+
 | Status | Meaning |
 |---|---|
 | 400 | Validation failed, invalid id or a broken business rule |
 | 401 | Missing, invalid or expired token, or inactive account |
 | 403 | Logged in without the required role |
 | 404 | Record or route not found |
-| 409 | Duplicate (email, SKU, slug, mapping) |
+| 409 | Duplicate (email, SKU, slug, mapping), or stock or an order changed meanwhile |
 
 ## 🧪 Testing
 
@@ -156,7 +180,13 @@ cd backend
 npm test
 ```
 
-The tests start a throwaway in-memory MongoDB, so no local database is needed. They cover authentication and token revocation, admin-only access, validation, duplicate handling, derived product pricing, search and filters, both Find My Strap modes, image uploads, and the seed data itself.
+The tests start a throwaway in-memory MongoDB, so no local database is needed. They cover authentication and token revocation, admin-only access, validation, duplicate handling, derived product pricing, search and filters, both Find My Strap modes, image uploads, cart and addresses, every coupon rule, checkout (including two buyers racing for the last units, idempotent retries and rollback without transactions), the order lifecycle, mock payments, the stock ledger, and the seed data itself.
+
+```bash
+cd frontend
+npm test                    # component tests (Vitest)
+npm run lint
+```
 
 ## 🗺️ Roadmap
 
@@ -166,7 +196,7 @@ The tests start a throwaway in-memory MongoDB, so no local database is needed. T
 | M1 | Catalog + watches API: schema cleanup, watch hierarchy CRUD, **Find My Strap**, search/filter/sort/pagination, image upload, seed data, Postman collection | Done |
 | M2 | React storefront: layout, mega menu, home, shop, product page, Find My Strap | Done |
 | M3 | Cart, wishlist, addresses | Done |
-| M4 | Checkout, orders, coupons, COD + mock online payment, inventory, order tracking | Planned |
+| M4 | Checkout, orders, coupons, COD + mock online payment, inventory, order tracking | Done |
 | M5 | Admin back office: dashboard, order management, reports | Planned |
 | M6 | Verified reviews with photos, QA, documentation | Planned |
 | M7 | Promotions, CMS, blog, customer gallery, newsletter | Planned |

@@ -26,6 +26,10 @@ const PATHS = {
   trash: <path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" />,
   pin: <path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Zm0-9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />,
   alert: <path d="M12 9v4m0 4h.01M10.3 4.2 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z" />,
+  box: <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 0v0M4 7.5l8 4.5 8-4.5M12 12v9" />,
+  card: <path d="M3 6h18v12H3V6Zm0 4h18M7 15h3" />,
+  tag: <path d="M3 12V4h8l10 10-8 8L3 12Zm5-4h.01" />,
+  cash: <path d="M3 7h18v10H3V7Zm9 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM6 10v4m12-4v4" />,
 }
 
 export default function Icon({ name, className = 'size-5', strokeWidth = 1.75, title, filled = false }) {

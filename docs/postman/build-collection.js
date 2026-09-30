@@ -28,7 +28,17 @@ const VARIABLES = [
   ["sizeId", ""],
   ["lugWidthId", ""],
   ["mappingId", ""],
+  ["addressId", ""],
+  ["checkoutKey", ""],
+  ["orderId", ""],
+  ["mockOrderId", ""],
+  ["paymentId", ""],
+  ["providerOrderId", ""],
+  ["couponId", ""],
 ];
+
+const statusIs = (...codes) =>
+  `pm.test("status is ${codes.join(" or ")}", () => pm.expect([${codes.join(", ")}]).to.include(pm.response.code));`;
 
 /** Test script lines that save a value from the response into a variable. */
 const save = (variable, expression) =>
@@ -44,6 +54,7 @@ const request = (name, method, urlPath, options = {}) => {
     tests = [],
     description,
     formData,
+    headers = [],
     statusTest = okTest,
   } = options;
 
@@ -68,7 +79,7 @@ const request = (name, method, urlPath, options = {}) => {
                 { key: "token", value: auth === "customer" ? "{{customerToken}}" : "{{adminToken}}", type: "string" },
               ],
             },
-      header: [],
+      header: headers.map(([key, value]) => ({ key, value })),
       ...(description ? { description } : {}),
     },
     event: [{ listen: "test", script: { type: "text/javascript", exec: [statusTest, ...tests] } }],
@@ -154,6 +165,12 @@ const collection = {
       request("Activate user", "PATCH", "/api/users/{{customerId}}/status", {
         body: { isActive: true },
       }),
+      request("Log the customer in again", "POST", "/api/auth/login", {
+        auth: "none",
+        body: { email: "asha@example.com", password: "Customer@123" },
+        description: "Deactivation ended the customer's old sessions, so later folders need a fresh token.",
+        tests: [save("customerToken", "pm.response.json().data.token")],
+      }),
     ]),
 
     folder(
@@ -161,7 +178,8 @@ const collection = {
       [
         request("List categories", "GET", "/api/categories", {
           auth: "none",
-          tests: [save("categoryId", "pm.response.json().data[0]._id")],
+          // A strap-type category: every product needs one.
+          tests: [save("categoryId", 'pm.response.json().data.find((c) => c.type === "strapType")._id')],
         }),
         request("List strap-type categories", "GET", "/api/categories", {
           auth: "none",
@@ -227,7 +245,13 @@ const collection = {
       request("Admin: include inactive", "GET", "/api/products", { query: [["includeInactive", "true"]] }),
       request("Get product by slug", "GET", "/api/products/slug/{{productSlug}}", {
         auth: "none",
-        tests: [save("variantId", "pm.response.json().data.variants[0]._id")],
+        // An in-stock variant, so the cart and checkout requests can buy it.
+        tests: [
+          save(
+            "variantId",
+            "(pm.response.json().data.variants.find((v) => v.stock > 1) || pm.response.json().data.variants[0])._id"
+          ),
+        ],
       }),
       request("Get product by id", "GET", "/api/products/{{productId}}", { auth: "none" }),
       request("Create product", "POST", "/api/products", {
@@ -402,6 +426,203 @@ const collection = {
         body: { watchSizeId: null },
       }),
       request("Deactivate mapping", "DELETE", "/api/compatibility/mappings/{{mappingId}}"),
+    ]),
+
+    folder(
+      "Customer account",
+      [
+        request("List addresses", "GET", "/api/addresses", {
+          auth: "customer",
+          tests: [save("addressId", "pm.response.json().data[0]._id")],
+        }),
+        request("Add address", "POST", "/api/addresses", {
+          auth: "customer",
+          body: {
+            fullName: "Asha Rao",
+            phone: "+91 98765 43210",
+            addressLine1: "3rd Floor, Prestige Tech Park",
+            city: "Bengaluru",
+            state: "Karnataka",
+            postalCode: "560 103",
+          },
+          description: "Phone and PIN are normalised (+91 and spaces removed). The first address becomes the default.",
+        }),
+        request("Update address (partial)", "PUT", "/api/addresses/{{addressId}}", {
+          auth: "customer",
+          body: { addressLine2: "Opposite the metro station" },
+        }),
+        request("Make address default", "PATCH", "/api/addresses/{{addressId}}/default", { auth: "customer" }),
+        request("Save to wishlist", "POST", "/api/wishlist/{{productId}}", {
+          auth: "customer",
+          description: "Saving an already saved product returns 200 instead of 201.",
+        }),
+        request("Get wishlist", "GET", "/api/wishlist", { auth: "customer" }),
+        request("Remove from wishlist", "DELETE", "/api/wishlist/{{productId}}", { auth: "customer" }),
+        request("Price a guest cart (no login)", "POST", "/api/cart/preview", {
+          auth: "none",
+          body: { items: [{ variantId: "{{variantId}}", quantity: 1 }] },
+        }),
+        request("Empty the cart", "DELETE", "/api/cart", { auth: "customer" }),
+        request("Add to cart", "POST", "/api/cart/items", {
+          auth: "customer",
+          body: { variantId: "{{variantId}}", quantity: 1 },
+        }),
+        request("Change quantity", "PUT", "/api/cart/items/{{variantId}}", {
+          auth: "customer",
+          body: { quantity: 2 },
+          statusTest: statusIs(200, 409),
+          description: "409 when fewer than 2 are in stock.",
+        }),
+        request("Get cart", "GET", "/api/cart", { auth: "customer" }),
+        request("Merge guest cart after login", "POST", "/api/cart/merge", {
+          auth: "customer",
+          body: { items: [{ variantId: "{{variantId}}", quantity: 1 }] },
+          description: "Quantities are capped at what is in stock; unavailable items are skipped.",
+        }),
+      ],
+      "Logged-in customer (Asha from the seed data). Every id is checked against its owner: another customer's id is a 404."
+    ),
+
+    folder(
+      "Checkout & orders",
+      [
+        request("Quote checkout", "POST", "/api/orders/quote", {
+          auth: "customer",
+          body: {},
+          tests: ['pm.collectionVariables.set("checkoutKey", `pm-checkout-${Date.now()}`);'],
+          description: "The cart priced exactly as the order will be charged. Also sets a fresh Idempotency-Key.",
+        }),
+        request("Try a coupon", "POST", "/api/coupons/validate", {
+          auth: "customer",
+          body: { code: "FLAT200" },
+          statusTest: statusIs(200, 400),
+          description: "FLAT200 needs a subtotal of ₹1,499. A 400 explains why a code cannot be used.",
+        }),
+        request("Place COD order", "POST", "/api/orders", {
+          auth: "customer",
+          headers: [["Idempotency-Key", "{{checkoutKey}}"]],
+          body: { addressId: "{{addressId}}", paymentMethod: "cod", notes: "Please call before delivery" },
+          tests: [save("orderId", "pm.response.json().data._id")],
+          description: "Stock is taken, the cart emptied and a pending COD payment created, all at once.",
+        }),
+        request("Retry the same checkout", "POST", "/api/orders", {
+          auth: "customer",
+          headers: [["Idempotency-Key", "{{checkoutKey}}"]],
+          body: { addressId: "{{addressId}}", paymentMethod: "cod" },
+          statusTest: 'pm.test("same order, not a new one", () => pm.response.to.have.status(200));',
+          description: "Same Idempotency-Key → returns the first order with 200 instead of placing another.",
+        }),
+        request("My orders", "GET", "/api/orders", { auth: "customer" }),
+        request("Order detail", "GET", "/api/orders/{{orderId}}", {
+          auth: "customer",
+          description: "Includes the status timeline, the payment and actions (canCancel, canPay).",
+        }),
+        request("Cancel my order", "PATCH", "/api/orders/{{orderId}}/cancel", {
+          auth: "customer",
+          body: { reason: "Ordered the wrong size" },
+          description: "Allowed while pending or confirmed. Stock and any coupon use are given back.",
+        }),
+        request("Add to cart again", "POST", "/api/cart/items", {
+          auth: "customer",
+          body: { variantId: "{{variantId}}", quantity: 1 },
+        }),
+        request("Place online (mock) order", "POST", "/api/orders", {
+          auth: "customer",
+          body: { addressId: "{{addressId}}", paymentMethod: "mock" },
+          tests: [save("mockOrderId", "pm.response.json().data._id")],
+        }),
+      ],
+      "Checkout, the customer's orders and cancellation."
+    ),
+
+    folder(
+      "Payments (mock gateway)",
+      [
+        request("Start payment", "POST", "/api/payments/create", {
+          auth: "customer",
+          body: { orderId: "{{mockOrderId}}" },
+          tests: [
+            save("paymentId", "pm.response.json().data.paymentId"),
+            save("providerOrderId", "pm.response.json().data.providerOrderId"),
+          ],
+        }),
+        request("Verify: payment fails", "POST", "/api/payments/verify", {
+          auth: "customer",
+          body: { paymentId: "{{paymentId}}", providerOrderId: "{{providerOrderId}}", outcome: "failure" },
+          description: "The order stays pending with paymentStatus failed; the customer can try again.",
+        }),
+        request("Start another attempt", "POST", "/api/payments/create", {
+          auth: "customer",
+          body: { orderId: "{{mockOrderId}}" },
+          tests: [save("providerOrderId", "pm.response.json().data.providerOrderId")],
+        }),
+        request("Verify: payment succeeds", "POST", "/api/payments/verify", {
+          auth: "customer",
+          body: { paymentId: "{{paymentId}}", providerOrderId: "{{providerOrderId}}", outcome: "success" },
+          description: "Payment → paid, order → confirmed. Verifying again changes nothing.",
+        }),
+        request("Get payment", "GET", "/api/payments/{{paymentId}}", { auth: "customer" }),
+      ],
+      "A simulated gateway with the same create → pay → verify steps as a real one. No real money moves."
+    ),
+
+    folder(
+      "Orders (admin)",
+      [
+        request("All orders", "GET", "/api/orders", { query: [["limit", "20"]] }),
+        request("Filter orders", "GET", "/api/orders", {
+          query: [["status", "confirmed"], ["paymentMethod", "mock"]],
+        }),
+        request("Order detail (admin)", "GET", "/api/orders/{{mockOrderId}}", {
+          description: "actions.nextStatuses lists the steps allowed from here.",
+        }),
+        request("Skip a step → 400", "PATCH", "/api/orders/{{mockOrderId}}/status", {
+          body: { status: "delivered" },
+          statusTest: 'pm.test("status is 400", () => pm.response.to.have.status(400));',
+        }),
+        request("Mark processing", "PATCH", "/api/orders/{{mockOrderId}}/status", { body: { status: "processing" } }),
+        request("Mark shipped", "PATCH", "/api/orders/{{mockOrderId}}/status", {
+          body: { status: "shipped", note: "Shipped with Delhivery, AWB 1234567890" },
+        }),
+        request("Mark delivered", "PATCH", "/api/orders/{{mockOrderId}}/status", { body: { status: "delivered" } }),
+        request("Mark returned", "PATCH", "/api/orders/{{mockOrderId}}/status", {
+          body: { status: "returned", note: "Strap too short" },
+          description: "Stock goes back and the payment is marked refunded.",
+        }),
+      ],
+      "Lifecycle: pending → confirmed → processing → shipped → delivered → returned, with cancelled possible until shipped."
+    ),
+
+    folder("Inventory (admin)", [
+      request("Low stock", "GET", "/api/inventory", { query: [["lowStock", "true"]] }),
+      request("Search inventory", "GET", "/api/inventory", { query: [["search", "HFL"]] }),
+      request("Restock", "POST", "/api/inventory/adjust", {
+        body: { variantId: "{{variantId}}", change: 10, type: "restock", reason: "Supplier delivery" },
+      }),
+      request("Correct a count", "POST", "/api/inventory/adjust", {
+        body: { variantId: "{{variantId}}", change: -1, reason: "Damaged in storage" },
+      }),
+      request("Stock history", "GET", "/api/inventory/{{variantId}}/history"),
+    ]),
+
+    folder("Coupons (admin)", [
+      request("List coupons", "GET", "/api/coupons"),
+      request("Create coupon", "POST", "/api/coupons", {
+        body: {
+          code: "PM{{$timestamp}}",
+          description: "Postman test coupon",
+          discountType: "percentage",
+          discountValue: 20,
+          maximumDiscount: 40000,
+          minimumOrderValue: 150000,
+          usageLimit: 50,
+          perUserLimit: 1,
+        },
+        tests: [save("couponId", "pm.response.json().data._id")],
+        description: "percentage: discountValue is a percent. fixed: discountValue is paise.",
+      }),
+      request("Update coupon (partial)", "PUT", "/api/coupons/{{couponId}}", { body: { usageLimit: 100 } }),
+      request("Deactivate coupon", "PATCH", "/api/coupons/{{couponId}}/status", { body: { isActive: false } }),
     ]),
 
     folder("Uploads (admin)", [

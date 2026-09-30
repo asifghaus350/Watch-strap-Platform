@@ -4,9 +4,13 @@ import AccountLayout from './layouts/AccountLayout'
 import StoreLayout from './layouts/StoreLayout'
 import AccountOverviewPage from './pages/customer/account/AccountOverviewPage'
 import AddressesPage from './pages/customer/account/AddressesPage'
+import OrderDetailPage from './pages/customer/account/OrderDetailPage'
+import OrdersPage from './pages/customer/account/OrdersPage'
 import WishlistPage from './pages/customer/account/WishlistPage'
 import { LoginPage, RegisterPage } from './pages/customer/AuthPages'
 import CartPage from './pages/customer/CartPage'
+import CheckoutPage from './pages/customer/CheckoutPage'
+import MockPaymentPage from './pages/customer/MockPaymentPage'
 import FindMyStrapPage from './pages/customer/FindMyStrapPage'
 import HomePage from './pages/customer/HomePage'
 import NotFoundPage from './pages/customer/NotFoundPage'
@@ -27,8 +31,12 @@ export default function App() {
         <Route path="register" element={<RegisterPage />} />
 
         <Route element={<ProtectedRoute />}>
+          <Route path="checkout" element={<CheckoutPage />} />
+          <Route path="checkout/pay/:orderId" element={<MockPaymentPage />} />
           <Route path="account" element={<AccountLayout />}>
             <Route index element={<AccountOverviewPage />} />
+            <Route path="orders" element={<OrdersPage />} />
+            <Route path="orders/:id" element={<OrderDetailPage />} />
             <Route path="wishlist" element={<WishlistPage />} />
             <Route path="addresses" element={<AddressesPage />} />
           </Route>

@@ -53,6 +53,21 @@ export const wishlistApi = {
   remove: (productId) => request({ method: 'delete', url: `/wishlist/${productId}` }),
 }
 
+export const orderApi = {
+  quote: (couponCode) => request({ method: 'post', url: '/orders/quote', data: couponCode ? { couponCode } : {} }),
+  /** `idempotencyKey` makes a retried checkout return the same order. */
+  place: (body, idempotencyKey) =>
+    request({ method: 'post', url: '/orders', data: body, headers: { 'Idempotency-Key': idempotencyKey } }),
+  list: (params) => request({ url: '/orders', params: cleanParams(params) }),
+  get: (id) => request({ url: `/orders/${id}` }),
+  cancel: (id, reason) => request({ method: 'patch', url: `/orders/${id}/cancel`, data: reason ? { reason } : {} }),
+}
+
+export const paymentApi = {
+  create: (orderId) => request({ method: 'post', url: '/payments/create', data: { orderId } }),
+  verify: (body) => request({ method: 'post', url: '/payments/verify', data: body }),
+}
+
 export const addressApi = {
   list: () => request({ url: '/addresses' }),
   create: (body) => request({ method: 'post', url: '/addresses', data: body }),

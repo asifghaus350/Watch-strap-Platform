@@ -8,7 +8,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
 import { useToast } from '../../context/ToastContext'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
-import { formatPrice } from '../../utils/format'
+import { formatPrice, pluralize } from '../../utils/format'
 
 const ISSUE_TEXT = {
   unavailable: 'No longer available. Remove it to continue.',
@@ -124,7 +124,7 @@ function Summary({ summary }) {
 
       <dl className="mt-5 space-y-3 text-sm">
         <div className="flex justify-between">
-          <dt className="text-ink-soft">Subtotal ({summary.itemCount} items)</dt>
+          <dt className="text-ink-soft">Subtotal ({pluralize(summary.itemCount, 'item')})</dt>
           <dd>{formatPrice(summary.subtotal)}</dd>
         </div>
         <div className="flex justify-between">
@@ -138,20 +138,31 @@ function Summary({ summary }) {
       </dl>
       <p className="mt-1 text-xs text-muted">Inclusive of all taxes</p>
 
-      <Button size="lg" className="mt-6 w-full" disabled title="Checkout arrives in the next release">
-        Checkout — coming soon
-      </Button>
       {summary.hasIssues ? (
-        <p className="mt-3 text-xs text-sale">Some items need attention before checkout.</p>
-      ) : null}
-      {!isAuthenticated ? (
-        <p className="mt-3 text-center text-xs text-muted">
-          <Link to="/login" state={{ from: '/cart' }} className="font-medium text-ink underline underline-offset-2">
-            Sign in
-          </Link>{' '}
-          to save your cart to your account.
-        </p>
-      ) : null}
+        <>
+          <Button size="lg" variant="accent" className="mt-6 w-full" disabled>
+            Checkout
+          </Button>
+          <p className="mt-3 text-xs text-sale">Some items need attention before checkout.</p>
+        </>
+      ) : isAuthenticated ? (
+        <Button to="/checkout" size="lg" variant="accent" className="mt-6 w-full">
+          Checkout
+        </Button>
+      ) : (
+        <>
+          <Button to="/login" state={{ from: '/checkout' }} size="lg" variant="accent" className="mt-6 w-full">
+            Sign in to check out
+          </Button>
+          <p className="mt-3 text-center text-xs text-muted">
+            New here?{' '}
+            <Link to="/register" state={{ from: '/checkout' }} className="font-medium text-ink underline underline-offset-2">
+              Create an account
+            </Link>{' '}
+            — your cart comes with you.
+          </p>
+        </>
+      )}
     </aside>
   )
 }

@@ -15,6 +15,7 @@ const VARIANT_POPULATE = [
   { path: "productId", select: "name slug images isActive" },
   { path: "colorId", select: "name hexCode" },
   { path: "lugWidthId", select: "label" },
+  { path: "materialId", select: "name" },
 ];
 
 /** Most units of a variant that can be bought right now. */
@@ -47,6 +48,9 @@ const toLine = (item, variant) => {
     sku: variant?.sku ?? null,
     image: variant?.images?.[0] || product?.images?.[0] || null,
     color: variant?.colorId ? { name: variant.colorId.name, hexCode: variant.colorId.hexCode } : null,
+    material: variant?.materialId?.name ?? null,
+    lugWidth: variant?.lugWidthId?.label ?? null,
+    strapLength: variant?.strapLength ?? null,
     size: variant ? variant.optionLabel || variant.lugWidthId?.label || null : null,
     unitPrice: variant?.price ?? null,
     compareAtPrice: variant?.compareAtPrice ?? null,
@@ -56,9 +60,35 @@ const toLine = (item, variant) => {
 };
 
 /**
+ * Totals for priced lines. Shipping is charged on the subtotal after the
+ * discount, so a coupon can take an order back under the free-shipping
+ * threshold.
+ */
+const buildSummary = (lines, { discount = 0, coupon = null } = {}) => {
+  const buyable = lines.filter((line) => !line.issue);
+  const subtotal = buyable.reduce((sum, line) => sum + line.lineTotal, 0);
+  const safeDiscount = Math.min(discount, subtotal);
+  const afterDiscount = subtotal - safeDiscount;
+  const shipping = shippingFor(afterDiscount);
+
+  return {
+    itemCount: buyable.reduce((sum, line) => sum + line.quantity, 0),
+    subtotal,
+    discount: safeDiscount,
+    coupon,
+    shipping,
+    tax: 0, // prices are GST-inclusive
+    total: afterDiscount + shipping,
+    freeShippingThreshold: commerce.freeShippingThreshold,
+    amountToFreeShipping: subtotal > 0 ? Math.max(0, commerce.freeShippingThreshold - afterDiscount) : 0,
+    hasIssues: lines.some((line) => line.issue),
+  };
+};
+
+/**
  * Prices cart items from the live catalog. Used by the customer cart, the
- * guest-cart preview, and (in M4) order creation, so every total the
- * customer sees is calculated the same way.
+ * guest-cart preview, the checkout quote and order creation, so every
+ * total the customer sees is calculated the same way.
  *
  * @param {Array<{ variantId, quantity }>} items
  */
@@ -68,26 +98,19 @@ const priceItems = async (items) => {
   const byId = new Map(variants.map((variant) => [String(variant._id), variant]));
 
   const lines = items.map((item) => toLine(item, byId.get(String(item.variantId))));
-  const buyable = lines.filter((line) => !line.issue);
 
-  const subtotal = buyable.reduce((sum, line) => sum + line.lineTotal, 0);
-  const shipping = shippingFor(subtotal);
-  const discount = 0; // coupons and promotions arrive with checkout
-
-  return {
-    items: lines,
-    summary: {
-      itemCount: buyable.reduce((sum, line) => sum + line.quantity, 0),
-      subtotal,
-      discount,
-      shipping,
-      total: subtotal - discount + shipping,
-      freeShippingThreshold: commerce.freeShippingThreshold,
-      amountToFreeShipping: subtotal > 0 ? Math.max(0, commerce.freeShippingThreshold - subtotal) : 0,
-      hasIssues: lines.some((line) => line.issue),
-    },
-  };
+  return { items: lines, summary: buildSummary(lines) };
 };
+
+/**
+ * Re-totals a priced cart with a coupon discount.
+ * @param {{ items, summary }} priced
+ * @param {{ discount: number, coupon: object }} applied
+ */
+const withDiscount = (priced, { discount, coupon }) => ({
+  items: priced.items,
+  summary: buildSummary(priced.items, { discount, coupon }),
+});
 
 module.exports = {
   ISSUES,
@@ -95,4 +118,5 @@ module.exports = {
   isPurchasable,
   maxBuyable,
   priceItems,
+  withDiscount,
 };

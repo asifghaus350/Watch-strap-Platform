@@ -21,7 +21,7 @@ export function AuthProvider({ children }) {
     setStatus('guest')
     // Drop the previous account's private data so the next visitor on this
     // browser never sees it.
-    for (const key of ['me', 'cart', 'wishlist', 'addresses']) {
+    for (const key of ['me', 'cart', 'wishlist', 'addresses', 'orders', 'order', 'checkoutQuote']) {
       queryClient.removeQueries({ queryKey: [key] })
     }
   }, [queryClient])

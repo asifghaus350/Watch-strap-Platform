@@ -138,9 +138,11 @@ export default function AddressForm({ initial, onSubmit, onCancel }) {
         <Button type="submit" loading={saving}>
           Save address
         </Button>
-        <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>
-          Cancel
-        </Button>
+        {onCancel ? (
+          <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>
+            Cancel
+          </Button>
+        ) : null}
       </div>
     </form>
   )

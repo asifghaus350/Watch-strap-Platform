@@ -1,5 +1,7 @@
 const { db, api } = require("./helpers");
 const { seedDatabase } = require("../seed/seedDatabase");
+const Order = require("../src/models/Order");
+const InventoryTransaction = require("../src/models/InventoryTransaction");
 
 beforeAll(db.connect);
 afterAll(db.disconnect);
@@ -22,6 +24,27 @@ describe("seed data", () => {
       variants: 96,
     });
     expect(summary.mappings).toBeGreaterThan(0);
+  });
+
+  it("creates coupons and demo orders across the lifecycle", async () => {
+    expect(summary).toMatchObject({ coupons: 3, orders: 5 });
+
+    const orders = await Order.find().sort({ createdAt: 1 }).lean();
+    expect(orders.map((order) => [order.orderStatus, order.paymentStatus])).toEqual([
+      ["delivered", "paid"],
+      ["cancelled", "pending"],
+      ["shipped", "paid"],
+      ["confirmed", "pending"],
+      ["pending", "pending"],
+    ]);
+    expect(orders[3]).toMatchObject({ couponCode: "WELCOME10" });
+    expect(orders[3].discount).toBeGreaterThan(0);
+    for (const order of orders) expect(order.orderNumber).toMatch(/^WS-\d{6}-\d{4}$/);
+    expect(new Set(orders.map((order) => order.orderNumber)).size).toBe(5);
+
+    // Every sale and cancellation is in the stock ledger.
+    expect(await InventoryTransaction.countDocuments({ type: "sale" })).toBe(7);
+    expect(await InventoryTransaction.countDocuments({ type: "cancellation" })).toBe(1);
   });
 
   it("can be run twice (wipes before inserting)", async () => {

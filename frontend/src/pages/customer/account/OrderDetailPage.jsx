@@ -1,0 +1,235 @@
+import { useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+
+import OrderStatusTimeline from '../../../components/account/OrderStatusTimeline'
+import Icon from '../../../components/common/Icon'
+import { Badge, Button, ErrorState, Skeleton } from '../../../components/common/ui'
+import { useToast } from '../../../context/ToastContext'
+import { useDocumentTitle } from '../../../hooks/useDocumentTitle'
+import { useCancelOrder, useOrder } from '../../../hooks/useOrders'
+import { formatPrice } from '../../../utils/format'
+import { ORDER_STATUS, PAYMENT_METHOD, formatDateTime, paymentLabel } from '../../../utils/orders'
+
+function PlacedBanner({ order }) {
+  const paid = order.paymentStatus === 'paid'
+
+  return (
+    <div className="rounded-card bg-forest px-6 py-6 text-white sm:px-8">
+      <div className="flex items-start gap-4">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/15">
+          <Icon name="check" className="size-5" strokeWidth={2.5} />
+        </span>
+        <div>
+          <h2 className="font-sans text-xl font-semibold">Thank you, your order is placed</h2>
+          <p className="mt-1 text-sm text-white/80">
+            {paid
+              ? `We have received your payment of ${formatPrice(order.total)}.`
+              : `Please keep ${formatPrice(order.total)} ready for the courier.`}{' '}
+            We will send updates as your strap is packed and shipped.
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function CancelPanel({ order }) {
+  const cancel = useCancelOrder(order._id)
+  const toast = useToast()
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+
+  const confirm = async () => {
+    try {
+      await cancel.mutateAsync(reason.trim() || undefined)
+      toast.show(`Order ${order.orderNumber} cancelled`)
+      setOpen(false)
+    } catch (error) {
+      toast.show(error.message, { tone: 'error' })
+    }
+  }
+
+  if (!open) {
+    return (
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+        Cancel order
+      </Button>
+    )
+  }
+
+  return (
+    <div className="rounded-lg border border-sale/30 bg-sale/5 p-4">
+      <p className="text-sm font-medium">Cancel this order?</p>
+      <p className="mt-1 text-sm text-ink-soft">
+        {order.paymentStatus === 'paid'
+          ? `Your payment of ${formatPrice(order.total)} will be refunded.`
+          : 'Nothing has been charged.'}
+      </p>
+      <label htmlFor="cancel-reason" className="mt-3 block text-sm">
+        Reason (optional)
+      </label>
+      <input
+        id="cancel-reason"
+        value={reason}
+        maxLength={200}
+        onChange={(event) => setReason(event.target.value)}
+        className="mt-1 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm focus:border-ink focus:outline-none"
+        placeholder="e.g. Ordered the wrong size"
+      />
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="sm" variant="accent" loading={cancel.isPending} onClick={confirm}>
+          Yes, cancel order
+        </Button>
+        <Button size="sm" variant="outline" disabled={cancel.isPending} onClick={() => setOpen(false)}>
+          Keep order
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function Totals({ order }) {
+  return (
+    <dl className="space-y-2 text-sm">
+      <div className="flex justify-between">
+        <dt className="text-ink-soft">Subtotal</dt>
+        <dd>{formatPrice(order.subtotal)}</dd>
+      </div>
+      {order.discount > 0 ? (
+        <div className="flex justify-between text-forest">
+          <dt>Coupon {order.couponCode}</dt>
+          <dd>−{formatPrice(order.discount)}</dd>
+        </div>
+      ) : null}
+      <div className="flex justify-between">
+        <dt className="text-ink-soft">Delivery</dt>
+        <dd>{order.shippingFee === 0 ? 'Free' : formatPrice(order.shippingFee)}</dd>
+      </div>
+      <div className="flex justify-between border-t border-line pt-2 text-base font-semibold">
+        <dt>Total</dt>
+        <dd>{formatPrice(order.total)}</dd>
+      </div>
+    </dl>
+  )
+}
+
+export default function OrderDetailPage() {
+  const { id } = useParams()
+  const [params] = useSearchParams()
+  const { data: order, isLoading, isError, error, refetch } = useOrder(id)
+  useDocumentTitle(order ? `Order ${order.orderNumber}` : 'Order')
+
+  if (isError) return <ErrorState error={error} onRetry={error?.status === 404 ? undefined : refetch} />
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    )
+  }
+
+  const status = ORDER_STATUS[order.orderStatus]
+  const address = order.shippingAddress
+  const justPlaced = params.get('placed') === '1'
+
+  return (
+    <div className="space-y-6">
+      <Link to="/account/orders" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
+        <Icon name="chevronLeft" className="size-4" />
+        All orders
+      </Link>
+
+      {justPlaced ? <PlacedBanner order={order} /> : null}
+
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-2xl">Order {order.orderNumber}</h2>
+            <Badge tone={status.tone}>{status.label}</Badge>
+          </div>
+          <p className="mt-1 text-sm text-muted">Placed on {formatDateTime(order.createdAt)}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {order.actions.canPay ? (
+            <Button to={`/checkout/pay/${order._id}`} variant="accent" size="sm">
+              Pay {formatPrice(order.total)}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      {order.actions.canPay && order.paymentStatus === 'failed' ? (
+        <p role="alert" className="rounded-lg bg-sale/10 px-4 py-3 text-sm text-sale">
+          Your last payment attempt failed. Your order is reserved: pay now, or cancel it below.
+        </p>
+      ) : null}
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
+        <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
+          <h3 className="font-sans text-base font-semibold">Items</h3>
+          <ul className="mt-4 divide-y divide-line">
+            {order.items.map((item) => (
+              <li key={item.variantId} className="flex gap-4 py-4 first:pt-0 last:pb-0">
+                <div className="size-16 shrink-0 overflow-hidden rounded-lg bg-sand">
+                  {item.image ? <img src={item.image} alt="" className="size-full object-cover" /> : null}
+                </div>
+                <div className="min-w-0 flex-1 text-sm">
+                  {item.productSlug ? (
+                    <Link to={`/products/${item.productSlug}`} className="font-medium hover:underline">
+                      {item.productName}
+                    </Link>
+                  ) : (
+                    <p className="font-medium">{item.productName}</p>
+                  )}
+                  <p className="text-muted">
+                    {[item.variantName, `Qty ${item.quantity}`].filter(Boolean).join(' · ')}
+                  </p>
+                  <p className="text-xs text-muted">SKU {item.sku}</p>
+                </div>
+                <p className="shrink-0 text-sm font-medium">{formatPrice(item.lineTotal)}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-5 border-t border-line pt-5">
+            <Totals order={order} />
+          </div>
+        </section>
+
+        <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
+          <h3 className="font-sans text-base font-semibold">Order status</h3>
+          <div className="mt-5">
+            <OrderStatusTimeline status={order.orderStatus} history={order.statusHistory} />
+          </div>
+        </section>
+      </div>
+
+      <div className="grid gap-6 sm:grid-cols-2">
+        <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
+          <h3 className="font-sans text-base font-semibold">Delivery address</h3>
+          <address className="mt-3 text-sm not-italic leading-relaxed text-ink-soft">
+            <span className="block font-medium text-ink">{address.fullName}</span>
+            {[address.addressLine1, address.addressLine2].filter(Boolean).join(', ')}
+            <br />
+            {address.city}, {address.state} {address.postalCode}
+            <br />
+            Mobile: {address.phone}
+          </address>
+          {order.notes ? <p className="mt-3 text-sm text-ink-soft">Note: {order.notes}</p> : null}
+        </section>
+
+        <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
+          <h3 className="font-sans text-base font-semibold">Payment</h3>
+          <p className="mt-3 text-sm">{PAYMENT_METHOD[order.paymentMethod]}</p>
+          <p className="mt-1 text-sm text-ink-soft">{paymentLabel(order)}</p>
+          {order.payment?.transactionId ? (
+            <p className="mt-1 break-all text-xs text-muted">Reference {order.payment.transactionId}</p>
+          ) : null}
+        </section>
+      </div>
+
+      {order.actions.canCancel ? <CancelPanel order={order} /> : null}
+    </div>
+  )
+}

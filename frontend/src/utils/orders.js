@@ -1,0 +1,44 @@
+/** Customer-facing words and badge tones for order and payment states. */
+export const ORDER_STATUS = {
+  pending: { label: 'Placed', tone: 'muted' },
+  confirmed: { label: 'Confirmed', tone: 'neutral' },
+  processing: { label: 'Being packed', tone: 'neutral' },
+  shipped: { label: 'Shipped', tone: 'neutral' },
+  delivered: { label: 'Delivered', tone: 'new' },
+  cancelled: { label: 'Cancelled', tone: 'sale' },
+  returned: { label: 'Returned', tone: 'sale' },
+}
+
+export const PAYMENT_STATUS = {
+  pending: 'Payment pending',
+  paid: 'Paid',
+  failed: 'Payment failed',
+  refunded: 'Refunded',
+}
+
+/** The payment line for an order: a cancelled unpaid order owes nothing. */
+export const paymentLabel = (order) =>
+  order.orderStatus === 'cancelled' && order.paymentStatus !== 'refunded' && order.paymentStatus !== 'paid'
+    ? 'No payment taken'
+    : PAYMENT_STATUS[order.paymentStatus]
+
+export const PAYMENT_METHOD = {
+  cod: 'Cash on delivery',
+  mock: 'Online payment (demo)',
+}
+
+// The happy path an order moves along, for the status timeline.
+export const ORDER_STEPS = ['pending', 'confirmed', 'processing', 'shipped', 'delivered']
+
+const dateTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+const dateOnly = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' })
+
+/** "30 Sept 2026, 7:15 pm" */
+export const formatDateTime = (value) => (value ? dateTime.format(new Date(value)) : '')
+
+/** "30 Sept 2026" */
+export const formatDate = (value) => (value ? dateOnly.format(new Date(value)) : '')
+
+/** A key that identifies one checkout attempt (see the Idempotency-Key header). */
+export const newCheckoutKey = () =>
+  globalThis.crypto?.randomUUID?.() ?? `checkout-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`

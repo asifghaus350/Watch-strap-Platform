@@ -31,7 +31,9 @@ const getProductVariantBySku = async (req, res) => {
 };
 
 const updateProductVariant = async (req, res) => {
-  const data = await productVariantService.updateProductVariant(req.params.id, req.body);
+  const data = await productVariantService.updateProductVariant(req.params.id, req.body, {
+    performedBy: req.user.userId,
+  });
   sendSuccess(res, { message: "Product variant updated successfully", data });
 };
 
