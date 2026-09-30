@@ -1,0 +1,124 @@
+const mongoose = require("mongoose");
+
+const { DISCOUNT_TYPES } = require("../constants/enums");
+
+const paise = {
+  type: Number,
+  min: 0,
+  validate: {
+    validator: (value) => value === null || value === undefined || Number.isInteger(value),
+    message: "Amounts must be whole paise (integers)",
+  },
+};
+
+const wholeNumber = {
+  type: Number,
+  min: 1,
+  default: null,
+  validate: {
+    validator: (value) => value === null || Number.isInteger(value),
+    message: "Limits must be whole numbers",
+  },
+};
+
+/**
+ * A discount code entered at checkout. At most one coupon applies to an
+ * order. Whether it can be used is decided by the coupon service.
+ */
+const couponSchema = new mongoose.Schema(
+  {
+    code: {
+      type: String,
+      required: true,
+      trim: true,
+      uppercase: true,
+      unique: true,
+      match: /^[A-Z0-9_-]{3,30}$/,
+    },
+
+    description: {
+      type: String,
+      trim: true,
+      maxlength: 200,
+    },
+
+    discountType: {
+      type: String,
+      enum: DISCOUNT_TYPES,
+      required: true,
+    },
+
+    /**
+     * percentage: whole percent from 1 to 100
+     * fixed:      paise
+     */
+    discountValue: {
+      type: Number,
+      required: true,
+      min: 1,
+      validate: [
+        {
+          validator: Number.isInteger,
+          message: "discountValue must be a whole number",
+        },
+        {
+          validator: function (value) {
+            return this.discountType !== "percentage" || value <= 100;
+          },
+          message: "A percentage discount cannot exceed 100",
+        },
+      ],
+    },
+
+    // Subtotal (paise) the cart must reach before the coupon applies.
+    minimumOrderValue: {
+      ...paise,
+      default: 0,
+    },
+
+    // Upper limit (paise) on a percentage discount. null = no cap.
+    maximumDiscount: {
+      ...paise,
+      default: null,
+    },
+
+    // Total redemptions allowed across all customers. null = unlimited.
+    usageLimit: wholeNumber,
+
+    // Redemptions allowed per customer. null = unlimited.
+    perUserLimit: wholeNumber,
+
+    // Server-maintained: incremented when an order uses the coupon.
+    usedCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    startAt: {
+      type: Date,
+      default: null,
+    },
+
+    endAt: {
+      type: Date,
+      default: null,
+      validate: {
+        validator: function (value) {
+          return !value || !this.startAt || value > this.startAt;
+        },
+        message: "endAt must be after startAt",
+      },
+    },
+
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+module.exports = mongoose.model("Coupon", couponSchema);

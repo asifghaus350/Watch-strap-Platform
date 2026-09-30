@@ -68,18 +68,21 @@ const useRedirectTarget = () => {
   return location.state?.from || '/'
 }
 
+/** Admins with nowhere particular to go land in the admin panel. */
+const homeFor = (user, redirectTo) => (redirectTo === '/' && user?.role === 'admin' ? '/admin' : redirectTo)
+
 export function LoginPage() {
   useDocumentTitle('Sign in')
-  const { login, isAuthenticated } = useAuth()
+  const { login, isAuthenticated, user } = useAuth()
   const navigate = useNavigate()
   const redirectTo = useRedirectTarget()
 
   const form = useAuthForm({ email: '', password: '' }, validateLogin, async (values) => {
-    await login({ email: values.email.trim(), password: values.password })
-    navigate(redirectTo, { replace: true })
+    const signedIn = await login({ email: values.email.trim(), password: values.password })
+    navigate(homeFor(signedIn, redirectTo), { replace: true })
   })
 
-  if (isAuthenticated) return <Navigate to={redirectTo} replace />
+  if (isAuthenticated) return <Navigate to={homeFor(user, redirectTo)} replace />
 
   return (
     <AuthCard

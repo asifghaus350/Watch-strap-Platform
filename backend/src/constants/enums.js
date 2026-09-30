@@ -38,6 +38,43 @@ const DEFAULT_COMPATIBILITY_MODE = Object.freeze({
   traditional: "lugWidth",
 });
 
+const ORDER_STATUSES = Object.freeze([
+  "pending",
+  "confirmed",
+  "processing",
+  "shipped",
+  "delivered",
+  "cancelled",
+  "returned",
+]);
+
+/**
+ * The order lifecycle: which status can follow which. cancelled and
+ * returned are terminal. Side effects (stock, refunds) live in the order
+ * service.
+ */
+const ORDER_TRANSITIONS = Object.freeze({
+  pending: ["confirmed", "cancelled"],
+  confirmed: ["processing", "cancelled"],
+  processing: ["shipped", "cancelled"],
+  shipped: ["delivered"],
+  delivered: ["returned"],
+  cancelled: [],
+  returned: [],
+});
+
+// Statuses from which the customer may still cancel their own order.
+const CUSTOMER_CANCELLABLE = Object.freeze(["pending", "confirmed"]);
+
+const PAYMENT_STATUSES = Object.freeze(["pending", "paid", "failed", "refunded"]);
+
+// cod = cash on delivery; mock = simulated online payment (no real gateway).
+const PAYMENT_METHODS = Object.freeze(["cod", "mock"]);
+
+const INVENTORY_TXN_TYPES = Object.freeze(["sale", "cancellation", "return", "adjustment", "restock"]);
+
+const DISCOUNT_TYPES = Object.freeze(["percentage", "fixed"]);
+
 module.exports = {
   USER_ROLES,
   CATEGORY_TYPES,
@@ -46,4 +83,11 @@ module.exports = {
   COMPATIBILITY_MODES,
   STRAP_FITTINGS,
   DEFAULT_COMPATIBILITY_MODE,
+  ORDER_STATUSES,
+  ORDER_TRANSITIONS,
+  CUSTOMER_CANCELLABLE,
+  PAYMENT_STATUSES,
+  PAYMENT_METHODS,
+  INVENTORY_TXN_TYPES,
+  DISCOUNT_TYPES,
 };

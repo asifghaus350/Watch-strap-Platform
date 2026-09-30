@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 const request = require("supertest");
-const { MongoMemoryServer } = require("mongodb-memory-server");
+const { MongoMemoryServer, MongoMemoryReplSet } = require("mongodb-memory-server");
 
 const app = require("../src/app");
 const User = require("../src/models/User");
@@ -8,10 +8,22 @@ const { generateToken } = require("../src/utils/jwt");
 
 let mongo;
 
-/** Call from beforeAll / afterAll / afterEach in each test file. */
+/**
+ * Call from beforeAll / afterAll / afterEach in each test file.
+ * db.connect() starts a standalone server (like a plain local mongod);
+ * db.connectReplSet() starts a one-node replica set (like Atlas), which
+ * supports transactions.
+ */
 const db = {
   async connect() {
     mongo = await MongoMemoryServer.create();
+    await mongoose.connect(mongo.getUri());
+    // Build unique indexes before tests rely on them.
+    await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
+  },
+
+  async connectReplSet() {
+    mongo = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } });
     await mongoose.connect(mongo.getUri());
     // Build unique indexes before tests rely on them.
     await Promise.all(Object.values(mongoose.models).map((model) => model.init()));

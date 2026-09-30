@@ -32,8 +32,10 @@ const run = async () => {
     console.log(
       `Created ${summary.users} users, ${summary.watchBrands} watch brands, ` +
         `${summary.watchSizes} watch sizes, ${summary.products} products, ` +
-        `${summary.variants} variants and ${summary.mappings} compatibility mappings.`
+        `${summary.variants} variants, ${summary.mappings} compatibility mappings, ` +
+        `${summary.coupons} coupons and ${summary.orders} orders.`
     );
+    console.log(`Coupons to try at checkout: ${summary.couponCodes.join(", ")}`);
     console.log("\nDemo logins (local development only):");
     for (const { role, email, password } of summary.credentials) {
       console.log(`  ${role.padEnd(8)} ${email}  /  ${password}`);

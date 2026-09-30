@@ -24,6 +24,11 @@ const uploadRoutes = require("./modules/uploads/upload.routes");
 const addressRoutes = require("./modules/addresses/address.routes");
 const cartRoutes = require("./modules/cart/cart.routes");
 const wishlistRoutes = require("./modules/wishlist/wishlist.routes");
+const couponRoutes = require("./modules/coupons/coupon.routes");
+const orderRoutes = require("./modules/orders/order.routes");
+const paymentRoutes = require("./modules/payments/payment.routes");
+const inventoryRoutes = require("./modules/inventory/inventory.routes");
+const adminRoutes = require("./modules/admin/admin.routes");
 
 const app = express();
 
@@ -87,6 +92,15 @@ app.use("/api/compatibility", compatibilityRoutes);
 app.use("/api/addresses", addressRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/wishlist", wishlistRoutes);
+
+// Checkout & orders
+app.use("/api/coupons", couponRoutes);
+app.use("/api/orders", orderRoutes);
+app.use("/api/payments", paymentRoutes);
+app.use("/api/inventory", inventoryRoutes);
+
+// Admin back office
+app.use("/api/admin", adminRoutes);
 
 // Uploads
 app.use("/api/uploads", uploadRoutes);

@@ -1,0 +1,441 @@
+import { useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate } from 'react-router-dom'
+
+import { orderApi } from '../../api/endpoints'
+import AddressForm from '../../components/account/AddressForm'
+import Icon from '../../components/common/Icon'
+import { Button, EmptyState, ErrorState, Skeleton } from '../../components/common/ui'
+import { useAddresses } from '../../hooks/useAddresses'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { formatPrice, pluralize } from '../../utils/format'
+import { newCheckoutKey } from '../../utils/orders'
+
+const PAYMENT_OPTIONS = [
+  {
+    value: 'cod',
+    icon: 'cash',
+    title: 'Cash on delivery',
+    text: 'Pay the courier in cash or by UPI when your strap arrives.',
+  },
+  {
+    value: 'mock',
+    icon: 'card',
+    title: 'Pay online',
+    text: 'UPI, card or net banking. This demo store uses a simulated payment page; no money is charged.',
+  },
+]
+
+function Section({ step, title, children, action }) {
+  return (
+    <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="flex items-center gap-3 font-sans text-lg font-semibold">
+          <span className="flex size-7 items-center justify-center rounded-full bg-ink text-sm text-paper">{step}</span>
+          {title}
+        </h2>
+        {action}
+      </div>
+      <div className="mt-5">{children}</div>
+    </section>
+  )
+}
+
+function RadioCard({ name, value, checked, onChange, children }) {
+  return (
+    <label
+      className={`flex cursor-pointer gap-3 rounded-lg border p-4 transition ${
+        checked ? 'border-ink bg-paper ring-1 ring-ink' : 'border-line hover:border-ink/40'
+      }`}
+    >
+      <input
+        type="radio"
+        name={name}
+        value={value}
+        checked={checked}
+        onChange={onChange}
+        className="mt-1 size-4 shrink-0 accent-ink"
+      />
+      <span className="min-w-0 flex-1">{children}</span>
+    </label>
+  )
+}
+
+function AddressStep({ addresses, selectedId, onSelect }) {
+  const { items, isLoading, isError, error, save } = addresses
+  const [adding, setAdding] = useState(false)
+
+  const addAddress = async (values) => {
+    const { data } = await save(null, values)
+    onSelect(data._id)
+    setAdding(false)
+  }
+
+  const showForm = adding || (!isLoading && !isError && items.length === 0)
+
+  return (
+    <Section
+      step={1}
+      title="Delivery address"
+      action={
+        !showForm && items.length ? (
+          <button type="button" onClick={() => setAdding(true)} className="text-sm font-medium underline underline-offset-2">
+            Add new
+          </button>
+        ) : null
+      }
+    >
+      {isError ? (
+        <ErrorState error={error} />
+      ) : isLoading ? (
+        <Skeleton className="h-24 w-full" />
+      ) : showForm ? (
+        <AddressForm onSubmit={addAddress} onCancel={items.length ? () => setAdding(false) : undefined} />
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {items.map((address) => (
+            <RadioCard
+              key={address._id}
+              name="address"
+              value={address._id}
+              checked={selectedId === address._id}
+              onChange={() => onSelect(address._id)}
+            >
+              <span className="block font-medium">{address.fullName}</span>
+              <span className="mt-1 block text-sm leading-relaxed text-ink-soft">
+                {[address.addressLine1, address.addressLine2].filter(Boolean).join(', ')}
+                <br />
+                {address.city}, {address.state} {address.postalCode}
+                <br />
+                Mobile: {address.phone}
+              </span>
+            </RadioCard>
+          ))}
+        </div>
+      )}
+    </Section>
+  )
+}
+
+function PaymentStep({ method, onChange, notes, onNotesChange }) {
+  return (
+    <Section step={2} title="Payment">
+      <div className="space-y-3">
+        {PAYMENT_OPTIONS.map((option) => (
+          <RadioCard
+            key={option.value}
+            name="paymentMethod"
+            value={option.value}
+            checked={method === option.value}
+            onChange={() => onChange(option.value)}
+          >
+            <span className="flex items-center gap-2 font-medium">
+              <Icon name={option.icon} className="size-5 text-cognac" />
+              {option.title}
+            </span>
+            <span className="mt-1 block text-sm text-ink-soft">{option.text}</span>
+          </RadioCard>
+        ))}
+      </div>
+
+      <label htmlFor="notes" className="mt-6 block text-sm font-medium">
+        Delivery instructions (optional)
+      </label>
+      <textarea
+        id="notes"
+        rows={2}
+        maxLength={300}
+        value={notes}
+        onChange={(event) => onNotesChange(event.target.value)}
+        placeholder="e.g. Call before delivery, leave with the security desk"
+        className="mt-1.5 w-full rounded-lg border border-line bg-surface px-4 py-3 text-sm focus:border-ink focus:outline-none"
+      />
+    </Section>
+  )
+}
+
+function CouponBox({ applied, onApply, onRemove }) {
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const apply = async (event) => {
+    event.preventDefault()
+    if (!code.trim()) return setError('Enter a coupon code')
+
+    setBusy(true)
+    setError('')
+    try {
+      await onApply(code.trim().toUpperCase())
+      setCode('')
+    } catch (applyError) {
+      setError(applyError.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (applied) {
+    return (
+      <div className="flex items-center justify-between gap-3 rounded-lg border border-forest/30 bg-forest-soft/50 px-3 py-2.5 text-sm">
+        <span className="flex min-w-0 items-center gap-2 text-forest">
+          <Icon name="tag" className="size-4 shrink-0" />
+          <span className="min-w-0">
+            <strong>{applied.code}</strong>
+            {applied.description ? <span className="block truncate text-xs">{applied.description}</span> : null}
+          </span>
+        </span>
+        <button type="button" onClick={onRemove} className="shrink-0 text-xs font-medium underline underline-offset-2">
+          Remove
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <form onSubmit={apply} noValidate>
+      <label htmlFor="coupon" className="block text-sm font-medium">
+        Coupon code
+      </label>
+      <div className="mt-1.5 flex gap-2">
+        <input
+          id="coupon"
+          value={code}
+          onChange={(event) => {
+            setCode(event.target.value)
+            setError('')
+          }}
+          autoComplete="off"
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? 'coupon-error' : undefined}
+          className={`h-10 min-w-0 flex-1 rounded-lg border bg-surface px-3 text-sm uppercase placeholder:normal-case focus:outline-none ${
+            error ? 'border-sale' : 'border-line focus:border-ink'
+          }`}
+          placeholder="e.g. FLAT200"
+        />
+        <Button type="submit" size="sm" variant="outline" loading={busy} className="h-10">
+          Apply
+        </Button>
+      </div>
+      {error ? (
+        <p id="coupon-error" className="mt-1.5 text-sm text-sale">
+          {error}
+        </p>
+      ) : null}
+    </form>
+  )
+}
+
+function OrderSummary({ quote, onApplyCoupon, onRemoveCoupon, children }) {
+  const { items, summary } = quote
+
+  return (
+    <aside className="rounded-card border border-line bg-surface p-6 lg:sticky lg:top-44">
+      <h2 className="font-sans text-lg font-semibold">Order summary</h2>
+
+      <ul className="mt-4 max-h-72 space-y-4 overflow-y-auto pr-1">
+        {items.map((line) => (
+          <li key={line.variantId} className="flex gap-3 text-sm">
+            <div className="relative size-14 shrink-0 overflow-hidden rounded-md bg-sand">
+              {line.image ? <img src={line.image} alt="" className="size-full object-cover" /> : null}
+              <span className="absolute -right-0 -top-0 flex size-5 items-center justify-center rounded-bl-md bg-ink text-[11px] text-paper">
+                {line.quantity}
+              </span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">{line.product?.name}</p>
+              <p className="text-xs text-muted">{[line.color?.name, line.size].filter(Boolean).join(' · ')}</p>
+              {line.issue ? <p className="mt-0.5 text-xs text-sale">Needs attention in your cart</p> : null}
+            </div>
+            <p className="shrink-0">{line.issue ? '—' : formatPrice(line.lineTotal)}</p>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-5 border-t border-line pt-5">
+        <CouponBox applied={summary.coupon} onApply={onApplyCoupon} onRemove={onRemoveCoupon} />
+      </div>
+
+      <dl className="mt-5 space-y-3 text-sm">
+        <div className="flex justify-between">
+          <dt className="text-ink-soft">Subtotal ({pluralize(summary.itemCount, 'item')})</dt>
+          <dd>{formatPrice(summary.subtotal)}</dd>
+        </div>
+        {summary.discount > 0 ? (
+          <div className="flex justify-between text-forest">
+            <dt>Coupon discount</dt>
+            <dd>−{formatPrice(summary.discount)}</dd>
+          </div>
+        ) : null}
+        <div className="flex justify-between">
+          <dt className="text-ink-soft">Delivery</dt>
+          <dd>{summary.shipping === 0 ? 'Free' : formatPrice(summary.shipping)}</dd>
+        </div>
+        <div className="flex justify-between border-t border-line pt-3 text-base font-semibold">
+          <dt>Total</dt>
+          <dd>{formatPrice(summary.total)}</dd>
+        </div>
+      </dl>
+      <p className="mt-1 text-xs text-muted">Inclusive of all taxes</p>
+
+      {children}
+    </aside>
+  )
+}
+
+export default function CheckoutPage() {
+  useDocumentTitle('Checkout')
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+
+  const addresses = useAddresses()
+  const [chosenAddressId, setAddressId] = useState(null)
+  // The customer's choice, or else their default address.
+  const addressId =
+    addresses.items.find((address) => address._id === chosenAddressId)?._id ??
+    (addresses.items.find((address) => address.isDefault) || addresses.items[0])?._id ??
+    null
+  const [paymentMethod, setPaymentMethod] = useState('cod')
+  const [notes, setNotes] = useState('')
+  const [couponCode, setCouponCode] = useState(null)
+  const [placing, setPlacing] = useState(false)
+  const [placeError, setPlaceError] = useState('')
+
+  // One key per visit to this page: if the network drops after the order
+  // was created, pressing the button again returns that same order.
+  const checkoutKey = useRef(newCheckoutKey())
+
+  const quote = useQuery({
+    queryKey: ['checkoutQuote', couponCode],
+    queryFn: async () => {
+      try {
+        return (await orderApi.quote(couponCode)).data
+      } catch (error) {
+        if (!couponCode || error.status !== 400 || error.message === 'Your cart is empty') throw error
+        // The coupon stopped applying (expired, limit reached, cart changed):
+        // price without it so checkout can continue, and say why.
+        return { ...(await orderApi.quote()).data, couponDropped: error.message }
+      }
+    },
+    staleTime: 0,
+  })
+
+  // The coupon that is actually applied to the prices shown.
+  const appliedCoupon = quote.data?.summary.coupon || null
+
+  const applyCoupon = async (code) => {
+    const { data } = await orderApi.quote(code)
+    queryClient.setQueryData(['checkoutQuote', data.summary.coupon.code], data)
+    setCouponCode(data.summary.coupon.code)
+  }
+
+  const placeOrder = async () => {
+    setPlaceError('')
+    if (!addressId) return setPlaceError('Choose a delivery address')
+
+    setPlacing(true)
+    try {
+      const { data: order } = await orderApi.place(
+        { addressId, paymentMethod, couponCode: appliedCoupon?.code, notes: notes.trim() || undefined },
+        checkoutKey.current
+      )
+
+      queryClient.invalidateQueries({ queryKey: ['cart'] })
+      queryClient.invalidateQueries({ queryKey: ['orders'] })
+      queryClient.setQueryData(['order', order._id], order)
+      queryClient.removeQueries({ queryKey: ['checkoutQuote'] })
+
+      navigate(
+        order.paymentMethod === 'mock' && order.paymentStatus !== 'paid'
+          ? `/checkout/pay/${order._id}`
+          : `/account/orders/${order._id}?placed=1`,
+        { replace: true }
+      )
+    } catch (error) {
+      setPlaceError(error.message)
+      // The cart or coupon may have changed; show the current prices.
+      if (error.status === 409 || error.status === 400) quote.refetch()
+      setPlacing(false)
+    }
+  }
+
+  if (quote.isError && quote.error?.message === 'Your cart is empty') {
+    return (
+      <div className="container-page py-10">
+        <EmptyState
+          title="Your cart is empty"
+          text="Add a strap to your cart before checking out."
+          action={<Button to="/shop">Shop straps</Button>}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className="container-page py-10">
+      <Link to="/cart" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
+        <Icon name="chevronLeft" className="size-4" />
+        Back to cart
+      </Link>
+      <h1 className="mt-2 text-3xl sm:text-4xl">Checkout</h1>
+
+      {quote.isError ? (
+        <div className="mt-8">
+          <ErrorState error={quote.error} onRetry={quote.refetch} />
+        </div>
+      ) : !quote.data ? (
+        <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_24rem]">
+          <div className="space-y-6">
+            <Skeleton className="h-40 w-full" />
+            <Skeleton className="h-56 w-full" />
+          </div>
+          <Skeleton className="h-96 w-full" />
+        </div>
+      ) : (
+        <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_24rem] lg:items-start">
+          <div className="space-y-6">
+            <AddressStep addresses={addresses} selectedId={addressId} onSelect={setAddressId} />
+            <PaymentStep method={paymentMethod} onChange={setPaymentMethod} notes={notes} onNotesChange={setNotes} />
+          </div>
+
+          <OrderSummary quote={quote.data} onApplyCoupon={applyCoupon} onRemoveCoupon={() => setCouponCode(null)}>
+            {quote.data.couponDropped ? (
+              <p role="alert" className="mt-5 rounded-lg bg-sale/10 px-3 py-2.5 text-sm text-sale">
+                Coupon {couponCode} was removed: {quote.data.couponDropped}
+              </p>
+            ) : null}
+            {quote.data.summary.hasIssues ? (
+              <p role="alert" className="mt-5 rounded-lg bg-sale/10 px-3 py-2.5 text-sm text-sale">
+                Some items are no longer available in that quantity.{' '}
+                <Link to="/cart" className="font-medium underline underline-offset-2">
+                  Review your cart
+                </Link>
+              </p>
+            ) : null}
+            {placeError ? (
+              <p role="alert" className="mt-5 rounded-lg bg-sale/10 px-3 py-2.5 text-sm text-sale">
+                {placeError}
+              </p>
+            ) : null}
+            <Button
+              size="lg"
+              variant="accent"
+              className="mt-6 w-full"
+              loading={placing}
+              disabled={quote.data.summary.hasIssues || quote.isFetching || addresses.isLoading}
+              onClick={placeOrder}
+            >
+              {paymentMethod === 'mock'
+                ? `Continue to payment · ${formatPrice(quote.data.summary.total)}`
+                : `Place order · ${formatPrice(quote.data.summary.total)}`}
+            </Button>
+            <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted">
+              <Icon name="shield" className="size-4" />
+              You can cancel until your order is packed.
+            </p>
+          </OrderSummary>
+        </div>
+      )}
+    </div>
+  )
+}

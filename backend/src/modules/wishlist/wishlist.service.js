@@ -10,7 +10,7 @@ const getOrCreate = async (userId) => {
     return await Wishlist.findOneAndUpdate(
       { userId },
       { $setOnInsert: { userId, items: [] } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: "after" }
     );
   } catch (error) {
     if (error.code === 11000) return Wishlist.findOne({ userId });

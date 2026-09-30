@@ -1,12 +1,20 @@
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
+
+import { Spinner } from './components/common/ui'
+import AdminRoute from './routes/AdminRoute'
 
 import AccountLayout from './layouts/AccountLayout'
 import StoreLayout from './layouts/StoreLayout'
 import AccountOverviewPage from './pages/customer/account/AccountOverviewPage'
 import AddressesPage from './pages/customer/account/AddressesPage'
+import OrderDetailPage from './pages/customer/account/OrderDetailPage'
+import OrdersPage from './pages/customer/account/OrdersPage'
 import WishlistPage from './pages/customer/account/WishlistPage'
 import { LoginPage, RegisterPage } from './pages/customer/AuthPages'
 import CartPage from './pages/customer/CartPage'
+import CheckoutPage from './pages/customer/CheckoutPage'
+import MockPaymentPage from './pages/customer/MockPaymentPage'
 import FindMyStrapPage from './pages/customer/FindMyStrapPage'
 import HomePage from './pages/customer/HomePage'
 import NotFoundPage from './pages/customer/NotFoundPage'
@@ -14,9 +22,29 @@ import ProductPage from './pages/customer/ProductPage'
 import ShopPage from './pages/customer/ShopPage'
 import ProtectedRoute from './routes/ProtectedRoute'
 
+// The admin panel is a separate bundle, downloaded only by admins.
+const AdminApp = lazy(() => import('./admin/AdminApp'))
+
+const fullPageSpinner = (
+  <div className="flex min-h-screen items-center justify-center text-muted">
+    <Spinner />
+  </div>
+)
+
 export default function App() {
   return (
     <Routes>
+      <Route element={<AdminRoute />}>
+        <Route
+          path="admin/*"
+          element={
+            <Suspense fallback={fullPageSpinner}>
+              <AdminApp />
+            </Suspense>
+          }
+        />
+      </Route>
+
       <Route element={<StoreLayout />}>
         <Route index element={<HomePage />} />
         <Route path="shop" element={<ShopPage />} />
@@ -27,8 +55,12 @@ export default function App() {
         <Route path="register" element={<RegisterPage />} />
 
         <Route element={<ProtectedRoute />}>
+          <Route path="checkout" element={<CheckoutPage />} />
+          <Route path="checkout/pay/:orderId" element={<MockPaymentPage />} />
           <Route path="account" element={<AccountLayout />}>
             <Route index element={<AccountOverviewPage />} />
+            <Route path="orders" element={<OrdersPage />} />
+            <Route path="orders/:id" element={<OrderDetailPage />} />
             <Route path="wishlist" element={<WishlistPage />} />
             <Route path="addresses" element={<AddressesPage />} />
           </Route>

@@ -5,6 +5,7 @@ const Color = require("../../models/Color");
 const LugWidth = require("../../models/LugWidth");
 const AppError = require("../../errors/AppError");
 const { refreshDerivedPricing } = require("./product.service");
+const inventoryService = require("../inventory/inventory.service");
 
 const POPULATE = [
   { path: "productId", select: "name slug" },
@@ -58,15 +59,30 @@ const findOrThrow = async (id) => {
   return variant;
 };
 
-const createProductVariant = async (data) => {
+/**
+ * Opening stock goes through the inventory ledger ("restock"), so every
+ * unit ever sold can be traced back to where it came from.
+ */
+const createProductVariant = async ({ stock = 0, ...data }, { performedBy = null } = {}) => {
   await assertSkuAvailable(data.sku);
   await validateReferences(data);
   validatePricing(data);
 
-  const variant = await ProductVariant.create(data);
+  const variant = await ProductVariant.create({ ...data, stock: 0 });
+
+  if (stock > 0) {
+    await inventoryService.adjustStock({
+      variantId: variant._id,
+      change: stock,
+      type: "restock",
+      reason: "Opening stock",
+      performedBy,
+    });
+  }
+
   await refreshDerivedPricing(variant.productId);
 
-  return variant;
+  return findOrThrow(variant._id);
 };
 
 const FILTER_FIELDS = ["productId", "materialId", "colorId", "lugWidthId"];
@@ -95,7 +111,13 @@ const getProductVariantBySku = async (sku) => {
   return variant;
 };
 
-const updateProductVariant = async (id, data) => {
+/**
+ * A new stock figure sent with a variant edit is applied as the difference
+ * from the current stock, through the inventory ledger. Writing the number
+ * directly would leave no record and could undo a sale that happened while
+ * the admin had the form open.
+ */
+const updateProductVariant = async (id, { stock, ...data }, { performedBy = null } = {}) => {
   const variant = await findOrThrow(id);
 
   await assertSkuAvailable(data.sku, id);
@@ -114,12 +136,21 @@ const updateProductVariant = async (id, data) => {
   Object.assign(variant, data);
   await variant.save();
 
+  if (stock !== undefined && stock !== variant.stock) {
+    await inventoryService.adjustStock({
+      variantId: variant._id,
+      change: stock - variant.stock,
+      reason: "Stock set from the variant edit form",
+      performedBy,
+    });
+  }
+
   await refreshDerivedPricing(variant.productId);
   if (previousProductId !== variant.productId.toString()) {
     await refreshDerivedPricing(previousProductId);
   }
 
-  return variant;
+  return findOrThrow(id);
 };
 
 const setProductVariantStatus = async (id, isActive) => {

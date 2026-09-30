@@ -1,0 +1,148 @@
+const mongoose = require("mongoose");
+
+const { ORDER_STATUSES, PAYMENT_STATUSES, PAYMENT_METHODS } = require("../constants/enums");
+
+/**
+ * What was bought, copied at checkout. Never re-read from the catalog, so
+ * later price or name changes do not rewrite order history.
+ */
+const orderItemSchema = new mongoose.Schema(
+  {
+    productId: { type: mongoose.Schema.Types.ObjectId, ref: "Product", required: true },
+    variantId: { type: mongoose.Schema.Types.ObjectId, ref: "ProductVariant", required: true },
+    productName: { type: String, required: true },
+    productSlug: { type: String },
+    // e.g. "Tan · 20mm"
+    variantName: { type: String },
+    sku: { type: String, required: true },
+    image: { type: String, default: null },
+    quantity: { type: Number, required: true, min: 1 },
+    unitPrice: { type: Number, required: true, min: 0 },
+    lineTotal: { type: Number, required: true, min: 0 },
+    attributes: {
+      material: { type: String, default: null },
+      colour: { type: String, default: null },
+      lugWidth: { type: String, default: null },
+      strapLength: { type: String, default: null },
+    },
+  },
+  { _id: false }
+);
+
+// The delivery address as it was when the order was placed.
+const shippingAddressSchema = new mongoose.Schema(
+  {
+    fullName: { type: String, required: true },
+    phone: { type: String, required: true },
+    addressLine1: { type: String, required: true },
+    addressLine2: { type: String },
+    city: { type: String, required: true },
+    state: { type: String, required: true },
+    postalCode: { type: String, required: true },
+    country: { type: String, default: "India" },
+  },
+  { _id: false }
+);
+
+const statusEventSchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: ORDER_STATUSES, required: true },
+    at: { type: Date, default: Date.now },
+    // null for changes made by the system (e.g. a verified payment)
+    by: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    note: { type: String, trim: true, maxlength: 300 },
+  },
+  { _id: false }
+);
+
+const orderSchema = new mongoose.Schema(
+  {
+    // WS-YYMMDD-NNNN, e.g. WS-260930-0042
+    orderNumber: {
+      type: String,
+      required: true,
+      unique: true,
+    },
+
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+
+    items: {
+      type: [orderItemSchema],
+      validate: {
+        validator: (items) => items.length > 0,
+        message: "An order needs at least one item",
+      },
+    },
+
+    shippingAddress: {
+      type: shippingAddressSchema,
+      required: true,
+    },
+
+    // All money in paise.
+    subtotal: { type: Number, required: true, min: 0 },
+    discount: { type: Number, default: 0, min: 0 },
+    shippingFee: { type: Number, default: 0, min: 0 },
+    tax: { type: Number, default: 0, min: 0 }, // prices are GST-inclusive
+    total: { type: Number, required: true, min: 0 },
+
+    couponCode: {
+      type: String,
+      default: null,
+    },
+
+    paymentMethod: {
+      type: String,
+      enum: PAYMENT_METHODS,
+      required: true,
+    },
+
+    paymentStatus: {
+      type: String,
+      enum: PAYMENT_STATUSES,
+      default: "pending",
+    },
+
+    orderStatus: {
+      type: String,
+      enum: ORDER_STATUSES,
+      default: "pending",
+    },
+
+    statusHistory: [statusEventSchema],
+
+    // Optional delivery instructions from the customer.
+    notes: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+    },
+
+    /**
+     * Sent by the client in the Idempotency-Key header. A retried checkout
+     * with the same key returns this order instead of creating another.
+     */
+    idempotencyKey: {
+      type: String,
+      default: undefined,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+orderSchema.index({ userId: 1, createdAt: -1 });
+orderSchema.index({ orderStatus: 1, createdAt: -1 });
+// Dashboard and sales reports by date
+orderSchema.index({ createdAt: -1 });
+orderSchema.index(
+  { userId: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: "string" } } }
+);
+
+module.exports = mongoose.model("Order", orderSchema);

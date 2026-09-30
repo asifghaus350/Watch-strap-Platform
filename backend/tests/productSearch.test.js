@@ -54,11 +54,18 @@ beforeAll(async () => {
   const hidden = await make("Hidden Strap", leather, { isActive: false });
   await make("No Variants Yet", leather);
 
-  // An old product: outside the 30-day new-arrival window.
-  await Product.collection.updateOne(
-    { _id: heritageOld._id },
-    { $set: { createdAt: new Date(Date.now() - 90 * DAY) } }
-  );
+  // Fixed creation times, so "newest first" never depends on two products
+  // landing in the same millisecond. Heritage Brown is outside the 30-day
+  // new-arrival window.
+  const ages = [
+    [classic, 3 * 60 * 1000],
+    [sail, 2 * 60 * 1000],
+    [diver, 60 * 1000],
+    [heritageOld, 90 * DAY],
+  ];
+  for (const [product, age] of ages) {
+    await Product.collection.updateOne({ _id: product._id }, { $set: { createdAt: new Date(Date.now() - age) } });
+  }
 
   await ProductVariant.create([
     { productId: classic._id, sku: "CT-20-TAN", price: 249900, stock: 5, lugWidthId: lug20._id, colorId: tan._id, materialId: fullGrain._id },

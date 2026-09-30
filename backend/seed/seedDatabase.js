@@ -13,6 +13,15 @@ const WatchSeries = require("../src/models/WatchSeries");
 const WatchModel = require("../src/models/WatchModel");
 const WatchSize = require("../src/models/WatchSize");
 const CompatibilityMapping = require("../src/models/CompatibilityMapping");
+const Address = require("../src/models/Address");
+const Cart = require("../src/models/Cart");
+const Coupon = require("../src/models/Coupon");
+const Order = require("../src/models/Order");
+const InventoryTransaction = require("../src/models/InventoryTransaction");
+const checkoutService = require("../src/modules/orders/checkout.service");
+const orderService = require("../src/modules/orders/order.service");
+const paymentService = require("../src/modules/payments/payment.service");
+const { nextOrderNumber } = require("../src/modules/orders/orderNumber");
 const { refreshDerivedPricing } = require("../src/modules/catalog/product.service");
 const { rupeesToPaise } = require("../src/utils/money");
 
@@ -125,6 +134,88 @@ const pricing = (family) => {
     price,
     compareAtPrice: family.onSale ? Math.round((price * 1.25) / 100) * 100 : null,
   };
+};
+
+const seedCoupons = () =>
+  Coupon.create(
+    catalog.coupons().map((coupon) => ({
+      ...coupon,
+      discountValue: coupon.discountType === "fixed" ? rupeesToPaise(coupon.discountValue) : coupon.discountValue,
+      minimumOrderValue: rupeesToPaise(coupon.minimumOrderValue || 0),
+      maximumDiscount: coupon.maximumDiscount ? rupeesToPaise(coupon.maximumDiscount) : null,
+    }))
+  );
+
+/**
+ * Places the demo orders through the real checkout and lifecycle, then
+ * backdates them so order history looks lived-in.
+ */
+const seedOrders = async (users) => {
+  const byEmail = new Map(users.map((user) => [user.email, user]));
+  const admin = users.find((user) => user.role === "admin");
+  const adminActor = { userId: String(admin._id), role: "admin" };
+
+  const addressIds = new Map();
+  for (const [email, address] of Object.entries(catalog.addresses)) {
+    const saved = await Address.create({ ...address, userId: byEmail.get(email)._id, isDefault: true });
+    addressIds.set(email, saved._id);
+  }
+
+  // A stable pick list: in-stock standard variants, by SKU.
+  const variants = await ProductVariant.find({ fitting: "standard", stock: { $gte: 3 }, isActive: true })
+    .sort({ sku: 1 })
+    .select("_id")
+    .lean();
+
+  for (const plan of catalog.orders) {
+    const customer = byEmail.get(plan.customer);
+    const userId = String(customer._id);
+
+    await Cart.findOneAndUpdate(
+      { userId },
+      { $set: { items: plan.items.map(([index, quantity]) => ({ variantId: variants[index]._id, quantity })) } },
+      { upsert: true }
+    );
+
+    const { order } = await checkoutService.placeOrder(userId, {
+      addressId: addressIds.get(plan.customer),
+      paymentMethod: plan.paymentMethod,
+      couponCode: plan.couponCode,
+    });
+
+    if (plan.pay) {
+      const attempt = await paymentService.createPayment(userId, order._id);
+      await paymentService.verifyPayment(userId, {
+        paymentId: attempt.paymentId,
+        providerOrderId: attempt.providerOrderId,
+        outcome: "success",
+      });
+    }
+
+    for (const status of plan.steps) {
+      await orderService.changeStatus(order._id, { status }, adminActor);
+    }
+
+    // Spread the order's history over the days since it was placed.
+    const placedAt = Date.now() - plan.daysAgo * 24 * 60 * 60 * 1000;
+    const saved = await Order.findById(order._id).lean();
+    const history = saved.statusHistory.map((event, index) => ({
+      ...event,
+      at: new Date(Math.min(Date.now(), placedAt + index * 20 * 60 * 60 * 1000)),
+    }));
+    await Order.collection.updateOne(
+      { _id: order._id },
+      {
+        $set: {
+          createdAt: new Date(placedAt),
+          statusHistory: history,
+          orderNumber: plan.daysAgo ? await nextOrderNumber(new Date(placedAt)) : saved.orderNumber,
+        },
+      }
+    );
+  }
+
+  return catalog.orders.length;
 };
 
 /**
@@ -240,8 +331,28 @@ const seedDatabase = async () => {
     );
   }
 
+  // Opening stock in the ledger, as if each variant had been restocked once.
+  const stocked = await ProductVariant.find({ stock: { $gt: 0 } }).select("stock").lean();
+  await InventoryTransaction.insertMany(
+    stocked.map((variant) => ({
+      variantId: variant._id,
+      type: "restock",
+      quantity: variant.stock,
+      previousStock: 0,
+      newStock: variant.stock,
+      reason: "Opening stock",
+      performedBy: users.find((user) => user.role === "admin")._id,
+    }))
+  );
+
+  const coupons = await seedCoupons();
+  const orderCount = await seedOrders(users);
+
   return {
     users: users.length,
+    coupons: coupons.length,
+    couponCodes: coupons.map((coupon) => coupon.code),
+    orders: orderCount,
     watchBrands: watch.brands.size,
     watchSizes: watch.sizes,
     products: productIds.length,

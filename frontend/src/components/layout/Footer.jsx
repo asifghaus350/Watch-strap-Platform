@@ -54,6 +54,7 @@ export default function Footer() {
       links: isAuthenticated
         ? [
             { label: 'My account', to: '/account' },
+            { label: 'My orders', to: '/account/orders' },
             { label: 'Wishlist', to: '/account/wishlist' },
             { label: 'Addresses', to: '/account/addresses' },
           ]

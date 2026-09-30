@@ -54,8 +54,78 @@ const collections = [
   { name: "Outdoor", slug: "outdoor", featured: false, sortOrder: 3, description: "Water-ready straps for sport and travel." },
 ];
 
+// Saved delivery addresses, keyed by the customer's email.
+const addresses = {
+  "asha@example.com": {
+    fullName: "Asha Rao",
+    phone: "9876543210",
+    addressLine1: "14, 2nd Cross, Indiranagar",
+    addressLine2: "Near 100 Feet Road",
+    city: "Bengaluru",
+    state: "Karnataka",
+    postalCode: "560038",
+  },
+  "rahul@example.com": {
+    fullName: "Rahul Mehta",
+    phone: "9820012345",
+    addressLine1: "B-702, Sea Breeze Apartments, Carter Road",
+    city: "Mumbai",
+    state: "Maharashtra",
+    postalCode: "400050",
+  },
+};
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Demo coupons. Amounts in rupees; the seed converts them to paise. */
+const coupons = () => [
+  {
+    code: "WELCOME10",
+    description: "10% off your first order, up to ₹300",
+    discountType: "percentage",
+    discountValue: 10,
+    maximumDiscount: 300,
+    perUserLimit: 1,
+  },
+  {
+    code: "FLAT200",
+    description: "₹200 off orders above ₹1,499",
+    discountType: "fixed",
+    discountValue: 200,
+    minimumOrderValue: 1499,
+  },
+  {
+    code: "FESTIVE15",
+    description: "Festive sale: 15% off orders above ₹2,499, up to ₹500",
+    discountType: "percentage",
+    discountValue: 15,
+    minimumOrderValue: 2499,
+    maximumDiscount: 500,
+    usageLimit: 100,
+    startAt: new Date(Date.now() - DAY),
+    endAt: new Date(Date.now() + 30 * DAY),
+  },
+];
+
+/**
+ * Demo orders, placed through the real checkout so stock, the inventory
+ * ledger and sold counts stay consistent. `items` are indexes into the
+ * seed's list of in-stock standard variants; `steps` are the admin status
+ * changes applied afterwards; `pay` settles a mock online payment.
+ */
+const orders = [
+  { customer: "asha@example.com", daysAgo: 12, paymentMethod: "cod", items: [[0, 1], [3, 1]], steps: ["confirmed", "processing", "shipped", "delivered"] },
+  { customer: "rahul@example.com", daysAgo: 7, paymentMethod: "cod", items: [[5, 2]], steps: ["cancelled"] },
+  { customer: "asha@example.com", daysAgo: 4, paymentMethod: "mock", pay: true, items: [[8, 1]], steps: ["processing", "shipped"] },
+  { customer: "asha@example.com", daysAgo: 1, paymentMethod: "cod", couponCode: "WELCOME10", items: [[11, 1], [14, 1]], steps: ["confirmed"] },
+  { customer: "rahul@example.com", daysAgo: 0, paymentMethod: "cod", items: [[2, 1]], steps: [] },
+];
+
 module.exports = {
   users,
+  addresses,
+  coupons,
+  orders,
   lugWidths,
   materials,
   colors,
