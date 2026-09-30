@@ -45,6 +45,8 @@ describe("seed data", () => {
     // Every sale and cancellation is in the stock ledger.
     expect(await InventoryTransaction.countDocuments({ type: "sale" })).toBe(7);
     expect(await InventoryTransaction.countDocuments({ type: "cancellation" })).toBe(1);
+    // Every variant that started with stock has an opening-stock row.
+    expect(await InventoryTransaction.countDocuments({ type: "restock", reason: "Opening stock" })).toBeGreaterThan(70);
   });
 
   it("can be run twice (wipes before inserting)", async () => {

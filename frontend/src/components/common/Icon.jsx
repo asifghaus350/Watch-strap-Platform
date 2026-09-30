@@ -30,6 +30,15 @@ const PATHS = {
   card: <path d="M3 6h18v12H3V6Zm0 4h18M7 15h3" />,
   tag: <path d="M3 12V4h8l10 10-8 8L3 12Zm5-4h.01" />,
   cash: <path d="M3 7h18v10H3V7Zm9 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM6 10v4m12-4v4" />,
+  grid: <path d="M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z" />,
+  users: <path d="M16 20a6 6 0 0 0-12 0M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm10 8a5 5 0 0 0-4-4.9M15 4.2a4 4 0 0 1 0 7.6" />,
+  chart: <path d="M4 20V4m0 16h16M8 16v-4m4 4V8m4 8v-6" />,
+  layers: <path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" />,
+  link: <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
+  archive: <path d="M3 5h18v4H3V5Zm2 4v10h14V9M10 13h4" />,
+  external: <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />,
+  logout: <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />,
+  edit: <path d="M4 20h4L19 9l-4-4L4 16v4Zm9-13 4 4" />,
 }
 
 export default function Icon({ name, className = 'size-5', strokeWidth = 1.75, title, filled = false }) {

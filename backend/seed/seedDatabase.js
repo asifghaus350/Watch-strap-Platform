@@ -17,6 +17,7 @@ const Address = require("../src/models/Address");
 const Cart = require("../src/models/Cart");
 const Coupon = require("../src/models/Coupon");
 const Order = require("../src/models/Order");
+const InventoryTransaction = require("../src/models/InventoryTransaction");
 const checkoutService = require("../src/modules/orders/checkout.service");
 const orderService = require("../src/modules/orders/order.service");
 const paymentService = require("../src/modules/payments/payment.service");
@@ -329,6 +330,20 @@ const seedDatabase = async () => {
       { $set: { createdAt: new Date(Date.now() - ageInDays * 24 * 60 * 60 * 1000) } }
     );
   }
+
+  // Opening stock in the ledger, as if each variant had been restocked once.
+  const stocked = await ProductVariant.find({ stock: { $gt: 0 } }).select("stock").lean();
+  await InventoryTransaction.insertMany(
+    stocked.map((variant) => ({
+      variantId: variant._id,
+      type: "restock",
+      quantity: variant.stock,
+      previousStock: 0,
+      newStock: variant.stock,
+      reason: "Opening stock",
+      performedBy: users.find((user) => user.role === "admin")._id,
+    }))
+  );
 
   const coupons = await seedCoupons();
   const orderCount = await seedOrders(users);

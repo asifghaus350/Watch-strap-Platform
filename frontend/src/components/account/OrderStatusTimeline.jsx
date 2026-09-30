@@ -5,7 +5,14 @@ import { ORDER_STATUS, ORDER_STEPS, formatDateTime } from '../../utils/orders'
  * The order's progress. A normal order shows the five steps from placed to
  * delivered; a cancelled or returned order shows what actually happened.
  */
-export default function OrderStatusTimeline({ status, history }) {
+const actorOf = (event) => {
+  if (!event.by) return 'System'
+  if (typeof event.by === 'object') return event.by.role === 'admin' ? `${event.by.name} (staff)` : event.by.name
+  return null
+}
+
+/** `showActor` adds who made each change (admin view). */
+export default function OrderStatusTimeline({ status, history, showActor = false }) {
   const reached = new Map(history.map((event) => [event.status, event]))
   const ended = status === 'cancelled' || status === 'returned'
 
@@ -57,7 +64,12 @@ export default function OrderStatusTimeline({ status, history }) {
                   <span className="ml-2 text-xs font-normal text-cognac">Current</span>
                 ) : null}
               </p>
-              {event ? <p className="text-xs text-muted">{formatDateTime(event.at)}</p> : null}
+              {event ? (
+                <p className="text-xs text-muted">
+                  {formatDateTime(event.at)}
+                  {showActor && actorOf(event) ? ` · ${actorOf(event)}` : ''}
+                </p>
+              ) : null}
               {event?.note ? <p className="mt-0.5 text-sm text-ink-soft">{event.note}</p> : null}
             </div>
           </li>

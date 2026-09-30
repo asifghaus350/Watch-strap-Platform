@@ -2,7 +2,7 @@ const productVariantService = require("./productVariant.service");
 const { sendSuccess } = require("../../utils/response");
 
 const createProductVariant = async (req, res) => {
-  const data = await productVariantService.createProductVariant(req.body);
+  const data = await productVariantService.createProductVariant(req.body, { performedBy: req.user.userId });
   sendSuccess(res, { status: 201, message: "Product variant created successfully", data });
 };
 

@@ -88,9 +88,10 @@ export function Badge({ tone = 'neutral', children }) {
     sale: 'bg-sale text-white',
     new: 'bg-forest text-white',
     muted: 'bg-sand text-ink-soft',
+    info: 'bg-cognac-soft text-cognac-dark',
   }
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${tones[tone]}`}>
+    <span className={`inline-flex items-center rounded-full px-2.5 py-1 font-sans text-xs font-medium tracking-normal ${tones[tone]}`}>
       {children}
     </span>
   )

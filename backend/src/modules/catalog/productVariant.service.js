@@ -59,15 +59,30 @@ const findOrThrow = async (id) => {
   return variant;
 };
 
-const createProductVariant = async (data) => {
+/**
+ * Opening stock goes through the inventory ledger ("restock"), so every
+ * unit ever sold can be traced back to where it came from.
+ */
+const createProductVariant = async ({ stock = 0, ...data }, { performedBy = null } = {}) => {
   await assertSkuAvailable(data.sku);
   await validateReferences(data);
   validatePricing(data);
 
-  const variant = await ProductVariant.create(data);
+  const variant = await ProductVariant.create({ ...data, stock: 0 });
+
+  if (stock > 0) {
+    await inventoryService.adjustStock({
+      variantId: variant._id,
+      change: stock,
+      type: "restock",
+      reason: "Opening stock",
+      performedBy,
+    });
+  }
+
   await refreshDerivedPricing(variant.productId);
 
-  return variant;
+  return findOrThrow(variant._id);
 };
 
 const FILTER_FIELDS = ["productId", "materialId", "colorId", "lugWidthId"];

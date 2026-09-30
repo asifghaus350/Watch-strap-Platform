@@ -1,9 +1,9 @@
 /** Customer-facing words and badge tones for order and payment states. */
 export const ORDER_STATUS = {
   pending: { label: 'Placed', tone: 'muted' },
-  confirmed: { label: 'Confirmed', tone: 'neutral' },
-  processing: { label: 'Being packed', tone: 'neutral' },
-  shipped: { label: 'Shipped', tone: 'neutral' },
+  confirmed: { label: 'Confirmed', tone: 'info' },
+  processing: { label: 'Being packed', tone: 'info' },
+  shipped: { label: 'Shipped', tone: 'info' },
   delivered: { label: 'Delivered', tone: 'new' },
   cancelled: { label: 'Cancelled', tone: 'sale' },
   returned: { label: 'Returned', tone: 'sale' },

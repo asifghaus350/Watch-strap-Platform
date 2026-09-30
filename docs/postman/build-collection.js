@@ -572,6 +572,11 @@ const collection = {
         request("All orders", "GET", "/api/orders", { query: [["limit", "20"]] }),
         request("Filter orders", "GET", "/api/orders", {
           query: [["status", "confirmed"], ["paymentMethod", "mock"]],
+          description: "meta.statusCounts gives the number of orders per status for the other filters.",
+        }),
+        request("Search, date range and sort", "GET", "/api/orders", {
+          query: [["search", "asha"], ["from", "2026-09-01"], ["to", "2026-12-31"], ["sort", "total_desc"]],
+          description: "search matches an order number or a customer's name or email. Dates are Indian days.",
         }),
         request("Order detail (admin)", "GET", "/api/orders/{{mockOrderId}}", {
           description: "actions.nextStatuses lists the steps allowed from here.",
@@ -591,6 +596,25 @@ const collection = {
         }),
       ],
       "Lifecycle: pending → confirmed → processing → shipped → delivered → returned, with cancelled possible until shipped."
+    ),
+
+    folder(
+      "Dashboard & reports (admin)",
+      [
+        request("Dashboard", "GET", "/api/admin/dashboard", {
+          description: "Today, last 7 and 30 days, revenue per day, best sellers, low stock and orders waiting on the store.",
+        }),
+        request("Sales report (last 30 days)", "GET", "/api/admin/reports/sales"),
+        request("Sales report for a period", "GET", "/api/admin/reports/sales", {
+          query: [["from", "2026-09-01"], ["to", "2026-09-30"]],
+          description: "Dates are Indian calendar days, both included, up to 366 days.",
+        }),
+        request("Sales report as CSV", "GET", "/api/admin/reports/sales", {
+          query: [["format", "csv"]],
+          tests: ['pm.test("is a CSV file", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("text/csv"));'],
+        }),
+      ],
+      "Sales count cash-on-delivery orders when placed and online orders once paid; cancelled and returned orders are left out."
     ),
 
     folder("Inventory (admin)", [

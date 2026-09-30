@@ -1,4 +1,4 @@
-import { request, cleanParams } from './client'
+import { api, request, cleanParams } from './client'
 
 /*
  * One function per backend endpoint used by the storefront. Each returns
@@ -61,11 +61,52 @@ export const orderApi = {
   list: (params) => request({ url: '/orders', params: cleanParams(params) }),
   get: (id) => request({ url: `/orders/${id}` }),
   cancel: (id, reason) => request({ method: 'patch', url: `/orders/${id}/cancel`, data: reason ? { reason } : {} }),
+  /** Admin: move an order along its lifecycle. */
+  setStatus: (id, status, note) =>
+    request({ method: 'patch', url: `/orders/${id}/status`, data: note ? { status, note } : { status } }),
 }
 
 export const paymentApi = {
   create: (orderId) => request({ method: 'post', url: '/payments/create', data: { orderId } }),
   verify: (body) => request({ method: 'post', url: '/payments/verify', data: body }),
+}
+
+/** Catalog reference lists managed on the Catalog settings screen. */
+export const CATALOG_RESOURCES = ['categories', 'collections', 'materials', 'colors', 'lug-widths']
+
+export const adminCatalogApi = {
+  products: (params) => request({ url: '/products', params: cleanParams({ ...params, includeInactive: true }) }),
+  product: (id) => request({ url: `/products/${id}`, params: { includeInactive: true } }),
+  createProduct: (body) => request({ method: 'post', url: '/products', data: body }),
+  updateProduct: (id, body) => request({ method: 'put', url: `/products/${id}`, data: body }),
+  setProductStatus: (id, isActive) => request({ method: 'patch', url: `/products/${id}/status`, data: { isActive } }),
+
+  createVariant: (body) => request({ method: 'post', url: '/product-variants', data: body }),
+  updateVariant: (id, body) => request({ method: 'put', url: `/product-variants/${id}`, data: body }),
+  setVariantStatus: (id, isActive) =>
+    request({ method: 'patch', url: `/product-variants/${id}/status`, data: { isActive } }),
+
+  /** Every record of a reference list, inactive ones included. */
+  list: (resource) => request({ url: `/${resource}`, params: resource === 'lug-widths' ? { includeInactive: true } : {} }),
+  create: (resource, body) => request({ method: 'post', url: `/${resource}`, data: body }),
+  update: (resource, id, body) => request({ method: 'put', url: `/${resource}/${id}`, data: body }),
+  setStatus: (resource, id, isActive) =>
+    request({ method: 'patch', url: `/${resource}/${id}/status`, data: { isActive } }),
+
+  /** Uploads image files; resolves to [{ url, ... }]. */
+  uploadImages: (files) => {
+    const form = new FormData()
+    for (const file of files) form.append('images', file)
+    return request({ method: 'post', url: '/uploads', data: form })
+  },
+}
+
+export const adminApi = {
+  dashboard: () => request({ url: '/admin/dashboard' }),
+  salesReport: (params) => request({ url: '/admin/reports/sales', params: cleanParams(params) }),
+  /** The same report as a CSV file (Blob), for download. */
+  salesCsv: async (params) =>
+    (await api.get('/admin/reports/sales', { params: { ...cleanParams(params), format: 'csv' }, responseType: 'blob' })).data,
 }
 
 export const addressApi = {

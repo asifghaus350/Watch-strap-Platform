@@ -1,12 +1,14 @@
 const Order = require("../../models/Order");
+const User = require("../../models/User");
 const Payment = require("../../models/Payment");
 const Product = require("../../models/Product");
 const Coupon = require("../../models/Coupon");
 const AppError = require("../../errors/AppError");
 const inventoryService = require("../inventory/inventory.service");
 const couponService = require("../coupons/coupon.service");
-const { ORDER_TRANSITIONS, CUSTOMER_CANCELLABLE } = require("../../constants/enums");
+const { ORDER_STATUSES, ORDER_TRANSITIONS, CUSTOMER_CANCELLABLE } = require("../../constants/enums");
 const { runAtomic } = require("../../utils/atomic");
+const { istDayStart, addDays } = require("../../utils/indiaTime");
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -49,7 +51,12 @@ const toDetail = async (order, user) => {
   delete detail.__v;
 
   if (user.role === "admin") {
-    await Order.populate(detail, { path: "userId", select: "name email" });
+    await Order.populate(detail, [
+      { path: "userId", select: "name email" },
+      // Who made each status change (null = the system, e.g. a verified payment).
+      { path: "statusHistory.by", select: "name role" },
+    ]);
+    detail.customerOrderCount = await Order.countDocuments({ userId: order.userId });
   }
 
   return { ...detail, payment, actions: actionsFor(order, user) };
@@ -68,35 +75,72 @@ const toListItem = (order) => ({
   customer: order.userId?.email ? { _id: order.userId._id, name: order.userId.name, email: order.userId.email } : undefined,
 });
 
+const SORTS = {
+  newest: { createdAt: -1, _id: -1 },
+  oldest: { createdAt: 1, _id: 1 },
+  total_desc: { total: -1, _id: -1 },
+  total_asc: { total: 1, _id: 1 },
+};
+
 /**
- * Customers get their own orders. Admins get every order and can filter
- * by status, payment and order number.
+ * Admin search: an order number (or part of one), or a customer's name or
+ * email.
  */
-const listOrders = async (user, { status, paymentStatus, paymentMethod, search, page = 1, limit = 10 }) => {
+const searchFilter = async (search) => {
+  const pattern = new RegExp(escapeRegex(search.trim()), "i");
+  const userIds = await User.find({ $or: [{ name: pattern }, { email: pattern }] }).distinct("_id");
+  return { $or: [{ orderNumber: pattern }, { userId: { $in: userIds } }] };
+};
+
+/** Orders per status for the admin's current filters (all statuses, not just the selected one). */
+const countByStatus = async (filter) => {
+  const rows = await Order.aggregate([{ $match: filter }, { $group: { _id: "$orderStatus", count: { $sum: 1 } } }]);
+  return Object.fromEntries(ORDER_STATUSES.map((status) => [status, rows.find((row) => row._id === status)?.count ?? 0]));
+};
+
+/**
+ * Customers get their own orders. Admins get every order and can filter by
+ * status, payment, placed date (Indian days) and a search, sort by date or
+ * total, and get a count per status for tabs.
+ */
+const listOrders = async (
+  user,
+  { status, paymentStatus, paymentMethod, search, from, to, sort = "newest", page = 1, limit = 10 }
+) => {
   const filter = { ...ownerFilter(user) };
+  const isAdmin = user.role === "admin";
 
-  if (status) filter.orderStatus = status;
-
-  if (user.role === "admin") {
+  if (isAdmin) {
     if (paymentStatus) filter.paymentStatus = paymentStatus;
     if (paymentMethod) filter.paymentMethod = paymentMethod;
-    if (search) filter.orderNumber = { $regex: escapeRegex(search.trim().toUpperCase()) };
+    if (from || to) {
+      filter.createdAt = {};
+      if (from) filter.createdAt.$gte = istDayStart(from);
+      if (to) filter.createdAt.$lt = istDayStart(addDays(to, 1));
+    }
+    if (search) Object.assign(filter, await searchFilter(search));
   }
 
-  const query = Order.find(filter)
-    .sort({ createdAt: -1, _id: -1 })
+  const listFilter = status ? { ...filter, orderStatus: status } : filter;
+
+  const query = Order.find(listFilter)
+    .sort(SORTS[isAdmin ? sort : "newest"] || SORTS.newest)
     .skip((page - 1) * limit)
     .limit(limit)
     .select("orderNumber createdAt orderStatus paymentStatus paymentMethod total items userId")
     .lean();
 
-  if (user.role === "admin") query.populate({ path: "userId", select: "name email" });
+  if (isAdmin) query.populate({ path: "userId", select: "name email" });
 
-  const [orders, total] = await Promise.all([query, Order.countDocuments(filter)]);
+  const [orders, total, statusCounts] = await Promise.all([
+    query,
+    Order.countDocuments(listFilter),
+    isAdmin ? countByStatus(filter) : undefined,
+  ]);
 
   return {
     items: orders.map(toListItem),
-    meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    meta: { page, limit, total, totalPages: Math.ceil(total / limit), ...(statusCounts ? { statusCounts } : {}) },
   };
 };
 

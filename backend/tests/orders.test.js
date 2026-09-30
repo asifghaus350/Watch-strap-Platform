@@ -491,6 +491,22 @@ describe("inventory", () => {
     expect(history.body.data[0].performedBy.email).toMatch(/@example\.com$/);
   });
 
+  it("records a new variant's opening stock in the ledger", async () => {
+    const { product, tan } = await seedShop();
+    const { token } = await admin();
+
+    const res = await api()
+      .post("/api/product-variants")
+      .set(bearer(token))
+      .send({ productId: product._id, sku: "CT-NEW", price: 129900, lugWidthId: tan.lugWidthId, stock: 8 });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.stock).toBe(8);
+    const rows = await InventoryTransaction.find({ variantId: res.body.data._id }).lean();
+    expect(rows).toMatchObject([{ type: "restock", quantity: 8, previousStock: 0, newStock: 8, reason: "Opening stock" }]);
+    expect(String(rows[0].performedBy)).toMatch(/^[a-f0-9]{24}$/);
+  });
+
   it("records a stock figure set from the variant edit form in the ledger", async () => {
     const { tan } = await seedShop();
     const { token } = await admin();

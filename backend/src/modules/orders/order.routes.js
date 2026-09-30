@@ -8,6 +8,7 @@ const { authenticate, authorize } = require("../../middleware/auth");
 const { sendSuccess } = require("../../utils/response");
 const { idParam } = require("../../utils/validators");
 const { ORDER_STATUSES, PAYMENT_STATUSES, PAYMENT_METHODS } = require("../../constants/enums");
+const { isValidDay } = require("../../utils/indiaTime");
 
 const placeOrderRules = [
   header("idempotency-key")
@@ -42,7 +43,12 @@ const listRules = [
   query("status").optional().isIn(ORDER_STATUSES).withMessage("Unknown order status"),
   query("paymentStatus").optional().isIn(PAYMENT_STATUSES).withMessage("Unknown payment status"),
   query("paymentMethod").optional().isIn(PAYMENT_METHODS).withMessage("Unknown payment method"),
-  query("search").optional().isString().isLength({ max: 30 }),
+  query("search").optional().isString().isLength({ max: 100 }),
+  query(["from", "to"])
+    .optional()
+    .custom(isValidDay)
+    .withMessage("Dates must look like 2026-09-30"),
+  query("sort").optional().isIn(["newest", "oldest", "total_desc", "total_asc"]).withMessage("Unknown sort"),
   query("page").optional().isInt({ min: 1 }).withMessage("page must be a positive integer"),
   query("limit").optional().isInt({ min: 1, max: 50 }).withMessage("limit must be between 1 and 50"),
 ];
@@ -87,13 +93,17 @@ router.post("/", validate(placeOrderRules), async (req, res) => {
   });
 });
 
-// GET /api/orders — own orders; admins see all (?status=&paymentStatus=&paymentMethod=&search=)
+// GET /api/orders — own orders; admins see all
+// (?status=&paymentStatus=&paymentMethod=&search=&from=&to=&sort=) with meta.statusCounts
 router.get("/", validate(listRules), async (req, res) => {
   const { items, meta } = await orderService.listOrders(req.user, {
     status: readQueryString(req, "status"),
     paymentStatus: readQueryString(req, "paymentStatus"),
     paymentMethod: readQueryString(req, "paymentMethod"),
     search: readQueryString(req, "search"),
+    from: readQueryString(req, "from"),
+    to: readQueryString(req, "to"),
+    sort: readQueryString(req, "sort"),
     page: Number(req.query.page) || 1,
     limit: Number(req.query.limit) || 10,
   });

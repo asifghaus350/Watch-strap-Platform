@@ -1,4 +1,8 @@
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
+
+import { Spinner } from './components/common/ui'
+import AdminRoute from './routes/AdminRoute'
 
 import AccountLayout from './layouts/AccountLayout'
 import StoreLayout from './layouts/StoreLayout'
@@ -18,9 +22,29 @@ import ProductPage from './pages/customer/ProductPage'
 import ShopPage from './pages/customer/ShopPage'
 import ProtectedRoute from './routes/ProtectedRoute'
 
+// The admin panel is a separate bundle, downloaded only by admins.
+const AdminApp = lazy(() => import('./admin/AdminApp'))
+
+const fullPageSpinner = (
+  <div className="flex min-h-screen items-center justify-center text-muted">
+    <Spinner />
+  </div>
+)
+
 export default function App() {
   return (
     <Routes>
+      <Route element={<AdminRoute />}>
+        <Route
+          path="admin/*"
+          element={
+            <Suspense fallback={fullPageSpinner}>
+              <AdminApp />
+            </Suspense>
+          }
+        />
+      </Route>
+
       <Route element={<StoreLayout />}>
         <Route index element={<HomePage />} />
         <Route path="shop" element={<ShopPage />} />
