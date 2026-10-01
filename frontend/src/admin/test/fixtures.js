@@ -16,7 +16,7 @@ export const dashboardData = (overrides = {}) => ({
     count: 3,
     items: [{ variantId: 'v1', sku: 'HFL-20-TAN', productName: 'Heritage Leather', stock: 0, lowStockThreshold: 5 }],
   },
-  needsAction: { toConfirm: 2, toPack: 1, toShip: 0, awaitingPayment: 1 },
+  needsAction: { toConfirm: 2, toPack: 1, toShip: 0, awaitingPayment: 1, reviewsToModerate: 4 },
   recentOrders: [
     {
       _id: 'o1',

@@ -157,6 +157,24 @@ export const adminApi = {
     (await api.get('/admin/reports/sales', { params: { ...cleanParams(params), format: 'csv' }, responseType: 'blob' })).data,
 }
 
+export const reviewApi = {
+  /** Approved reviews of a product, with { summary, items } and meta. */
+  forProduct: (productId, params) => request({ url: `/products/${productId}/reviews`, params: cleanParams(params) }),
+  mine: () => request({ url: '/reviews/mine' }),
+  create: (body) => request({ method: 'post', url: '/reviews', data: body }),
+  update: (id, body) => request({ method: 'put', url: `/reviews/${id}`, data: body }),
+  uploadPhotos: (files) => {
+    const form = new FormData()
+    for (const file of files) form.append('images', file)
+    return request({ method: 'post', url: '/uploads/reviews', data: form })
+  },
+}
+
+export const adminReviewApi = {
+  list: (params) => request({ url: '/reviews', params: cleanParams(params) }),
+  setStatus: (id, status, note) => request({ method: 'patch', url: `/reviews/${id}/status`, data: note ? { status, note } : { status } }),
+}
+
 export const addressApi = {
   list: () => request({ url: '/addresses' }),
   create: (body) => request({ method: 'post', url: '/addresses', data: body }),

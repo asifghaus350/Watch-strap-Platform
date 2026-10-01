@@ -10,6 +10,7 @@ import AccountOverviewPage from './pages/customer/account/AccountOverviewPage'
 import AddressesPage from './pages/customer/account/AddressesPage'
 import OrderDetailPage from './pages/customer/account/OrderDetailPage'
 import OrdersPage from './pages/customer/account/OrdersPage'
+import MyReviewsPage from './pages/customer/account/MyReviewsPage'
 import WishlistPage from './pages/customer/account/WishlistPage'
 import { LoginPage, RegisterPage } from './pages/customer/AuthPages'
 import CartPage from './pages/customer/CartPage'
@@ -61,6 +62,7 @@ export default function App() {
             <Route index element={<AccountOverviewPage />} />
             <Route path="orders" element={<OrdersPage />} />
             <Route path="orders/:id" element={<OrderDetailPage />} />
+            <Route path="reviews" element={<MyReviewsPage />} />
             <Route path="wishlist" element={<WishlistPage />} />
             <Route path="addresses" element={<AddressesPage />} />
           </Route>

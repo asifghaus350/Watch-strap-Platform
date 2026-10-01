@@ -152,6 +152,7 @@ export default function DashboardPage() {
             <ActionRow count={needsAction.toShip} label="Packed orders to ship" to="/admin/orders?status=processing" />
             <ActionRow count={needsAction.awaitingPayment} label="Online orders awaiting payment" to="/admin/orders?status=pending&paymentMethod=mock" />
             <ActionRow count={lowStock.count} label="Variants low on stock" to="/admin/inventory?lowStock=true" />
+            <ActionRow count={needsAction.reviewsToModerate ?? 0} label="Reviews to moderate" to="/admin/reviews" />
           </ul>
         </Panel>
       </div>

@@ -4,7 +4,7 @@ A full-stack e-commerce platform for watch straps, built with the MERN stack. It
 
 The platform targets the Indian market (INR, COD + online payments) and is designed as a production-style product, not a CRUD demo.
 
-> **Status:** in active development. The storefront, Find My Strap, cart, checkout (COD and a simulated online payment), orders, inventory and the admin back office work end to end; verified reviews are next. See the roadmap below.
+> **Status:** in active development. The storefront, Find My Strap, cart, checkout (COD and a simulated online payment), orders, inventory, the admin back office and verified reviews work end to end; QA and documentation are next. See the roadmap below.
 
 ## ✨ Highlights
 
@@ -18,7 +18,8 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Checkout that cannot oversell.** Stock is taken with one atomic check-and-decrement per item, and the whole order (stock, stock ledger, coupon use, order, payment, emptied cart) is written all-or-nothing. A retried checkout with the same `Idempotency-Key` returns the first order instead of placing a second one.
 - **Order lifecycle with side effects.** Placed → confirmed → packed → shipped → delivered, with cancellation and returns that put stock back, refund paid orders and release coupon uses. Every stock change is recorded in an append-only ledger.
 - **An admin panel to run the store.** Dashboard and sales reports, order fulfilment, products with photo uploads and variants, stock with a full history, customers and staff accounts, coupons, the watch catalogue and strap compatibility, all without touching the API by hand. It loads as a separate bundle, so shoppers never download it.
-- **Tested.** 273 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 110 frontend tests; and a 124-request Postman collection covers the same API.
+- **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
+- **Tested.** 285 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 121 frontend tests; and a 132-request Postman collection covers the same API.
 
 ## 🛠️ Tech stack
 
@@ -106,11 +107,12 @@ Sign in as the admin and you land on **http://localhost:5173/admin** (staff also
 
 | Screen | What you can do |
 |---|---|
-| Dashboard | Today's and the last 30 days' sales, revenue per day, best sellers, low stock, and orders waiting to be confirmed, packed or shipped |
+| Dashboard | Today's and the last 30 days' sales, revenue per day, best sellers, low stock, and orders waiting to be confirmed, packed or shipped, and reviews waiting for moderation |
 | Reports | Sales for any period (Indian days): totals, revenue per day, COD vs online, best sellers, cancellations and refunds; download every order as CSV |
 | Orders | Filter by status, payment, date or customer; confirm → pack → ship → deliver with notes the customer sees; cancel or mark returned (stock comes back, paid orders are refunded) |
 | Customers | Search accounts with their orders and spend; create customer or staff accounts; change names and roles; deactivate an account (signs it out everywhere). Admins cannot deactivate or demote themselves |
 | Coupons | Percentage or fixed codes with a cap, minimum order, total and per-customer limits and dates; see each code's status and use |
+| Reviews | Publish, reject or hide customer reviews, with a reason the customer sees; filter by status, stars or product |
 | Products | Create and edit products, upload photos, and manage each variant's SKU, prices, sale price, stock and fit |
 | Inventory | Stock lowest first, receive stock or correct a count with a reason, and see each variant's full history |
 | Catalog settings | Categories, collections, materials, colours and lug widths |

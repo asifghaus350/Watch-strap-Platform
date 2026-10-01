@@ -52,7 +52,7 @@ describe("GET /api/admin/dashboard", () => {
     expect(sales.today).toEqual({ orders: 2, revenue: expected });
     expect(sales.last30Days).toMatchObject({ orders: 2, revenue: expected, averageOrderValue: 204800 });
     // The paid online order was confirmed by its payment: it is waiting to be packed.
-    expect(needsAction).toEqual({ toConfirm: 1, toPack: 1, toShip: 0, awaitingPayment: 1 });
+    expect(needsAction).toEqual({ toConfirm: 1, toPack: 1, toShip: 0, awaitingPayment: 1, reviewsToModerate: 0 });
 
     expect(revenueByDay).toHaveLength(30);
     expect(revenueByDay.at(-1)).toEqual({ date: istDateString(), orders: 2, revenue: expected });

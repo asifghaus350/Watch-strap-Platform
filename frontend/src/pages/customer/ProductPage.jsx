@@ -5,6 +5,7 @@ import Icon from '../../components/common/Icon'
 import QuantityStepper from '../../components/common/QuantityStepper'
 import { Badge, Button, ErrorState, Skeleton } from '../../components/common/ui'
 import FitsList from '../../components/product/FitsList'
+import ProductReviews from '../../components/product/ProductReviews'
 import RatingStars from '../../components/product/RatingStars'
 import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
@@ -221,7 +222,9 @@ function ProductDetail({ product }) {
 
           <h1 className="mt-3 text-3xl sm:text-4xl">{product.name}</h1>
           {product.ratingCount > 0 ? (
-            <RatingStars value={product.ratingAvg} count={product.ratingCount} className="mt-2 text-sm" />
+            <a href="#reviews" className="mt-2 inline-block hover:underline" aria-label={`Rated ${product.ratingAvg.toFixed(1)} out of 5 from ${product.ratingCount} reviews. Read the reviews`}>
+              <RatingStars value={product.ratingAvg} count={product.ratingCount} className="text-sm" />
+            </a>
           ) : null}
 
           {variant ? (
@@ -332,6 +335,8 @@ function ProductDetail({ product }) {
           </div>
         </div>
       </div>
+
+      <ProductReviews productId={product._id} />
     </div>
   )
 }
