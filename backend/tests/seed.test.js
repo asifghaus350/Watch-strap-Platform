@@ -2,6 +2,8 @@ const { db, api } = require("./helpers");
 const { seedDatabase } = require("../seed/seedDatabase");
 const Order = require("../src/models/Order");
 const InventoryTransaction = require("../src/models/InventoryTransaction");
+const Review = require("../src/models/Review");
+const Product = require("../src/models/Product");
 
 beforeAll(db.connect);
 afterAll(db.disconnect);
@@ -27,26 +29,53 @@ describe("seed data", () => {
   });
 
   it("creates coupons and demo orders across the lifecycle", async () => {
-    expect(summary).toMatchObject({ coupons: 3, orders: 5 });
+    expect(summary).toMatchObject({ coupons: 3, orders: 9 });
 
     const orders = await Order.find().sort({ createdAt: 1 }).lean();
     expect(orders.map((order) => [order.orderStatus, order.paymentStatus])).toEqual([
+      ["delivered", "paid"],
+      ["delivered", "paid"],
+      ["delivered", "paid"],
+      ["delivered", "paid"],
       ["delivered", "paid"],
       ["cancelled", "pending"],
       ["shipped", "paid"],
       ["confirmed", "pending"],
       ["pending", "pending"],
     ]);
-    expect(orders[3]).toMatchObject({ couponCode: "WELCOME10" });
-    expect(orders[3].discount).toBeGreaterThan(0);
+    expect(orders[7]).toMatchObject({ couponCode: "WELCOME10" });
+    expect(orders[7].discount).toBeGreaterThan(0);
     for (const order of orders) expect(order.orderNumber).toMatch(/^WS-\d{6}-\d{4}$/);
-    expect(new Set(orders.map((order) => order.orderNumber)).size).toBe(5);
+    expect(new Set(orders.map((order) => order.orderNumber)).size).toBe(9);
 
     // Every sale and cancellation is in the stock ledger.
-    expect(await InventoryTransaction.countDocuments({ type: "sale" })).toBe(7);
+    expect(await InventoryTransaction.countDocuments({ type: "sale" })).toBe(13);
     expect(await InventoryTransaction.countDocuments({ type: "cancellation" })).toBe(1);
     // Every variant that started with stock has an opening-stock row.
     expect(await InventoryTransaction.countDocuments({ type: "restock", reason: "Opening stock" })).toBeGreaterThan(70);
+  });
+
+  it("rates products only from approved, verified reviews", async () => {
+    expect(summary.reviews).toBe(8);
+    expect(await Review.countDocuments({ status: "approved" })).toBe(6);
+    expect(await Review.countDocuments({ status: "pending" })).toBe(1);
+    expect(await Review.countDocuments({ status: "rejected" })).toBe(1);
+
+    // Every review belongs to a delivered order of its author.
+    for (const review of await Review.find().lean()) {
+      const order = await Order.findById(review.orderId).lean();
+      expect(order).toMatchObject({ orderStatus: "delivered" });
+      expect(String(order.userId)).toBe(String(review.userId));
+    }
+
+    const rated = await Product.find({ ratingCount: { $gt: 0 } }).lean();
+    expect(rated.reduce((sum, product) => sum + product.ratingCount, 0)).toBe(6);
+    for (const product of rated) {
+      const approved = await Review.find({ productId: product._id, status: "approved" }).lean();
+      const average = approved.reduce((sum, review) => sum + review.rating, 0) / approved.length;
+      expect(product.ratingAvg).toBe(Math.round(average * 10) / 10);
+    }
+    expect(await Product.countDocuments({ ratingCount: 0, ratingAvg: { $ne: 0 } })).toBe(0);
   });
 
   it("can be run twice (wipes before inserting)", async () => {

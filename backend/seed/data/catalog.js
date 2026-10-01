@@ -113,7 +113,13 @@ const coupons = () => [
  * seed's list of in-stock standard variants; `steps` are the admin status
  * changes applied afterwards; `pay` settles a mock online payment.
  */
+const DELIVER = ["confirmed", "processing", "shipped", "delivered"];
+
 const orders = [
+  { customer: "asha@example.com", daysAgo: 28, paymentMethod: "cod", items: [[20, 1], [27, 1]], steps: DELIVER },
+  { customer: "rahul@example.com", daysAgo: 24, paymentMethod: "mock", pay: true, items: [[33, 1]], steps: ["processing", "shipped", "delivered"] },
+  { customer: "rahul@example.com", daysAgo: 20, paymentMethod: "cod", items: [[40, 1], [46, 1]], steps: DELIVER },
+  { customer: "asha@example.com", daysAgo: 16, paymentMethod: "cod", items: [[52, 1]], steps: DELIVER },
   { customer: "asha@example.com", daysAgo: 12, paymentMethod: "cod", items: [[0, 1], [3, 1]], steps: ["confirmed", "processing", "shipped", "delivered"] },
   { customer: "rahul@example.com", daysAgo: 7, paymentMethod: "cod", items: [[5, 2]], steps: ["cancelled"] },
   { customer: "asha@example.com", daysAgo: 4, paymentMethod: "mock", pay: true, items: [[8, 1]], steps: ["processing", "shipped"] },
@@ -121,11 +127,28 @@ const orders = [
   { customer: "rahul@example.com", daysAgo: 0, paymentMethod: "cod", items: [[2, 1]], steps: [] },
 ];
 
+/**
+ * Verified reviews, one per item of the delivered demo orders, in order.
+ * Most are approved; one waits for moderation and one was rejected, so the
+ * moderation screen has something to show.
+ */
+const reviews = [
+  { rating: 5, title: "Better than the original", content: "Soft from day one and the stitching is neat. Looks great on my Seiko Presage." },
+  { rating: 4, title: "Good strap, long tail", content: "Lovely leather and colour. The tail is a little long on my 160 mm wrist, but the keeper holds it." },
+  { rating: 5, title: "Survived the commute", content: "Fits my Casio perfectly and survived a sweaty Mumbai commute without a mark." },
+  { rating: 4, title: "Comfortable all day", content: "Breathes well in the heat. The quick-release pins made swapping it on a two-minute job." },
+  { rating: 3, title: "Nice, but stiff at first", content: "Took about a week to soften. Now it sits well, but I expected it to be supple out of the box." },
+  { rating: 5, title: "Worth it", content: "Delivered in three days, well packed, and the colour is exactly as shown. Ordering another." },
+  { rating: 4, title: "Waiting to see how it ages", content: "Looks smart and fits well. Will update after the monsoon to see how it handles the rain.", status: "pending" },
+  { rating: 1, title: "Visit my shop", content: "Cheaper straps on my website, message me for a discount code!", status: "rejected", note: "Advertising another shop" },
+];
+
 module.exports = {
   users,
   addresses,
   coupons,
   orders,
+  reviews,
   lugWidths,
   materials,
   colors,

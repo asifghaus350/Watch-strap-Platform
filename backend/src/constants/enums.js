@@ -75,6 +75,14 @@ const INVENTORY_TXN_TYPES = Object.freeze(["sale", "cancellation", "return", "ad
 
 const DISCOUNT_TYPES = Object.freeze(["percentage", "fixed"]);
 
+/**
+ * pending:  waiting for an admin, not shown
+ * approved: shown on the product page and counted in its rating
+ * rejected: refused at moderation (e.g. not about the strap)
+ * hidden:   was approved, taken down later
+ */
+const REVIEW_STATUSES = Object.freeze(["pending", "approved", "rejected", "hidden"]);
+
 module.exports = {
   USER_ROLES,
   CATEGORY_TYPES,
@@ -90,4 +98,5 @@ module.exports = {
   PAYMENT_METHODS,
   INVENTORY_TXN_TYPES,
   DISCOUNT_TYPES,
+  REVIEW_STATUSES,
 };

@@ -22,6 +22,8 @@ const checkoutService = require("../src/modules/orders/checkout.service");
 const orderService = require("../src/modules/orders/order.service");
 const paymentService = require("../src/modules/payments/payment.service");
 const { nextOrderNumber } = require("../src/modules/orders/orderNumber");
+const reviewService = require("../src/modules/reviews/review.service");
+const Review = require("../src/models/Review");
 const { refreshDerivedPricing } = require("../src/modules/catalog/product.service");
 const { rupeesToPaise } = require("../src/utils/money");
 
@@ -123,8 +125,7 @@ const productFields = (family, ref, extraCategory) => ({
   careInstructions: "Wipe clean with a soft dry cloth. Keep away from prolonged moisture.",
   warranty: "1 year",
   soldCount: family.soldCount || 0,
-  ratingAvg: family.rating ? family.rating[0] : 0,
-  ratingCount: family.rating ? family.rating[1] : 0,
+  // Ratings come only from approved reviews (seeded below), never typed in.
   ...(family.flags || {}),
 });
 
@@ -216,6 +217,42 @@ const seedOrders = async (users) => {
   }
 
   return catalog.orders.length;
+};
+
+/**
+ * Verified reviews for the items of the delivered demo orders, written a
+ * few days after delivery, then moderated through the real service so the
+ * products' ratings are calculated, not typed in.
+ */
+const seedReviews = async (users) => {
+  const admin = users.find((user) => user.role === "admin");
+  const delivered = await Order.find({ orderStatus: "delivered" }).sort({ createdAt: 1 }).lean();
+  const items = delivered.flatMap((order) => order.items.map((item) => ({ order, item })));
+
+  let created = 0;
+  for (const [index, { order, item }] of items.entries()) {
+    const plan = catalog.reviews[index];
+    if (!plan) break;
+
+    const review = await reviewService.createReview(String(order.userId), {
+      orderId: order._id,
+      variantId: item.variantId,
+      rating: plan.rating,
+      title: plan.title,
+      content: plan.content,
+    });
+
+    const writtenAt = new Date(Math.min(Date.now(), order.createdAt.getTime() + 5 * 24 * 60 * 60 * 1000));
+    await Review.collection.updateOne({ _id: review._id }, { $set: { createdAt: writtenAt, updatedAt: writtenAt } });
+
+    const status = plan.status || "approved";
+    if (status !== "pending") {
+      await reviewService.setReviewStatus(review._id, { status, note: plan.note }, admin._id);
+    }
+    created += 1;
+  }
+
+  return created;
 };
 
 /**
@@ -349,12 +386,14 @@ const seedDatabase = async () => {
 
   const coupons = await seedCoupons();
   const orderCount = await seedOrders(users);
+  const reviewCount = await seedReviews(users);
 
   return {
     users: users.length,
     coupons: coupons.length,
     couponCodes: coupons.map((coupon) => coupon.code),
     orders: orderCount,
+    reviews: reviewCount,
     watchBrands: watch.brands.size,
     watchSizes: watch.sizes,
     products: productIds.length,

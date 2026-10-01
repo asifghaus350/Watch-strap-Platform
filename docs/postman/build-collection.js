@@ -35,6 +35,7 @@ const VARIABLES = [
   ["paymentId", ""],
   ["providerOrderId", ""],
   ["couponId", ""],
+  ["reviewId", ""],
 ];
 
 const statusIs = (...codes) =>
@@ -602,6 +603,18 @@ const collection = {
           body: { status: "shipped", note: "Shipped with Delhivery, AWB 1234567890" },
         }),
         request("Mark delivered", "PATCH", "/api/orders/{{mockOrderId}}/status", { body: { status: "delivered" } }),
+        request("Customer reviews the delivered strap", "POST", "/api/reviews", {
+          auth: "customer",
+          body: {
+            orderId: "{{mockOrderId}}",
+            variantId: "{{variantId}}",
+            rating: 5,
+            title: "Perfect fit",
+            content: "Soft leather, neat stitching and it fits my watch perfectly.",
+          },
+          tests: [save("reviewId", "pm.response.json().data._id")],
+          description: "Only the buyer of a delivered order can review, once per item. It waits for moderation.",
+        }),
         request("Mark returned", "PATCH", "/api/orders/{{mockOrderId}}/status", {
           body: { status: "returned", note: "Strap too short" },
           description: "Stock goes back and the payment is marked refunded.",
@@ -627,6 +640,39 @@ const collection = {
         }),
       ],
       "Sales count cash-on-delivery orders when placed and online orders once paid; cancelled and returned orders are left out."
+    ),
+
+    folder(
+      "Reviews",
+      [
+        request("Moderation queue", "GET", "/api/reviews", { query: [["status", "pending"]] }),
+        request("Approve review", "PATCH", "/api/reviews/{{reviewId}}/status", {
+          body: { status: "approved" },
+          description: "The product's ratingAvg and ratingCount are recalculated from approved reviews.",
+        }),
+        request("Product reviews (public)", "GET", "/api/products/{{productId}}/reviews", {
+          auth: "none",
+          query: [["sort", "newest"]],
+          description: "Approved reviews with the summary: average, count and how many of each star.",
+        }),
+        request("My reviews", "GET", "/api/reviews/mine", { auth: "customer" }),
+        request("Edit my review", "PUT", "/api/reviews/{{reviewId}}", {
+          auth: "customer",
+          body: { rating: 4, content: "Still great after a month, the leather has softened nicely." },
+          description: "An edited review goes back to moderation.",
+        }),
+        request("Hide review", "PATCH", "/api/reviews/{{reviewId}}/status", {
+          body: { status: "hidden", note: "Shown again once re-approved" },
+        }),
+        request("Upload review photos", "POST", "/api/uploads/reviews", {
+          auth: "customer",
+          formData: [{ key: "images", type: "file", src: [] }],
+          statusTest:
+            'pm.test("uploaded, or rejected because no file was attached", () => pm.expect([201, 400]).to.include(pm.response.code));',
+          description: "Up to 3 jpg, png or webp photos for a review; use the returned urls in images.",
+        }),
+      ],
+      "Verified reviews: written by the buyer after delivery, shown after an admin approves them."
     ),
 
     folder("Inventory (admin)", [
