@@ -5,6 +5,8 @@ import { PENDING_SCREENS } from './navigation'
 import ComingSoonPage from './pages/ComingSoonPage'
 import DashboardPage from './pages/DashboardPage'
 import CatalogSettingsPage from './pages/CatalogSettingsPage'
+import CompatibilityPage from './pages/CompatibilityPage'
+import WatchesPage from './pages/WatchesPage'
 import OrderDetailPage from './pages/OrderDetailPage'
 import ProductEditorPage from './pages/ProductEditorPage'
 import ProductsPage from './pages/ProductsPage'
@@ -37,6 +39,8 @@ export default function AdminApp() {
         <Route path="products" element={<ProductsPage />} />
         <Route path="products/:id" element={<ProductEditorPage />} />
         <Route path="catalog" element={<CatalogSettingsPage />} />
+        <Route path="watches" element={<WatchesPage />} />
+        <Route path="compatibility" element={<CompatibilityPage />} />
         {PENDING_SCREENS.map((screen) => (
           <Route key={screen.to} path={`${screen.to.replace('/admin/', '')}/*`} element={<ComingSoonPage screen={screen} />} />
         ))}
