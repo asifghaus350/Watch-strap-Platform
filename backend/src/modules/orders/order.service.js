@@ -105,12 +105,13 @@ const countByStatus = async (filter) => {
  */
 const listOrders = async (
   user,
-  { status, paymentStatus, paymentMethod, search, from, to, sort = "newest", page = 1, limit = 10 }
+  { status, paymentStatus, paymentMethod, search, from, to, userId, sort = "newest", page = 1, limit = 10 }
 ) => {
   const filter = { ...ownerFilter(user) };
   const isAdmin = user.role === "admin";
 
   if (isAdmin) {
+    if (userId) filter.userId = userId;
     if (paymentStatus) filter.paymentStatus = paymentStatus;
     if (paymentMethod) filter.paymentMethod = paymentMethod;
     if (from || to) {

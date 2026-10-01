@@ -49,6 +49,7 @@ const listRules = [
     .custom(isValidDay)
     .withMessage("Dates must look like 2026-09-30"),
   query("sort").optional().isIn(["newest", "oldest", "total_desc", "total_asc"]).withMessage("Unknown sort"),
+  query("userId").optional().isMongoId().withMessage("Invalid userId"),
   query("page").optional().isInt({ min: 1 }).withMessage("page must be a positive integer"),
   query("limit").optional().isInt({ min: 1, max: 50 }).withMessage("limit must be between 1 and 50"),
 ];
@@ -104,6 +105,7 @@ router.get("/", validate(listRules), async (req, res) => {
     from: readQueryString(req, "from"),
     to: readQueryString(req, "to"),
     sort: readQueryString(req, "sort"),
+    userId: readQueryString(req, "userId"),
     page: Number(req.query.page) || 1,
     limit: Number(req.query.limit) || 10,
   });

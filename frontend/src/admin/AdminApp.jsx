@@ -1,17 +1,19 @@
 import { Link, Route, Routes } from 'react-router-dom'
 
 import AdminLayout from './AdminLayout'
-import { PENDING_SCREENS } from './navigation'
-import ComingSoonPage from './pages/ComingSoonPage'
-import DashboardPage from './pages/DashboardPage'
 import CatalogSettingsPage from './pages/CatalogSettingsPage'
 import CompatibilityPage from './pages/CompatibilityPage'
-import WatchesPage from './pages/WatchesPage'
+import CouponsPage from './pages/CouponsPage'
+import CustomerDetailPage from './pages/CustomerDetailPage'
+import CustomersPage from './pages/CustomersPage'
+import DashboardPage from './pages/DashboardPage'
+import InventoryPage from './pages/InventoryPage'
 import OrderDetailPage from './pages/OrderDetailPage'
+import OrdersPage from './pages/OrdersPage'
 import ProductEditorPage from './pages/ProductEditorPage'
 import ProductsPage from './pages/ProductsPage'
-import OrdersPage from './pages/OrdersPage'
 import ReportsPage from './pages/ReportsPage'
+import WatchesPage from './pages/WatchesPage'
 
 function AdminNotFound() {
   return (
@@ -36,14 +38,15 @@ export default function AdminApp() {
         <Route path="reports" element={<ReportsPage />} />
         <Route path="orders" element={<OrdersPage />} />
         <Route path="orders/:id" element={<OrderDetailPage />} />
+        <Route path="customers" element={<CustomersPage />} />
+        <Route path="customers/:id" element={<CustomerDetailPage />} />
+        <Route path="coupons" element={<CouponsPage />} />
         <Route path="products" element={<ProductsPage />} />
         <Route path="products/:id" element={<ProductEditorPage />} />
+        <Route path="inventory" element={<InventoryPage />} />
         <Route path="catalog" element={<CatalogSettingsPage />} />
         <Route path="watches" element={<WatchesPage />} />
         <Route path="compatibility" element={<CompatibilityPage />} />
-        {PENDING_SCREENS.map((screen) => (
-          <Route key={screen.to} path={`${screen.to.replace('/admin/', '')}/*`} element={<ComingSoonPage screen={screen} />} />
-        ))}
         <Route path="*" element={<AdminNotFound />} />
       </Route>
     </Routes>

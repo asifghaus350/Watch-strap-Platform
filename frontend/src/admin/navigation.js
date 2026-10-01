@@ -1,7 +1,4 @@
-/**
- * The admin sidebar. `part` marks screens still being built in M5, which
- * show a placeholder until then.
- */
+/** The admin sidebar, grouped as on the dashboard. */
 export const ADMIN_NAV = [
   {
     title: 'Overview',
@@ -11,8 +8,8 @@ export const ADMIN_NAV = [
     title: 'Sales',
     items: [
       { to: '/admin/orders', label: 'Orders', icon: 'box' },
-      { to: '/admin/customers', label: 'Customers', icon: 'users', part: 6 },
-      { to: '/admin/coupons', label: 'Coupons', icon: 'tag', part: 6 },
+      { to: '/admin/customers', label: 'Customers', icon: 'users' },
+      { to: '/admin/coupons', label: 'Coupons', icon: 'tag' },
       { to: '/admin/reports', label: 'Reports', icon: 'chart' },
     ],
   },
@@ -20,7 +17,7 @@ export const ADMIN_NAV = [
     title: 'Catalog',
     items: [
       { to: '/admin/products', label: 'Products', icon: 'layers' },
-      { to: '/admin/inventory', label: 'Inventory', icon: 'archive', part: 6 },
+      { to: '/admin/inventory', label: 'Inventory', icon: 'archive' },
       { to: '/admin/catalog', label: 'Catalog settings', icon: 'filter' },
     ],
   },
@@ -32,5 +29,3 @@ export const ADMIN_NAV = [
     ],
   },
 ]
-
-export const PENDING_SCREENS = ADMIN_NAV.flatMap((group) => group.items).filter((item) => item.part)

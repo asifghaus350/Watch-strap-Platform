@@ -1,5 +1,9 @@
 const User = require("../../models/User");
+const Order = require("../../models/Order");
 const AppError = require("../../errors/AppError");
+const { COUNTED_ORDERS } = require("../admin/salesFilter");
+
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const findUserOrThrow = async (userId) => {
   const user = await User.findById(userId);
@@ -11,9 +15,108 @@ const findUserOrThrow = async (userId) => {
   return user;
 };
 
+/**
+ * Orders and spend per user. Spend counts the same orders as revenue
+ * (not cancelled or returned, online orders only once paid).
+ */
+const orderStats = async (userIds) => {
+  const rows = await Order.aggregate([
+    { $match: { userId: { $in: userIds } } },
+    {
+      $group: {
+        _id: "$userId",
+        orderCount: { $sum: 1 },
+        totalSpent: {
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  { $not: [{ $in: ["$orderStatus", COUNTED_ORDERS.orderStatus.$nin] }] },
+                  { $or: [{ $eq: ["$paymentMethod", "cod"] }, { $eq: ["$paymentStatus", "paid"] }] },
+                ],
+              },
+              "$total",
+              0,
+            ],
+          },
+        },
+        lastOrderAt: { $max: "$createdAt" },
+      },
+    },
+  ]);
+
+  return new Map(rows.map((row) => [String(row._id), row]));
+};
+
+const withStats = (user, stats) => {
+  const row = stats.get(String(user._id));
+  return {
+    ...user,
+    orderCount: row?.orderCount ?? 0,
+    totalSpent: row?.totalSpent ?? 0,
+    lastOrderAt: row?.lastOrderAt ?? null,
+  };
+};
+
+/** Admin list: newest first, searchable by name or email, with order stats. */
+const listUsers = async ({ search, role, isActive, page = 1, limit = 20 }) => {
+  const filter = {};
+  if (role) filter.role = role;
+  if (isActive !== undefined) filter.isActive = isActive;
+  if (search) {
+    const pattern = new RegExp(escapeRegex(search.trim()), "i");
+    filter.$or = [{ name: pattern }, { email: pattern }];
+  }
+
+  const [users, total] = await Promise.all([
+    User.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .select("name email role isActive lastLoginAt createdAt")
+      .lean(),
+    User.countDocuments(filter),
+  ]);
+
+  const stats = await orderStats(users.map((user) => user._id));
+
+  return {
+    items: users.map((user) => withStats(user, stats)),
+    meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+  };
+};
+
 const getUserById = async (userId) => {
-  const user = await findUserOrThrow(userId);
-  return user.toJSON();
+  const user = (await findUserOrThrow(userId)).toJSON();
+  const stats = await orderStats([user._id]);
+  return withStats(user, stats);
+};
+
+/** An admin creates an account directly (e.g. a phone order, or a new staff member). */
+const createUser = async ({ name, email, password, role }) => {
+  if (await User.exists({ email })) {
+    throw new AppError("An account with this email already exists", 409);
+  }
+
+  const user = await User.create({ name, email, password, role });
+  return getUserById(user._id);
+};
+
+/**
+ * Name and role only. An admin cannot remove their own admin role, so the
+ * store can never be left without anyone able to sign in to the panel.
+ */
+const updateUser = async (targetUserId, { name, role }, requestingUserId) => {
+  if (role && role !== "admin" && targetUserId === requestingUserId) {
+    throw new AppError("You cannot remove your own admin role", 400);
+  }
+
+  const user = await findUserOrThrow(targetUserId);
+  if (name !== undefined) user.name = name;
+  if (role !== undefined) user.role = role;
+  await user.save();
+
+  return getUserById(user._id);
 };
 
 /**
@@ -37,10 +140,13 @@ const updateUserStatus = async (targetUserId, isActive, requestingUserId) => {
     await user.save();
   }
 
-  return user.toJSON();
+  return getUserById(user._id);
 };
 
 module.exports = {
+  listUsers,
   getUserById,
+  createUser,
+  updateUser,
   updateUserStatus,
 };

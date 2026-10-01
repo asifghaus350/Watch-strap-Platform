@@ -79,6 +79,9 @@ const changePasswordRules = [
 ];
 
 module.exports = {
+  nameRule,
+  emailRule,
+  passwordRule,
   registerRules,
   loginRules,
   updateProfileRules,
