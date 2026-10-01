@@ -21,6 +21,8 @@ vi.mock('../api/endpoints', async () => {
     authApi: { profile: vi.fn(), logout: vi.fn(), login: vi.fn() },
     cartApi: { get: vi.fn(), preview: vi.fn(), merge: vi.fn() },
     adminApi: { dashboard: vi.fn(() => Promise.resolve({ success: true, data: dashboardData() })) },
+    adminCouponApi: { list: vi.fn(() => Promise.resolve({ success: true, data: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } })) },
+    orderApi: { list: vi.fn(() => Promise.resolve({ success: true, data: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } })) },
   }
 })
 
@@ -60,7 +62,7 @@ describe('admin access', () => {
     expect(screen.queryByRole('navigation', { name: 'Admin' })).not.toBeInTheDocument()
   })
 
-  it('lets admins in, with the sidebar and a placeholder for screens still being built', async () => {
+  it('lets admins in and moves between screens with the sidebar', async () => {
     const user = userEvent.setup()
     signIn(ADMIN)
     renderAdmin()
@@ -70,8 +72,15 @@ describe('admin access', () => {
     expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
 
     await user.click(within(nav).getByRole('link', { name: 'Coupons' }))
-    expect(await screen.findByText('This screen is on its way')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Coupons' })).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Coupons' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('shows a not-found page for an unknown admin address', async () => {
+    signIn(ADMIN)
+    renderAdmin('/admin/nothing-here')
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   })
 
   it('opens and closes the phone menu', async () => {

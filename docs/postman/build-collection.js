@@ -157,6 +157,18 @@ const collection = {
     ]),
 
     folder("Users (admin)", [
+      request("List users", "GET", "/api/users", {
+        query: [["search", "asha"], ["role", "customer"]],
+        description: "Each user comes with orderCount, totalSpent and lastOrderAt.",
+      }),
+      request("Create staff account", "POST", "/api/users", {
+        body: { name: "New Staff", email: "staff.{{$timestamp}}@watchstrap.local", password: "Staff@12345", role: "admin" },
+      }),
+      request("Rename user", "PUT", "/api/users/{{customerId}}", {
+        body: { name: "Asha Rao" },
+        description: "Only name and role can change. An admin cannot remove their own admin role.",
+      }),
+      request("Orders of a customer", "GET", "/api/orders", { query: [["userId", "{{customerId}}"]] }),
       request("Get user", "GET", "/api/users/{{customerId}}"),
       request("Deactivate user", "PATCH", "/api/users/{{customerId}}/status", {
         body: { isActive: false },

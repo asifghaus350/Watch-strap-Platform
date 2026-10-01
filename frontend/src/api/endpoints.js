@@ -127,6 +127,28 @@ export const adminCompatibilityApi = {
   deactivate: (id) => request({ method: 'delete', url: `/compatibility/mappings/${id}` }),
 }
 
+export const adminInventoryApi = {
+  list: (params) => request({ url: '/inventory', params: cleanParams(params) }),
+  /** change is signed: +10 received, -2 damaged. */
+  adjust: (body) => request({ method: 'post', url: '/inventory/adjust', data: body }),
+  history: (variantId, params) => request({ url: `/inventory/${variantId}/history`, params: cleanParams(params) }),
+}
+
+export const adminUserApi = {
+  list: (params) => request({ url: '/users', params: cleanParams(params) }),
+  get: (id) => request({ url: `/users/${id}` }),
+  create: (body) => request({ method: 'post', url: '/users', data: body }),
+  update: (id, body) => request({ method: 'put', url: `/users/${id}`, data: body }),
+  setStatus: (id, isActive) => request({ method: 'patch', url: `/users/${id}/status`, data: { isActive } }),
+}
+
+export const adminCouponApi = {
+  list: (params) => request({ url: '/coupons', params: cleanParams(params) }),
+  create: (body) => request({ method: 'post', url: '/coupons', data: body }),
+  update: (id, body) => request({ method: 'put', url: `/coupons/${id}`, data: body }),
+  setStatus: (id, isActive) => request({ method: 'patch', url: `/coupons/${id}/status`, data: { isActive } }),
+}
+
 export const adminApi = {
   dashboard: () => request({ url: '/admin/dashboard' }),
   salesReport: (params) => request({ url: '/admin/reports/sales', params: cleanParams(params) }),

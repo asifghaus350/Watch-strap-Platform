@@ -227,6 +227,8 @@ const seedDatabase = async () => {
   await Promise.all(Object.values(mongoose.models).map((model) => model.syncIndexes()));
 
   const users = await User.create(catalog.users);
+  // Demo accounts joined before their demo orders were placed.
+  await User.collection.updateMany({}, { $set: { createdAt: new Date(Date.now() - 120 * 24 * 60 * 60 * 1000) } });
   const lugWidths = await LugWidth.create(catalog.lugWidths);
   const ref = {
     materials: bySlug(await Material.create(catalog.materials)),
