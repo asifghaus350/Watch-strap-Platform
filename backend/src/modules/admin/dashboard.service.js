@@ -1,6 +1,7 @@
 const Order = require("../../models/Order");
 const User = require("../../models/User");
 const ProductVariant = require("../../models/ProductVariant");
+const Review = require("../../models/Review");
 const { COUNTED_ORDERS, averageOrder } = require("./salesFilter");
 const { TIME_ZONE, istDateString, istDayStart, addDays, daysBetween } = require("../../utils/indiaTime");
 
@@ -80,15 +81,19 @@ const lowStock = async () => {
   };
 };
 
-/** Orders waiting on the store: COD to confirm, then to pack, then to ship. */
+/**
+ * Work waiting on the store: COD orders to confirm, then to pack, then to
+ * ship, and reviews to moderate.
+ */
 const needsAction = async () => {
-  const [toConfirm, toPack, toShip, awaitingPayment] = await Promise.all([
+  const [toConfirm, toPack, toShip, awaitingPayment, reviewsToModerate] = await Promise.all([
     Order.countDocuments({ orderStatus: "pending", paymentMethod: "cod" }),
     Order.countDocuments({ orderStatus: "confirmed" }),
     Order.countDocuments({ orderStatus: "processing" }),
     Order.countDocuments({ orderStatus: "pending", paymentMethod: "mock", paymentStatus: { $ne: "paid" } }),
+    Review.countDocuments({ status: "pending" }),
   ]);
-  return { toConfirm, toPack, toShip, awaitingPayment };
+  return { toConfirm, toPack, toShip, awaitingPayment, reviewsToModerate };
 };
 
 const recentOrders = async () => {

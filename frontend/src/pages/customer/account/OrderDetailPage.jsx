@@ -9,6 +9,35 @@ import { useDocumentTitle } from '../../../hooks/useDocumentTitle'
 import { useCancelOrder, useOrder } from '../../../hooks/useOrders'
 import { formatPrice } from '../../../utils/format'
 import { ORDER_STATUS, PAYMENT_METHOD, formatDateTime, paymentLabel } from '../../../utils/orders'
+import { Modal } from '../../../components/common/Modal'
+import ReviewForm from '../../../components/reviews/ReviewForm'
+import ReviewStatus from '../../../components/reviews/ReviewStatus'
+import { useMyReviews } from '../../../hooks/useMyReviews'
+
+/** Under each item of a delivered order: write a review, or see where it stands. */
+function ItemReview({ item, review, onOpen }) {
+  if (!review) {
+    return (
+      <Button variant="outline" size="sm" className="mt-2" onClick={() => onOpen({ item })}>
+        <Icon name="sparkle" className="size-4" />
+        Write a review
+      </Button>
+    )
+  }
+
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="text-xs text-cognac" aria-label={`You rated it ${review.rating} out of 5`}>
+        {'★'.repeat(review.rating)}
+        <span className="text-line">{'★'.repeat(5 - review.rating)}</span>
+      </span>
+      <ReviewStatus review={review} />
+      <button type="button" onClick={() => onOpen({ item, review })} className="text-xs font-medium underline underline-offset-2">
+        Edit review
+      </button>
+    </div>
+  )
+}
 
 function PlacedBanner({ order }) {
   const paid = order.paymentStatus === 'paid'
@@ -117,6 +146,9 @@ export default function OrderDetailPage() {
   const { id } = useParams()
   const [params] = useSearchParams()
   const { data: order, isLoading, isError, error, refetch } = useOrder(id)
+  const myReviews = useMyReviews()
+  const toast = useToast()
+  const [reviewing, setReviewing] = useState(null) // { item, review? }
   useDocumentTitle(order ? `Order ${order.orderNumber}` : 'Order')
 
   if (isError) return <ErrorState error={error} onRetry={error?.status === 404 ? undefined : refetch} />
@@ -187,6 +219,9 @@ export default function OrderDetailPage() {
                     {[item.variantName, `Qty ${item.quantity}`].filter(Boolean).join(' · ')}
                   </p>
                   <p className="text-xs text-muted">SKU {item.sku}</p>
+                  {order.orderStatus === 'delivered' ? (
+                    <ItemReview item={item} review={myReviews.find(order._id, item.variantId)} onOpen={setReviewing} />
+                  ) : null}
                 </div>
                 <p className="shrink-0 text-sm font-medium">{formatPrice(item.lineTotal)}</p>
               </li>
@@ -230,6 +265,27 @@ export default function OrderDetailPage() {
       </div>
 
       {order.actions.canCancel ? <CancelPanel order={order} /> : null}
+
+      <Modal
+        open={Boolean(reviewing)}
+        size="lg"
+        title={reviewing?.review ? 'Edit your review' : 'Review your strap'}
+        onClose={() => setReviewing(null)}
+      >
+        {reviewing ? (
+          <ReviewForm
+            orderId={order._id}
+            item={reviewing.item}
+            review={reviewing.review}
+            onCancel={() => setReviewing(null)}
+            onSaved={(_review, message) => {
+              myReviews.refresh()
+              toast.show(message)
+              setReviewing(null)
+            }}
+          />
+        ) : null}
+      </Modal>
     </div>
   )
 }

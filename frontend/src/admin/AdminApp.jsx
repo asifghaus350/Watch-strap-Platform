@@ -13,6 +13,7 @@ import OrdersPage from './pages/OrdersPage'
 import ProductEditorPage from './pages/ProductEditorPage'
 import ProductsPage from './pages/ProductsPage'
 import ReportsPage from './pages/ReportsPage'
+import ReviewsPage from './pages/ReviewsPage'
 import WatchesPage from './pages/WatchesPage'
 
 function AdminNotFound() {
@@ -41,6 +42,7 @@ export default function AdminApp() {
         <Route path="customers" element={<CustomersPage />} />
         <Route path="customers/:id" element={<CustomerDetailPage />} />
         <Route path="coupons" element={<CouponsPage />} />
+        <Route path="reviews" element={<ReviewsPage />} />
         <Route path="products" element={<ProductsPage />} />
         <Route path="products/:id" element={<ProductEditorPage />} />
         <Route path="inventory" element={<InventoryPage />} />
