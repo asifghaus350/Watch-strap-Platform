@@ -18,6 +18,9 @@ const commerceConfig = {
   maxAddressesPerUser: 10,
 
   maxWishlistItems: 100,
+
+  // Photos a customer can attach to one review.
+  maxReviewImages: 3,
 };
 
 module.exports = commerceConfig;
