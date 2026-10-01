@@ -217,6 +217,22 @@ const createMappingsBulk = async (entries) => {
 
 const LIST_FILTERS = ["variantId", "watchBrandId", "watchSeriesId", "watchModelId", "watchSizeId"];
 
+// Names for the admin list: which strap, and which watches it fits.
+const LIST_POPULATE = [
+  {
+    path: "variantId",
+    select: "sku optionLabel fitting isActive productId colorId",
+    populate: [
+      { path: "productId", select: "name slug" },
+      { path: "colorId", select: "name" },
+    ],
+  },
+  { path: "watchBrandId", select: "name slug" },
+  { path: "watchSeriesId", select: "name slug" },
+  { path: "watchModelId", select: "name slug" },
+  { path: "watchSizeId", select: "label" },
+];
+
 const listCompatibilityMappings = async ({ isActive, page = 1, limit = 10, ...filters }) => {
   const query = {};
 
@@ -230,9 +246,10 @@ const listCompatibilityMappings = async ({ isActive, page = 1, limit = 10, ...fi
 
   const [items, total] = await Promise.all([
     CompatibilityMapping.find(query)
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
+      .populate(LIST_POPULATE)
       .lean(),
     CompatibilityMapping.countDocuments(query),
   ]);

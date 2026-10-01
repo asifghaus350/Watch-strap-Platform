@@ -101,6 +101,32 @@ export const adminCatalogApi = {
   },
 }
 
+const ALL = { includeInactive: true }
+
+/** The watch hierarchy (brand → series → model → size), inactive records included. */
+export const adminWatchApi = {
+  brands: () => request({ url: '/watch-brands', params: ALL }),
+  series: (brandId) => request({ url: `/watch-brands/${brandId}/series`, params: ALL }),
+  models: (seriesId) => request({ url: `/watch-series/${seriesId}/models`, params: ALL }),
+  sizes: (modelId) => request({ url: `/watch-models/${modelId}/sizes`, params: ALL }),
+
+  createBrand: (body) => request({ method: 'post', url: '/watch-brands', data: body }),
+  createSeries: (brandId, body) => request({ method: 'post', url: `/watch-brands/${brandId}/series`, data: body }),
+  createModel: (seriesId, body) => request({ method: 'post', url: '/watch-models', data: { ...body, seriesId } }),
+  createSize: (modelId, body) => request({ method: 'post', url: `/watch-models/${modelId}/sizes`, data: body }),
+
+  /** level: 'watch-brands' | 'watch-series' | 'watch-models' | 'watch-sizes' */
+  update: (level, id, body) => request({ method: 'put', url: `/${level}/${id}`, data: body }),
+  setStatus: (level, id, isActive) => request({ method: 'patch', url: `/${level}/${id}/status`, data: { isActive } }),
+}
+
+export const adminCompatibilityApi = {
+  list: (params) => request({ url: '/compatibility/mappings', params: cleanParams(params) }),
+  createBulk: (mappings) => request({ method: 'post', url: '/compatibility/mappings/bulk', data: { mappings } }),
+  update: (id, body) => request({ method: 'put', url: `/compatibility/mappings/${id}`, data: body }),
+  deactivate: (id) => request({ method: 'delete', url: `/compatibility/mappings/${id}` }),
+}
+
 export const adminApi = {
   dashboard: () => request({ url: '/admin/dashboard' }),
   salesReport: (params) => request({ url: '/admin/reports/sales', params: cleanParams(params) }),

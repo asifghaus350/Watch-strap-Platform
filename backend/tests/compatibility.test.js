@@ -143,6 +143,35 @@ describe("compatibility mappings", () => {
     expect(res.body.meta).toEqual({ page: 1, limit: 5, total: 1, totalPages: 1 });
   });
 
+  it("lists mappings with the strap and watch names for the admin screen", async () => {
+    const { token, variant, apple, post } = await setup();
+    const series = await WatchSeries.create({ brandId: apple._id, name: "Series 9", slug: "series-9" });
+    await post({ ...brandMapping(variant, apple), watchSeriesId: series._id.toString() });
+
+    const res = await api().get(`/api/compatibility/mappings?watchBrandId=${apple._id}`).set(bearer(token));
+
+    expect(res.body.data[0]).toMatchObject({
+      variantId: { sku: "CT-20", productId: { name: "Classic Tan" } },
+      watchBrandId: { name: "Apple" },
+      watchSeriesId: { name: "Series 9" },
+      watchModelId: null,
+      watchSizeId: null,
+    });
+  });
+
+  it("creates many mappings at once and skips ones that exist", async () => {
+    const { token, variant, apple, garmin, post } = await setup();
+    await post(brandMapping(variant, apple));
+
+    const res = await api()
+      .post("/api/compatibility/mappings/bulk")
+      .set(bearer(token))
+      .send({ mappings: [brandMapping(variant, apple), brandMapping(variant, garmin), brandMapping(variant, garmin)] });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ createdCount: 1, skippedCount: 2 });
+  });
+
   it("is admin-only", async () => {
     expect((await api().get("/api/compatibility/mappings")).status).toBe(401);
   });

@@ -27,8 +27,8 @@ export const ADMIN_NAV = [
   {
     title: 'Watches',
     items: [
-      { to: '/admin/watches', label: 'Watch models', icon: 'watch', part: 5 },
-      { to: '/admin/compatibility', label: 'Compatibility', icon: 'link', part: 5 },
+      { to: '/admin/watches', label: 'Watch models', icon: 'watch' },
+      { to: '/admin/compatibility', label: 'Compatibility', icon: 'link' },
     ],
   },
 ]
