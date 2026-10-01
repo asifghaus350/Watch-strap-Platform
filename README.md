@@ -220,7 +220,7 @@ npm run lint
 | M3 | Cart, wishlist, addresses | Done |
 | M4 | Checkout, orders, coupons, COD + mock online payment, inventory, order tracking | Done |
 | M5 | Admin back office: dashboard, reports, orders, customers, coupons, products, inventory, catalog, watches, compatibility | Done |
-| M6 | Verified reviews with photos, QA, documentation | Planned |
+| M6 | Verified reviews with photos, QA, documentation | In progress (reviews done) |
 | M7 | Promotions, CMS, blog, customer gallery, newsletter | Planned |
 | M8 | Account extras: forgot password, email verification, profile edit, log out everywhere, Google sign-in, mobile OTP | Planned |
 | M9 | Shopping extras: My Watches, lug width guide, recently viewed, back-in-stock alerts, compare, search suggestions, bundles | Planned |
