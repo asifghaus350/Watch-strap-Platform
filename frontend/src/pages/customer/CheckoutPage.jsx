@@ -62,7 +62,7 @@ function RadioCard({ name, value, checked, onChange, children }) {
   )
 }
 
-function AddressStep({ addresses, selectedId, onSelect }) {
+function AddressStep({ addresses, selectedId, onSelect, formHandle }) {
   const { items, isLoading, isError, error, save } = addresses
   const [adding, setAdding] = useState(false)
 
@@ -70,6 +70,7 @@ function AddressStep({ addresses, selectedId, onSelect }) {
     const { data } = await save(null, values)
     onSelect(data._id)
     setAdding(false)
+    return data
   }
 
   const showForm = adding || (!isLoading && !isError && items.length === 0)
@@ -91,7 +92,7 @@ function AddressStep({ addresses, selectedId, onSelect }) {
       ) : isLoading ? (
         <Skeleton className="h-24 w-full" />
       ) : showForm ? (
-        <AddressForm onSubmit={addAddress} onCancel={items.length ? () => setAdding(false) : undefined} />
+        <AddressForm handle={formHandle} onSubmit={addAddress} onCancel={items.length ? () => setAdding(false) : undefined} />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           {items.map((address) => (
@@ -308,6 +309,8 @@ export default function CheckoutPage() {
   // One key per visit to this page: if the network drops after the order
   // was created, pressing the button again returns that same order.
   const checkoutKey = useRef(newCheckoutKey())
+  // Set while the address form is open, so placing the order can save it first.
+  const addressForm = useRef(null)
 
   const quote = useQuery({
     queryKey: ['checkoutQuote', couponCode],
@@ -336,12 +339,22 @@ export default function CheckoutPage() {
 
   const placeOrder = async () => {
     setPlaceError('')
-    if (!addressId) return setPlaceError('Choose a delivery address')
+    let deliverTo = addressId
+
+    // The customer typed an address but did not press "Save address": save it now.
+    if (addressForm.current) {
+      setPlacing(true)
+      const saved = await addressForm.current.save()
+      setPlacing(false)
+      if (!saved) return setPlaceError('Check the delivery address above')
+      deliverTo = saved._id
+    }
+    if (!deliverTo) return setPlaceError('Choose a delivery address')
 
     setPlacing(true)
     try {
       const { data: order } = await orderApi.place(
-        { addressId, paymentMethod, couponCode: appliedCoupon?.code, notes: notes.trim() || undefined },
+        { addressId: deliverTo, paymentMethod, couponCode: appliedCoupon?.code, notes: notes.trim() || undefined },
         checkoutKey.current
       )
 
@@ -403,7 +416,7 @@ export default function CheckoutPage() {
       ) : (
         <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
           <div className="space-y-6">
-            <AddressStep addresses={addresses} selectedId={addressId} onSelect={setAddressId} />
+            <AddressStep addresses={addresses} selectedId={addressId} onSelect={setAddressId} formHandle={addressForm} />
             <PaymentStep method={paymentMethod} onChange={setPaymentMethod} notes={notes} onNotesChange={setNotes} />
           </div>
 

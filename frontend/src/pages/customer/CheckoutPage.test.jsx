@@ -158,6 +158,32 @@ describe('CheckoutPage', () => {
     expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
   })
 
+  it('saves a typed address when the order is placed without pressing Save address', async () => {
+    const user = userEvent.setup()
+    addressApi.list.mockReturnValue(envelope([]))
+    addressApi.create.mockReturnValue(envelope({ ...addresses[0], _id: 'a9', isDefault: true }))
+    orderApi.place.mockReturnValue(envelope(order()))
+    renderCheckout()
+
+    const place = await screen.findByRole('button', { name: 'Place order · ₹2,499' })
+    await user.type(screen.getByLabelText('Full name'), 'Mohammad Asif')
+    await user.click(place)
+    expect(await screen.findByText('Check the delivery address above')).toBeInTheDocument()
+    expect(screen.getByText('Enter a valid 10-digit mobile number')).toBeInTheDocument()
+    expect(orderApi.place).not.toHaveBeenCalled()
+
+    await user.type(screen.getByLabelText('Mobile number'), '08439451992')
+    await user.type(screen.getByLabelText('House number and street'), 'Hostel 3, B Block, Gachibowli')
+    await user.type(screen.getByLabelText('City'), 'Hyderabad')
+    await user.selectOptions(screen.getByLabelText('State'), 'Telangana')
+    await user.type(screen.getByLabelText('PIN code'), '500032')
+    await user.click(place)
+
+    await waitFor(() => expect(orderApi.place).toHaveBeenCalled())
+    expect(addressApi.create).toHaveBeenCalledWith(expect.objectContaining({ fullName: 'Mohammad Asif', postalCode: '500032', state: 'Telangana' }))
+    expect(orderApi.place.mock.calls[0][0]).toMatchObject({ addressId: 'a9', paymentMethod: 'cod' })
+  })
+
   it('shows an empty state without asking for prices when the cart is empty', async () => {
     cartApi.get.mockReturnValue(envelope({ items: [], summary: summary({ itemCount: 0 }) }))
     renderCheckout()
