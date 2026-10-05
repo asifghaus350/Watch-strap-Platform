@@ -30,7 +30,7 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
 - Tests: `cd backend && npm test` (285 tests) · `cd frontend && npm test && npm run lint` (129 tests). The Postman collection is built by `docs/postman/build-collection.js` (132 requests, run with newman).
 - Demo logins after seeding: `admin@watchstrap.local / Admin@12345`, `asha@example.com / Customer@123`, `rahul@example.com / Customer@123`.
 
-## Where the project is (2026-10-05)
+## Where the project is (2026-10-05, after M6)
 
 | Milestone | Status |
 |---|---|
@@ -38,15 +38,11 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
 | M6 Part 1: verified reviews API (moderation, photos, ratings from approved reviews only) | Done, merged (PR #15) |
 | M6 Part 2: reviews frontend (product page, write or edit from a delivered order, My reviews, admin moderation, dashboard count) | Done, merged (PR #15) |
 | M6 Part 3: QA (full sweep, 9 bugs fixed, seed now 24 products) | Done, see `docs/QA_REPORT.md` |
-| **M6 Part 4: documentation** | **Next** |
-| M7 Tier 2 (promotions, CMS, blog, gallery, newsletter), M8 account extras, M9 shopping extras, M10 launch | Planned (see README roadmap) |
+| M6 Part 4: documentation (README with screenshots and diagram, docs/API.md, docs/DATABASE.md, Postman environment and examples, clean-machine check) | Done |
+| **M7: Tier 2** (promotions, gallery, CMS, blog, FAQ, newsletter, support, store settings, homepage sections, activity log) | **Next** |
+| M8 account extras, M9 shopping extras, M10 launch | Planned (see README roadmap) |
 
-### M6 Part 4 (docs) plan
-
-- README with screenshots of the customer journey and the admin panel, an architecture diagram, features by tier, prerequisites, setup, env vars, demo logins and known limitations (copy them from `docs/QA_REPORT.md`).
-- A Postman environment file (the variables live in the collection today) and saved example responses.
-- `docs/`: API reference and database/index notes.
-- Check that the app starts from the README on a clean machine.
+Tier 1 is complete. Known gaps worth fixing during M7 are listed at the end of `docs/DATABASE.md` and in the README's "Known limitations".
 
 ## Known notes
 
