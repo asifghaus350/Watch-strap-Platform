@@ -1,0 +1,2137 @@
+# Watch Strap Platform API Reference
+
+This is the full reference for the REST API in `backend/src`, built with Express 5 and Mongoose. It was written from the route, validator and service code. The short summary in the README links here.
+
+## Conventions
+
+### Base URL and format
+
+| Item | Value |
+|---|---|
+| Base URL (local) | `http://localhost:5000/api` |
+| Paths in this document | Relative to the base URL. `GET /auth/profile` means `GET http://localhost:5000/api/auth/profile` |
+| Request bodies | JSON (`Content-Type: application/json`), up to 1 MB. Uploads use `multipart/form-data` |
+| Auth header | `Authorization: Bearer <token>` |
+| Token | A JWT from register, login or change-password. It lasts 7 days by default (`JWT_EXPIRES_IN`) |
+| CORS | Only the origin in `CLIENT_URL` is allowed (default `http://localhost:5173`), with credentials |
+| Uploaded files | Served outside `/api` at `GET http://localhost:5000/uploads/YYYY/MM/<uuid>.<ext>`. They are cached for 30 days and are not rate limited |
+
+### Access levels
+
+| Label | Meaning |
+|---|---|
+| Public | No token needed |
+| Public (optional auth) | Works without a token. If a valid admin token is sent, `?includeInactive=true` is honoured. An invalid or expired token is ignored, not rejected |
+| Signed in | Any active user (customer or admin) with a valid token. Data is limited to the caller's own records unless stated otherwise |
+| Customer | Signed in. The route is meant for customers, but the server only checks that the user is signed in |
+| Admin | Signed in with `role: "admin"`. A customer token gets `403` |
+
+A token stops working when the account is deactivated or the password is changed. Each token carries a version number (`tokenVersion`), and the server re-reads the user on every request to compare it.
+
+### Money
+
+- In JSON bodies and responses, all amounts are **integer paise**. For example, ₹2,499.00 is `249900`. This covers `price`, `compareAtPrice`, `subtotal`, `total`, `minimumOrderValue`, and the rest.
+- In query strings, prices are in **rupees**. `minPrice` and `maxPrice` on `GET /products` and `GET /compatibility/search` accept decimals like `1499` or `1499.50`, and the server converts them to paise.
+- Prices include GST, so `tax` is always `0`.
+- In the sales CSV export, amounts are plain rupee numbers such as `2499.00`.
+
+### Response envelope
+
+Success:
+
+```json
+{
+  "success": true,
+  "message": "Products retrieved successfully",
+  "data": [ ],
+  "meta": { "page": 1, "limit": 10, "total": 42, "totalPages": 5 }
+}
+```
+
+`message`, `data` and `meta` are left out when they are empty. `meta` appears only on paginated lists.
+
+Error:
+
+```json
+{
+  "success": false,
+  "message": "Validation failed",
+  "errors": [{ "field": "email", "message": "Please provide a valid email address" }]
+}
+```
+
+- `errors` appears only for validation failures. It lists the first failure for each field.
+- Field names for array items look like `items[0].quantity`.
+- In `NODE_ENV=development`, 500 responses also include `stack`.
+
+### Validation and unknown fields
+
+Every write route runs express-validator first. When validation passes, `req.body` is replaced by only the fields that have a rule and that the client actually sent. Unknown fields and server-controlled fields are dropped silently, so a client cannot set `role`, `usedCount`, `soldCount` or `ratingAvg`. Sending `null` for an optional field that allows it, such as `compareAtPrice: null`, clears that value.
+
+### Pagination
+
+Paginated lists accept `page` (an integer of 1 or more, default 1) and `limit` (the default and maximum depend on the endpoint and are listed with each one). They return:
+
+```json
+"meta": { "page": 1, "limit": 10, "total": 42, "totalPages": 5 }
+```
+
+Some lists add extra keys to `meta`:
+
+- `GET /orders` adds `statusCounts` for admins.
+- `GET /reviews` adds `pending`.
+
+Lists without pagination return every match in `data`. These are reference data, watch levels, variants, addresses, wishlist and my reviews.
+
+### Status codes
+
+| Code | When the code produces it |
+|---|---|
+| 200 | Success |
+| 201 | Created: register, admin create routes, add to cart, wishlist add (new), place order (new), payment create, stock adjust, review create, uploads |
+| 400 | Validation failed (with `errors`). Body is not valid JSON. Invalid id format (`Invalid <field>`). Mongoose validation error (with `errors`). A broken business rule (for example an invalid coupon, an empty cart or a wrong status transition). Bad multipart upload (wrong field, too many files, non-file fields, not an image) |
+| 401 | `Authentication required` (no header). `Invalid authorization format` (not `Bearer <token>`). `Invalid or expired authentication token` (bad, expired or revoked JWT, or a deactivated user). `Invalid email or password`. `Your account is inactive`. `Current password is incorrect` |
+| 403 | Signed in without the required role (`You are not authorized to perform this action`). Also returned when reviewing an order that is not yours or not delivered |
+| 404 | Record not found, including another customer's address, order or payment. Unknown route: `Route not found: <METHOD> <url>` |
+| 409 | Duplicate (email, slug or name, SKU, coupon code, mapping, review). A MongoDB duplicate key gives `A record with the same <fields> already exists`. Stock conflict (out of stock, sold out during checkout). Concurrent update (order status changed meanwhile, coupon's last use taken) |
+| 413 | `Request body is too large` (JSON over 1 MB). An upload file over 5 MB (`Each image must be 5 MB or smaller`) |
+| 429 | Rate limit exceeded |
+| 500 | `Internal server error` |
+
+### Rate limits
+
+Limits are counted per client IP over a fixed 15-minute window. They are switched off when `NODE_ENV=test` and multiplied by 10 when `NODE_ENV=development`. Responses carry the draft-7 `RateLimit` and `RateLimit-Policy` headers.
+
+| Limiter | Applies to | Production | Development | 429 message |
+|---|---|---|---|---|
+| Global | Every `/api/*` route except `GET /api/health` (registered before the limiter) | 300 requests / 15 min | 3000 | `Too many requests, please try again later` |
+| Auth | `POST /auth/register` and `POST /auth/login`, with one shared counter | 10 requests / 15 min | 100 | `Too many authentication attempts, please try again in 15 minutes` |
+
+### Deactivation instead of deletion and `includeInactive`
+
+- Catalog and watch records are never deleted. Instead, `PATCH /<resource>/:id/status` with `{ "isActive": false }` deactivates them. Compatibility mappings use `DELETE`, which also only deactivates.
+- Hard deletes exist only for a customer's own addresses, cart lines and wishlist entries.
+- `?includeInactive=true` is honoured only when the caller is an admin, on these routes: products (list, by id, by slug), lug widths, watch brands, series, models and sizes (lists and `GET /:id`). Everyone else gets active records only, and an inactive record by id returns `404`.
+- The four reference lists (categories, collections, materials, colors) and `GET /product-variants` behave differently: they return **active and inactive records by default, to everyone**. Pass `?isActive=true` to get only active ones. Their `GET /:id` routes also return inactive records.
+
+### Order counted as a sale
+
+An order counts as a sale in the dashboard, reports and user spend when it meets both conditions:
+
+- It is not `cancelled` or `returned`.
+- It is cash on delivery (`paymentMethod: "cod"`), or its `paymentStatus` is `paid`.
+
+### Commerce limits (`config/commerce.js`)
+
+| Rule | Value |
+|---|---|
+| Free shipping at or above (subtotal after discount) | 199900 (₹1,999) |
+| Shipping fee below the threshold | 9900 (₹99). It is 0 when the subtotal is 0 |
+| Most units of one variant per line | 10 |
+| Most different variants in a cart | 30 |
+| Most saved addresses per user | 10 |
+| Most wishlist products | 100 |
+| Most photos per review | 3 |
+
+---
+
+## Health
+
+### GET /health
+
+**Access:** Public. Not rate limited.
+
+Liveness check.
+
+```json
+{ "success": true, "message": "Watch Strap API is healthy", "timestamp": "2026-10-05T06:30:00.000Z" }
+```
+
+---
+
+## Auth
+
+All responses that include a user return the public user object. It never contains `password` or `tokenVersion`:
+
+```json
+{
+  "_id": "66f0c0ffee0000000000a001",
+  "name": "Asha Rao",
+  "email": "asha@example.com",
+  "role": "customer",
+  "isActive": true,
+  "avatar": null,
+  "lastLoginAt": "2026-10-05T06:30:00.000Z",
+  "createdAt": "2026-09-01T10:00:00.000Z",
+  "updatedAt": "2026-10-05T06:30:00.000Z"
+}
+```
+
+### POST /auth/register
+
+**Access:** Public. Auth rate limit.
+
+Creates a **customer** account and signs it in. The role is never taken from the request.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| name | body | string | yes | Trimmed, 2 to 100 characters |
+| email | body | string | yes | Valid email. Trimmed and lowercased |
+| password | body | string | yes | At least 8 characters |
+
+```json
+{ "name": "Priya Sharma", "email": "priya@example.com", "password": "Strap@2026" }
+```
+
+**Response 201:** `data: { user, token }`.
+
+| Error | Status |
+|---|---|
+| Validation | 400 |
+| `An account with this email already exists` | 409 |
+
+### POST /auth/login
+
+**Access:** Public. Auth rate limit.
+
+Signs in with email and password and records `lastLoginAt`.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| email | body | string | yes | Lowercased before lookup |
+| password | body | string | yes | Must not be empty |
+
+```json
+{ "email": "asha@example.com", "password": "Customer@123" }
+```
+
+```json
+{
+  "success": true,
+  "message": "Login successful",
+  "data": { "user": { "_id": "66f0c0ffee0000000000a001", "name": "Asha Rao", "role": "customer" }, "token": "eyJhbGciOiJIUzI1NiIs..." }
+}
+```
+
+| Error | Status |
+|---|---|
+| `Invalid email or password` (same message for an unknown email) | 401 |
+| `Your account is inactive` | 401 |
+
+### POST /auth/logout
+
+**Access:** Signed in.
+
+Returns `Logout successful`. JWTs are stateless, so the client simply discards its token. No server-side revocation happens.
+
+### GET /auth/profile
+
+**Access:** Signed in.
+
+Returns `data: { user }` for the caller.
+
+### PUT /auth/profile
+
+**Access:** Signed in.
+
+Updates the caller's own name and/or avatar. Email and role cannot be changed here.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| name | body | string | no | 2 to 100 characters |
+| avatar | body | string or null | no | Image URL. `null` clears it |
+
+**Response:** `data: { user }`.
+
+| Error | Status |
+|---|---|
+| `At least one profile field must be provided` | 400 |
+
+### PUT /auth/change-password
+
+**Access:** Signed in.
+
+Changes the password. This logs out every other session because `tokenVersion` is bumped. The response carries a fresh token for the current session.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| currentPassword | body | string | yes | |
+| newPassword | body | string | yes | At least 8 characters. Must differ from `currentPassword` |
+
+**Response:** `data: { user, token }`. Store the new token, because the old one stops working.
+
+| Error | Status |
+|---|---|
+| Validation, including `New password must be different from current password` | 400 |
+| `Current password is incorrect` | 401 |
+
+---
+
+## Users (admin)
+
+All routes are **Admin**.
+
+### GET /users
+
+Lists users, newest first, with order statistics.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| search | query | string | no | Max 100. Case-insensitive match on name or email |
+| role | query | `customer` \| `admin` | no | |
+| isActive | query | `true` \| `false` | no | |
+| page | query | int | no | Default 1 |
+| limit | query | int | no | Default 20, max 50 |
+
+Each item has these fields:
+
+- `_id`, `name`, `email`, `role`, `isActive`, `lastLoginAt`, `createdAt`
+- `orderCount`: all orders
+- `totalSpent`: paise, counted orders only
+- `lastOrderAt`
+
+### POST /users
+
+Creates a customer or admin account directly.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| name | body | string | yes | 2 to 100 characters |
+| email | body | string | yes | Valid email |
+| password | body | string | yes | At least 8 characters |
+| role | body | `customer` \| `admin` | yes | |
+
+**Response 201:** `data: { user }`, with statistics.
+
+| Error | Status |
+|---|---|
+| Duplicate email | 409 |
+
+### GET /users/:id
+
+Returns `data: { user }` with `orderCount`, `totalSpent` and `lastOrderAt`.
+
+| Error | Status |
+|---|---|
+| Invalid id | 400 |
+| `User not found` | 404 |
+
+### PUT /users/:id
+
+Changes a user's name and/or role. Email and password stay with the user.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| id | path | ObjectId | yes | |
+| name | body | string | no | 2 to 100 characters |
+| role | body | `customer` \| `admin` | no | |
+
+| Error | Status |
+|---|---|
+| `You cannot remove your own admin role` | 400 |
+| Not found | 404 |
+
+### PATCH /users/:id/status
+
+Activates or deactivates an account. Deactivating revokes all of that user's tokens at once.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| isActive | body | boolean | yes | Must be strict `true` or `false` |
+
+| Error | Status |
+|---|---|
+| `You cannot deactivate your own account` | 400 |
+| Not found | 404 |
+
+---
+
+## Addresses
+
+All routes are **Signed in** and work only on the caller's own addresses. Another user's address id returns `404 Address not found`. The list is sorted with the default address first, then newest.
+
+### Address body fields
+
+These fields are used by create and update.
+
+| Name | Type | Required on create | Notes |
+|---|---|---|---|
+| fullName | string | yes | Max 100 |
+| phone | string | yes | Normalised: spaces, `()` and `-` removed, and a leading `+91`, `91` or `0` dropped. It must then be a 10-digit Indian mobile number starting with 6 to 9 |
+| addressLine1 | string | yes | Max 200 |
+| addressLine2 | string or null | no | Max 200 |
+| city | string | yes | Max 100 |
+| state | string | yes | Max 100 |
+| postalCode | string | yes | Spaces removed. Must be a 6-digit PIN code not starting with 0 |
+| country | string | no | Only `India` is accepted (the default) |
+| isDefault | boolean | no | |
+
+### GET /addresses
+
+Returns `data`: an array of addresses.
+
+### POST /addresses
+
+Saves a new address.
+
+- The caller's first address always becomes the default.
+- `isDefault: true` makes the new address the default and clears the previous one.
+
+```json
+{
+  "fullName": "Asha Rao",
+  "phone": "+91 98765 43210",
+  "addressLine1": "14, 2nd Cross, Indiranagar",
+  "city": "Bengaluru",
+  "state": "Karnataka",
+  "postalCode": "560038"
+}
+```
+
+**Response 201:** `data` is the saved address. In this example `phone` is stored as `9876543210`.
+
+| Error | Status |
+|---|---|
+| Validation (`Enter a valid 10-digit Indian mobile number`, `Enter a valid 6-digit PIN code`, `We currently deliver only within India`) | 400 |
+| `You can save up to 10 addresses` | 400 |
+
+### GET /addresses/:id
+
+Returns one address. Errors: `404` when it does not exist or is not the caller's.
+
+### PUT /addresses/:id
+
+Partial update. All fields are optional and use the same rules as create.
+
+- `isDefault: true` takes the default from the other addresses.
+- `isDefault: false` on the current default hands the default to the newest other address. If there is no other address, it stays the default.
+
+### PATCH /addresses/:id/default
+
+Makes this address the default. Takes no body.
+
+### DELETE /addresses/:id
+
+**Hard delete.** Orders keep their own copy of the address, so order history is not affected. If the deleted address was the default, the newest remaining address becomes the default. The response has no `data`.
+
+---
+
+## Catalog reference data
+
+Four resources share the same routes and rules:
+
+- `/categories`
+- `/collections`
+- `/materials`
+- `/colors`
+
+Name and slug must each be unique within the resource. The lists are sorted by `sortOrder` ascending, then newest.
+
+### Fields per resource
+
+These fields are used by create (`POST`) and update (`PUT`).
+
+| Field | categories | collections | materials | colors | Notes |
+|---|---|---|---|---|---|
+| name | required | required | required | required | Trimmed string, not empty |
+| slug | required | required | required | required | Lowercased. Only `a-z`, `0-9` and single hyphens (`^[a-z0-9]+(?:-[a-z0-9]+)*$`) |
+| type | required | – | – | – | `strapType` \| `device` |
+| description | optional | optional | optional | optional | String or null |
+| image | optional | optional | optional | optional | String or null (URL) |
+| hexCode | – | – | – | optional | `#RGB` or `#RRGGBB`, or null |
+| featured | – | optional | – | – | Boolean |
+| sortOrder | optional | optional | optional | optional | Integer of 0 or more |
+| isActive | optional | optional | optional | optional | Boolean |
+
+On `PUT`, every field is optional.
+
+### GET /categories · /collections · /materials · /colors
+
+**Access:** Public.
+
+Lists the records, **including inactive ones unless you filter**. There is no pagination.
+
+| Name | In | Type | Notes |
+|---|---|---|---|
+| isActive | query | `true` \| `false` | All four resources. Other values are ignored |
+| type | query | string | `/categories` only, e.g. `strapType` |
+| featured | query | `true` \| `false` | `/collections` only |
+
+### GET /categories/:id · /collections/:id · /materials/:id · /colors/:id
+
+**Access:** Public.
+
+Returns one record, whether active or not. Errors: `400` invalid id, `404 <Label> not found`.
+
+### POST /categories · /collections · /materials · /colors
+
+**Access:** Admin.
+
+Creates a record. **Response 201.**
+
+```json
+{ "name": "Leather", "slug": "leather", "type": "strapType", "sortOrder": 1 }
+```
+
+| Error | Status |
+|---|---|
+| Validation | 400 |
+| `<Label> with the same name or slug already exists` | 409 |
+
+### PUT /categories/:id · /collections/:id · /materials/:id · /colors/:id
+
+**Access:** Admin.
+
+Partial update. Errors: `400`, `404`, `409` (name or slug taken by another record).
+
+### PATCH /categories/:id/status · /collections/:id/status · /materials/:id/status · /colors/:id/status
+
+**Access:** Admin.
+
+Activates or deactivates the record. The body is `{ "isActive": true|false }` (required, strict boolean). Errors: `400`, `404`.
+
+---
+
+## Products
+
+A product groups variants. Variants hold the price, stock, lug width, colour and material. Product fields that the server keeps up to date are listed below. They cannot be set through the API.
+
+| Field | Meaning |
+|---|---|
+| `minPrice` / `maxPrice` | Lowest and highest price among active variants. `null` when there are none |
+| `onSale` | True when an active variant has `compareAtPrice > price` |
+| `soldCount` | Units sold (counted orders; drops on cancel or return) |
+| `ratingAvg` / `ratingCount` | From approved reviews only |
+
+### GET /products
+
+**Access:** Public (optional auth).
+
+Storefront and admin listing with search, filters, sorting and pagination.
+
+| Name | In | Type | Notes |
+|---|---|---|---|
+| search | query | string | 1 to 100 characters, case-insensitive. Matches the product name or short description, a variant SKU, or the name of a category, collection, material or colour |
+| category | query | slug | Unknown or inactive slug → `404 Category not found` |
+| collection | query | slug | Unknown slug → `404` |
+| material | query | slug | Variant-level filter. Unknown slug → `404` |
+| color | query | slug | Variant-level filter. Unknown slug → `404` |
+| lugWidth | query | string | `20`, `20mm` or `20 mm`. Variant-level filter. Unknown width → `404 Lug width not found` |
+| minPrice, maxPrice | query | number (rupees) | 0 or more. `maxPrice` must not be lower than `minPrice`. Checked against variant price |
+| minRating | query | number | 0 to 5. Compared with `ratingAvg` |
+| inStock | query | `true` \| `false` | `true`: a matching variant has stock > 0 |
+| onSale | query | `true` \| `false` | `true`: a matching variant has `compareAtPrice > price` |
+| newArrival | query | `true` \| `false` | `true`: `isNewArrival` is set, or the product was created in the last 30 days |
+| bestSeller | query | `true` \| `false` | `true`: `bestSellerOverride` is set, or `soldCount` is at least 10 |
+| featured | query | `true` \| `false` | `true`: `isFeatured` |
+| sort | query | enum | `relevance` (default when `search` is given), `newest` (default otherwise), `oldest`, `price_asc`, `price_desc`, `best_selling`, `top_rated`, `featured` |
+| page | query | int | Default 1 |
+| limit | query | int | Default 10, max 50 |
+| includeInactive | query | `true` \| `false` | Admin only. Includes inactive products and variants, and products with no variants (unless a variant-level filter is used) |
+
+**Behaviour:**
+
+- Variant-level filters must all match **the same variant**. A tan 20 mm variant matches; a tan 22 mm variant plus a black 20 mm variant does not.
+- Public results contain only active products with at least one matching active variant.
+- `false` for a flag is the same as leaving it out.
+
+**Response item:**
+
+```json
+{
+  "_id": "66f0c0ffee0000000000b001",
+  "name": "Heritage Tan Leather",
+  "slug": "heritage-tan-leather",
+  "shortDescription": "Full-grain leather, quick release",
+  "image": "http://localhost:5000/uploads/2026/09/1f2e....jpg",
+  "fromPrice": 149900,
+  "variantCount": 3,
+  "inStock": true,
+  "onSale": false,
+  "isNewArrival": true,
+  "isBestSeller": false,
+  "isFeatured": true,
+  "ratingAvg": 4.5,
+  "ratingCount": 12
+}
+```
+
+Admins who use `includeInactive=true` also get `isActive`.
+
+### GET /products/slug/:slug
+
+**Access:** Public (optional auth).
+
+Product page data. Returns the product with:
+
+- `categoryIds` populated (`name slug type`) and `collectionIds` populated (`name slug`).
+- `variants`, cheapest first, with `materialId`, `colorId` (with `hexCode`) and `lugWidthId` populated.
+
+Public callers get only an active product and its active variants. Admins with `includeInactive=true` get everything.
+
+| Error | Status |
+|---|---|
+| Slug format | 400 `Invalid slug` |
+| `Product not found` | 404 |
+
+### GET /products/:id
+
+**Access:** Public (optional auth).
+
+Same response as the slug route, looked up by id.
+
+### GET /products/:id/reviews
+
+**Access:** Public.
+
+Approved reviews and the rating summary. Documented under [Reviews](#get-productsidreviews).
+
+### POST /products
+
+**Access:** Admin.
+
+Creates a product. Prices and stock belong to variants, so they are not set here.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| name | body | string | yes | Unique |
+| slug | body | slug | yes | Unique |
+| description | body | string | yes | |
+| shortDescription | body | string or null | no | |
+| categoryIds | body | ObjectId[] | yes | At least 1. Every id must exist, and at least one must be a `strapType` category |
+| collectionIds | body | ObjectId[] | no | Every id must exist |
+| images | body | string[] | yes | At least 1 non-empty URL (from `POST /uploads`) |
+| careInstructions | body | string or null | no | |
+| warranty | body | string or null | no | |
+| isFeatured | body | boolean | no | Default false |
+| isNewArrival | body | boolean | no | Default false |
+| bestSellerOverride | body | boolean | no | Default false |
+| isActive | body | boolean | no | Default true |
+
+```json
+{
+  "name": "Heritage Tan Leather",
+  "slug": "heritage-tan-leather",
+  "description": "Full-grain Italian leather strap with quick-release spring bars.",
+  "shortDescription": "Full-grain leather, quick release",
+  "categoryIds": ["66f0c0ffee0000000000c001"],
+  "collectionIds": ["66f0c0ffee0000000000c101"],
+  "images": ["http://localhost:5000/uploads/2026/09/1f2e7c1a-0000-4000-8000-000000000001.jpg"],
+  "isFeatured": true
+}
+```
+
+**Response 201:** the product.
+
+| Error | Status |
+|---|---|
+| Validation | 400 |
+| `One or more provided category ids are invalid` | 400 |
+| `Products need at least one category of type strapType` | 400 |
+| `One or more provided collection ids are invalid` | 400 |
+| `Product with the same name or slug already exists` | 409 |
+
+### PUT /products/:id
+
+**Access:** Admin.
+
+Partial update. All fields are optional and use the same rules as create. If `categoryIds` is sent, it must still include a `strapType` category. Errors: `400`, `404 Product not found`, `409`.
+
+### PATCH /products/:id/status
+
+**Access:** Admin.
+
+Activates or deactivates the product. The body is `{ "isActive": boolean }`. Inactive products disappear from the storefront and from Find My Strap. They cannot be added to carts or wishlists, and their existing cart lines show `issue: "unavailable"`.
+
+---
+
+## Product variants
+
+A variant is the purchasable strap: SKU, price, stock, fitting, lug width, colour and material. Responses populate:
+
+- `productId` (`name slug`)
+- `materialId` (`name slug`)
+- `colorId` (`name slug`)
+- `lugWidthId` (`value unit label`)
+
+### GET /product-variants
+
+**Access:** Public.
+
+Lists variants, newest first. There is no pagination. **Inactive variants are included unless `isActive=true` is sent.**
+
+| Name | In | Type | Notes |
+|---|---|---|---|
+| productId | query | ObjectId | |
+| materialId | query | ObjectId | |
+| colorId | query | ObjectId | |
+| lugWidthId | query | ObjectId | |
+| isActive | query | `true` \| `false` | |
+
+These query values are not validated. A malformed id returns `400 Invalid <field>`.
+
+### GET /product-variants/sku/:sku
+
+**Access:** Public.
+
+Looks up a variant by SKU (case-insensitive). The SKU must match `[A-Za-z0-9_-]+`. Errors: `400 Invalid SKU`, `404 Product variant not found`.
+
+### GET /product-variants/:id
+
+**Access:** Public.
+
+Returns one variant, whether active or not. Errors: `400`, `404`.
+
+### GET /product-variants/:id/compatibility
+
+**Access:** Public.
+
+The "Fits" list for the product page.
+
+- `watches` lists the explicit mappings, with the scope of each one. Mappings whose brand, series, model or size is inactive are hidden.
+- `lugWidth` is set for standard straps. They also fit any traditional watch with that lug width.
+
+```json
+{
+  "variantId": "66f0c0ffee0000000000d001",
+  "fitting": "proprietary",
+  "lugWidth": null,
+  "watches": [
+    {
+      "scope": "series",
+      "brand": { "_id": "...", "name": "Apple", "slug": "apple" },
+      "series": { "_id": "...", "name": "Series 9", "slug": "series-9" },
+      "model": null,
+      "size": null
+    }
+  ]
+}
+```
+
+`scope` is one of `brand`, `series`, `model` or `size`. Errors: `404 Product variant not found`, including for inactive variants.
+
+### POST /product-variants
+
+**Access:** Admin.
+
+Creates a variant.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| productId | body | ObjectId | yes | Must exist |
+| sku | body | string | yes | `[A-Za-z0-9_-]+`, stored uppercase, unique |
+| price | body | int (paise) | yes | 0 or more |
+| compareAtPrice | body | int (paise) or null | no | Must be at least `price`. When it is higher, the variant is on sale |
+| fitting | body | `standard` \| `proprietary` | no | Default `standard` |
+| lugWidthId | body | ObjectId | required when `fitting` is `standard` | Must exist. Optional for proprietary straps |
+| materialId | body | ObjectId or null | no | Must exist |
+| colorId | body | ObjectId or null | no | Must exist |
+| optionLabel | body | string or null | no | Size option shown to customers, e.g. `S/M · 130–180mm` |
+| strapLength | body | string or null | no | |
+| wristSizeMin, wristSizeMax | body | int (mm) or null | no | 100 to 300. Max must be at least min |
+| closureType | body | string or null | no | |
+| thickness | body | number or null | no | 0 or more |
+| images | body | string[] | no | Non-empty strings |
+| stock | body | int | no | 0 or more, default 0. Recorded as a `restock` ledger entry with the reason "Opening stock" |
+| lowStockThreshold | body | int | no | 0 or more, default 5 |
+| isActive | body | boolean | no | Default true |
+
+```json
+{
+  "productId": "66f0c0ffee0000000000b001",
+  "sku": "WS-LTH-TAN-20",
+  "price": 149900,
+  "compareAtPrice": 199900,
+  "fitting": "standard",
+  "lugWidthId": "66f0c0ffee0000000000e020",
+  "materialId": "66f0c0ffee0000000000c201",
+  "colorId": "66f0c0ffee0000000000c301",
+  "strapLength": "120/75 mm",
+  "stock": 25
+}
+```
+
+**Response 201:** the variant, populated. The product's `minPrice`, `maxPrice` and `onSale` are recalculated.
+
+| Error | Status |
+|---|---|
+| Validation, including `lugWidthId is required for standard straps` | 400 |
+| `Provided product id is invalid` (also material, color, lug width) | 400 |
+| `compareAtPrice cannot be lower than price` | 400 |
+| `wristSizeMax cannot be smaller than wristSizeMin` | 400 |
+| `Product variant with the same SKU already exists` | 409 |
+
+### PUT /product-variants/:id
+
+**Access:** Admin.
+
+Partial update. Every field is optional and uses the create rules.
+
+- **`stock` is applied as a difference** from the current stock and written to the ledger as an `adjustment` with the reason "Stock set from the variant edit form". This means a sale made while the form was open is not overwritten.
+- Moving the variant to another `productId` recalculates the pricing of both products.
+- Switching a variant to `standard` without a lug width fails model validation with `400`.
+
+Errors: `400`, `404 Product variant not found`, `409` (SKU).
+
+### PATCH /product-variants/:id/status
+
+**Access:** Admin.
+
+Activates or deactivates the variant. The body is `{ "isActive": boolean }`. The product's derived pricing is recalculated.
+
+---
+
+## Watches
+
+The watch catalogue is a hierarchy of brand, series, model and size, plus a separate list of lug widths. Children are created under their parent's route.
+
+On every `GET /:id` for these resources:
+
+- Public callers get active records only. An inactive record returns `404 <Label> not found`.
+- Admins can add `?includeInactive=true`.
+
+`PUT /:id` and `PATCH /:id/status` (Admin) also work on inactive records.
+
+### Lug widths
+
+#### GET /lug-widths
+
+**Access:** Public (optional auth).
+
+Returns active lug widths, narrowest first. Admins can add `includeInactive=true`.
+
+#### POST /lug-widths
+
+**Access:** Admin.
+
+Creates a lug width.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| value | body | number | yes | Greater than 0, e.g. `20` |
+| unit | body | string | no | Only `mm` (the default) |
+| label | body | string | yes | e.g. `20mm` |
+| image | body | string or null | no | |
+
+**Response 201.** Errors: `400`, `409 Lug width with this value and unit already exists`.
+
+#### GET /lug-widths/:id
+
+**Access:** Public (optional auth).
+
+Returns one lug width.
+
+#### PUT /lug-widths/:id
+
+**Access:** Admin.
+
+Partial update of `value`, `unit`, `label` and `image`. Errors: `404`, `409` when the value and unit pair is taken.
+
+#### PATCH /lug-widths/:id/status
+
+**Access:** Admin.
+
+The body is `{ "isActive": boolean }`.
+
+### Watch brands
+
+#### GET /watch-brands
+
+**Access:** Public (optional auth).
+
+Returns active brands sorted by name. Admins can add `includeInactive=true`.
+
+#### POST /watch-brands
+
+**Access:** Admin.
+
+Creates a brand.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| name | body | string | yes | |
+| slug | body | slug | yes | Unique |
+| type | body | `smart` \| `traditional` | yes | |
+| compatibilityMode | body | `lugWidth` \| `explicit` | no | Defaults from `type`: `smart` → `explicit`, `traditional` → `lugWidth` |
+| logo | body | string or null | no | |
+
+**Response 201.** Errors: `400`, `409 Watch brand with this slug already exists`.
+
+#### GET /watch-brands/:id
+
+**Access:** Public (optional auth).
+
+Returns one brand.
+
+#### PUT /watch-brands/:id
+
+**Access:** Admin.
+
+Partial update of `name`, `slug`, `logo`, `type` and `compatibilityMode`. Changing `type` does not change an existing `compatibilityMode`.
+
+| Error | Status |
+|---|---|
+| Switching from `explicit` while the brand has active mappings: `Deactivate this brand's N compatibility mapping(s) before switching it to lug-width matching` | 400 |
+| Not found | 404 |
+| Slug taken | 409 |
+
+#### PATCH /watch-brands/:id/status
+
+**Access:** Admin.
+
+The body is `{ "isActive": boolean }`.
+
+#### GET /watch-brands/:id/series
+
+**Access:** Public (optional auth).
+
+Returns the brand's active series, sorted by name. Errors: `404 Watch brand not found` when the brand is unknown or inactive. Admins with `includeInactive=true` can browse inactive brands.
+
+#### POST /watch-brands/:id/series
+
+**Access:** Admin.
+
+Creates a series under the brand.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| id | path | ObjectId | yes | The brand. Must be active |
+| name | body | string | yes | |
+| slug | body | slug | yes | Unique within the brand |
+
+**Response 201.** Errors: `404 Watch brand not found`, `409 Watch series with this slug already exists for this brand`.
+
+### Watch series
+
+There is no `POST /watch-series`. Create series with `POST /watch-brands/:id/series`.
+
+#### GET /watch-series/:id
+
+**Access:** Public (optional auth).
+
+Returns one series.
+
+#### PUT /watch-series/:id
+
+**Access:** Admin.
+
+Partial update of `name` and `slug`, plus `brandId`, which moves the series to another active brand (`404` if that brand is not found). Errors: `409` when the brand and slug pair is taken.
+
+#### PATCH /watch-series/:id/status
+
+**Access:** Admin.
+
+The body is `{ "isActive": boolean }`.
+
+#### GET /watch-series/:id/models
+
+**Access:** Public (optional auth).
+
+Returns the series' active models, sorted by name, with `seriesId` and its `brandId` populated. Errors: `404 Watch series not found`.
+
+### Watch models
+
+#### GET /watch-models
+
+**Access:** Public (optional auth).
+
+Returns active models, sorted by name. `seriesId` is populated (`name slug brandId`, with the brand's `name slug`).
+
+| Name | In | Type | Notes |
+|---|---|---|---|
+| seriesId | query | ObjectId | Optional filter. Unknown or inactive series → `404 Watch series not found` |
+| includeInactive | query | `true` | Admin only |
+
+#### POST /watch-models
+
+**Access:** Admin.
+
+Creates a model.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| seriesId | body | ObjectId | yes | Must be an active series |
+| name | body | string | yes | |
+| slug | body | slug | yes | Unique within the series |
+| image | body | string or null | no | |
+
+**Response 201.** Errors: `404 Watch series not found`, `409 Watch model with this slug already exists for this series`.
+
+#### GET /watch-models/:id
+
+**Access:** Public (optional auth).
+
+Returns one model.
+
+#### PUT /watch-models/:id
+
+**Access:** Admin.
+
+Partial update of `name`, `slug` and `image`, plus `seriesId`, which moves the model to another active series. Errors: `404`, `409`.
+
+#### PATCH /watch-models/:id/status
+
+**Access:** Admin.
+
+The body is `{ "isActive": boolean }`.
+
+#### GET /watch-models/:id/sizes
+
+**Access:** Public (optional auth).
+
+Returns the model's active sizes, sorted by label, with `lugWidthId` populated. Errors: `404 Watch model not found`.
+
+#### POST /watch-models/:id/sizes
+
+**Access:** Admin.
+
+Creates a size under the model.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| id | path | ObjectId | yes | The model. Must be active |
+| label | body | string | yes | Unique within the model, e.g. `45mm` |
+| dimensions | body | string or null | no | e.g. `45 x 38 mm` |
+| lugWidthId | body | ObjectId or null | no | Must be an active lug width (`404 Lug width not found`) |
+
+**Response 201.** Errors: `404`, `409 Watch size with this label already exists for this model`.
+
+### Watch sizes
+
+There is no `POST /watch-sizes`. Create sizes with `POST /watch-models/:id/sizes`.
+
+#### GET /watch-sizes/:id
+
+**Access:** Public (optional auth).
+
+Returns one size.
+
+#### PUT /watch-sizes/:id
+
+**Access:** Admin.
+
+Partial update of `label` and `dimensions`, plus:
+
+- `lugWidthId`: must be active. `null` clears it.
+- `modelId`: moves the size to another active model.
+
+Errors: `404`, `409`.
+
+#### PATCH /watch-sizes/:id/status
+
+**Access:** Admin.
+
+The body is `{ "isActive": boolean }`.
+
+---
+
+## Find My Strap and compatibility
+
+### How matching works
+
+Each watch brand has a `compatibilityMode`:
+
+- **`lugWidth`** (traditional watches). A strap fits when it is a `standard` variant whose lug width equals the watch's. No mapping rows are needed.
+- **`explicit`** (smart watches with proprietary connectors). A strap fits only when it has an active compatibility mapping for that brand.
+  - A mapping can cover the whole brand, one series, one model or one size.
+  - A selected level matches mappings for that exact level or wider ones. For example, a "Series 9, any size" mapping matches a 45 mm Series 9.
+
+### GET /compatibility/search
+
+**Access:** Public.
+
+Find My Strap. You can choose a watch from the catalogue, or give only a lug width.
+
+| Name | In | Type | Notes |
+|---|---|---|---|
+| brand | query | slug | Watch brand slug |
+| series | query | slug | Requires `brand` |
+| model | query | slug | Requires `series` |
+| size | query | string | Size label, 1 to 30 characters, e.g. `45mm`. Requires `model` |
+| lugWidth | query | string | `20`, `20mm` or `20 mm`. Needed for lug-width brands when no size is chosen. With explicit brands it narrows the results further |
+| material | query | slug | Narrows results |
+| color | query | slug | Narrows results |
+| strapType | query | slug | A category of type `strapType` |
+| minPrice, maxPrice | query | number (rupees) | 0 or more. `maxPrice` must be at least `minPrice` |
+| inStock | query | `true` \| `false` | |
+| sort | query | `newest` (default) \| `price_asc` \| `price_desc` | |
+| page | query | int | Default 1 |
+| limit | query | int | Default 10, max 50 |
+
+**Lug width used in `lugWidth` mode**, in priority order:
+
+1. The `lugWidth` parameter.
+2. The selected size's lug width.
+3. The model's sizes, when they all share one lug width.
+
+Example: `GET /compatibility/search?brand=seiko&series=presage&model=cocktail-time&size=40.5mm&inStock=true`
+
+**Response:**
+
+- `data.resolved`: what each slug resolved to. It contains `brand` (with `compatibilityMode`), `series`, `model`, `size` and `lugWidth`, and each one is `null` when not used.
+- `data.mode`: `lugWidth` or `explicit`.
+- `data.items`: one card per product. Results are paginated by product.
+- `data.suggestions`: nearby widths, filled only when nothing matches in `lugWidth` mode. These are active lug widths within ±2 mm that have at least one in-stock standard strap, given as `{ value, unit, label, productCount }`.
+- `meta`: pagination.
+
+```json
+{
+  "success": true,
+  "message": "Compatible straps retrieved successfully",
+  "data": {
+    "resolved": {
+      "brand": { "_id": "...", "name": "Seiko", "slug": "seiko", "compatibilityMode": "lugWidth" },
+      "series": { "_id": "...", "name": "Presage", "slug": "presage" },
+      "model": { "_id": "...", "name": "Cocktail Time", "slug": "cocktail-time", "image": null },
+      "size": { "_id": "...", "label": "40.5mm", "dimensions": null },
+      "lugWidth": { "_id": "...", "value": 20, "unit": "mm", "label": "20mm" }
+    },
+    "mode": "lugWidth",
+    "suggestions": [],
+    "items": [
+      {
+        "_id": "66f0c0ffee0000000000b001",
+        "name": "Heritage Tan Leather",
+        "slug": "heritage-tan-leather",
+        "shortDescription": "Full-grain leather, quick release",
+        "image": "http://localhost:5000/uploads/2026/09/1f2e....jpg",
+        "isNewArrival": false,
+        "ratingAvg": 4.5,
+        "ratingCount": 12,
+        "fromPrice": 149900,
+        "onSale": true,
+        "inStock": true,
+        "matchingVariantIds": ["66f0c0ffee0000000000d001"]
+      }
+    ]
+  },
+  "meta": { "page": 1, "limit": 10, "total": 1, "totalPages": 1 }
+}
+```
+
+| Error | Status |
+|---|---|
+| `Select a watch brand or a lug width to find straps` | 400 |
+| `series requires brand` (also `model requires series`, `size requires model`) | 400 |
+| `The lug width of this watch size is not known yet. Choose a lug width instead.` | 400 |
+| `Select a watch size or a lug width to find straps` (lug-width brand with no size or width that can be resolved) | 400 |
+| `Watch brand not found` (also series, model, size, lug width, material, color, strap type), for unknown or inactive values | 404 |
+
+### Compatibility mappings (admin)
+
+All `/compatibility/mappings` routes are **Admin**. A mapping links one variant to a watch scope, made of a brand and optionally a series, model and size. Mappings are allowed only for brands in `explicit` mode.
+
+#### Mapping rules
+
+These rules apply to create, update and bulk create:
+
+- The variant must exist and be active (`404 Product variant not found or inactive`).
+- The brand must be active (`404`) and in `explicit` mode (`400 <Brand> is matched by lug width, so it does not use compatibility mappings`).
+- Each level must be active (`404 ... not found or inactive`) and belong to its parent (`400 Watch series does not belong to the selected watch brand`, and the same for model and size).
+- A level requires its parent: `400 Watch series is required when watch model is provided`, and `Watch model is required when watch size is provided`.
+- The same variant and scope combination cannot exist twice: `409 This compatibility mapping already exists`.
+
+#### GET /compatibility/mappings
+
+Lists mappings, newest first.
+
+- `variantId` is populated (`sku optionLabel fitting isActive`, with the product's `name slug` and the colour's `name`).
+- The brand, series, model and size are also populated.
+
+| Name | In | Type | Notes |
+|---|---|---|---|
+| variantId, watchBrandId, watchSeriesId, watchModelId, watchSizeId | query | ObjectId | Exact filters |
+| isActive | query | `true` \| `false` | |
+| page | query | int | Default 1 |
+| limit | query | int | Default 10, max 100 |
+
+#### POST /compatibility/mappings
+
+Creates one mapping.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| variantId | body | ObjectId | yes | |
+| watchBrandId | body | ObjectId | yes | |
+| watchSeriesId | body | ObjectId or null | no | `null` or left out means all series |
+| watchModelId | body | ObjectId or null | no | Requires `watchSeriesId` |
+| watchSizeId | body | ObjectId or null | no | Requires `watchModelId` |
+| isActive | body | boolean | no | Default true |
+
+**Response 201.**
+
+#### POST /compatibility/mappings/bulk
+
+Creates up to 200 mappings in one request, for example one Apple band for ten models.
+
+- Every entry is validated first. If any entry is invalid, **nothing is written**, and the error is prefixed with the entry's 1-based position, e.g. `Mapping 3: Watch model not found or inactive`. The status is that of the underlying error.
+- Mappings that already exist, or that repeat inside the request, are skipped and do not count as errors.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| mappings | body | array | yes | 1 to 200 items |
+| mappings[].variantId | body | ObjectId | yes | |
+| mappings[].watchBrandId | body | ObjectId | yes | |
+| mappings[].watchSeriesId, watchModelId, watchSizeId | body | ObjectId or null | no | |
+
+```json
+{
+  "mappings": [
+    { "variantId": "66f0c0ffee0000000000d101", "watchBrandId": "66f0c0ffee0000000000f001", "watchSeriesId": "66f0c0ffee0000000000f101" },
+    { "variantId": "66f0c0ffee0000000000d101", "watchBrandId": "66f0c0ffee0000000000f001", "watchSeriesId": "66f0c0ffee0000000000f102" }
+  ]
+}
+```
+
+**Response 201:** the message is `<n> mapping(s) created, <m> already existed`, and `data` is `{ created: [...], createdCount, skippedCount }`.
+
+#### GET /compatibility/mappings/:id
+
+Returns one mapping, not populated. Errors: `404 Compatibility mapping not found`.
+
+#### PUT /compatibility/mappings/:id
+
+Partial update. Fields that are not sent keep their current values, and `null` clears a level, which widens the mapping. The final combination is validated again with the mapping rules. `isActive` can also reactivate a mapping.
+
+#### DELETE /compatibility/mappings/:id
+
+**Deactivates** the mapping (`isActive: false`). It is never deleted. The response returns the mapping.
+
+---
+
+## Uploads
+
+Images are checked by their content (magic bytes), not by file name or `Content-Type`. Only JPEG, PNG and WebP are accepted.
+
+- Files get random names under `uploads/YYYY/MM/`.
+- Text fields are not allowed in the multipart body.
+- If any file in a batch is rejected, nothing is saved.
+
+The response URL uses `PUBLIC_BASE_URL` when set, otherwise the request's own host.
+
+### POST /uploads
+
+**Access:** Admin.
+
+Uploads product or variant images.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| images | body (multipart) | file[] | yes | 1 to 10 files, 5 MB each |
+
+**Response 201:**
+
+```json
+{
+  "success": true,
+  "message": "1 image(s) uploaded successfully",
+  "data": [
+    {
+      "url": "http://localhost:5000/uploads/2026/10/3b9c2f0e-7a1d-4c55-9a51-6c1f8f0d2e11.jpg",
+      "path": "/uploads/2026/10/3b9c2f0e-7a1d-4c55-9a51-6c1f8f0d2e11.jpg",
+      "mimeType": "image/jpeg",
+      "size": 284311,
+      "originalName": "tan-strap.jpg"
+    }
+  ]
+}
+```
+
+| Error | Status |
+|---|---|
+| `Attach at least one image in the 'images' field` | 400 |
+| `<name> is not a supported image. Allowed: jpg, png, webp` | 400 |
+| `Upload at most 10 images at a time` | 400 |
+| `Send images in the 'images' field` (wrong field name) | 400 |
+| `Only image files are accepted` (text fields sent) | 400 |
+| `Each image must be 5 MB or smaller` | 413 |
+
+### POST /uploads/reviews
+
+**Access:** Signed in.
+
+Uploads review photos. It works the same way as `POST /uploads`, but takes **at most 3 files**. More files, or a wrong field name, give `400 Add up to 3 photos to a review`. Put the returned `url` values in the review's `images`.
+
+---
+
+## Cart
+
+### Priced cart shape
+
+Every cart route, plus checkout quote and coupon validate, returns the same priced cart, built from the live catalogue:
+
+```json
+{
+  "items": [
+    {
+      "variantId": "66f0c0ffee0000000000d001",
+      "quantity": 2,
+      "issue": null,
+      "product": { "_id": "66f0c0ffee0000000000b001", "name": "Heritage Tan Leather", "slug": "heritage-tan-leather" },
+      "sku": "WS-LTH-TAN-20",
+      "image": "http://localhost:5000/uploads/2026/09/1f2e....jpg",
+      "color": { "name": "Tan", "hexCode": "#B5651D" },
+      "material": "Leather",
+      "lugWidth": "20mm",
+      "strapLength": "120/75 mm",
+      "size": "20mm",
+      "unitPrice": 149900,
+      "compareAtPrice": 199900,
+      "lineTotal": 299800,
+      "maxQuantity": 10
+    }
+  ],
+  "summary": {
+    "itemCount": 2,
+    "subtotal": 299800,
+    "discount": 0,
+    "coupon": null,
+    "shipping": 0,
+    "tax": 0,
+    "total": 299800,
+    "freeShippingThreshold": 199900,
+    "amountToFreeShipping": 0,
+    "hasIssues": false
+  }
+}
+```
+
+**`issue` values.** A line with an issue stays in the cart, so the customer can see it, but it is left out of the totals.
+
+| Issue | Meaning |
+|---|---|
+| `null` | The line can be bought |
+| `unavailable` | The variant or its product is inactive or no longer exists |
+| `out_of_stock` | Stock is 0 |
+| `limited_stock` | The quantity is more than the stock left |
+
+**How the summary is calculated:**
+
+- `maxQuantity` = min(stock, 10).
+- Shipping is calculated on the subtotal **after** the discount.
+- `amountToFreeShipping` = max(0, 199900 − (subtotal − discount)).
+- `coupon` is `{ code, description, discountType, discountValue }` when a coupon is applied.
+
+### POST /cart/preview
+
+**Access:** Public.
+
+Prices a guest cart that is kept in the browser. Nothing is saved.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| items | body | array | yes | Up to 30 entries. May be empty |
+| items[].variantId | body | ObjectId | yes | |
+| items[].quantity | body | int | yes | 1 to 10 |
+
+**Response:** a priced cart. Unknown variants appear with `issue: "unavailable"`.
+
+### GET /cart
+
+**Access:** Signed in.
+
+Returns the caller's cart, priced. The cart is created on first use.
+
+### POST /cart/items
+
+**Access:** Signed in.
+
+Adds a variant to the cart. If the variant is already there, the quantity is **added** to the existing quantity.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| variantId | body | ObjectId | yes | |
+| quantity | body | int | no | 1 to 10, default 1 |
+
+**Response 201:** the priced cart.
+
+| Error | Status |
+|---|---|
+| `This strap is no longer available` (also for an unknown variant) | 400 |
+| `Your cart can hold up to 30 different straps` | 400 |
+| `This strap is out of stock` | 409 |
+| `Only N left in stock` / `You can buy up to 10 of each strap` (new total too high) | 409 |
+
+### PUT /cart/items/:variantId
+
+**Access:** Signed in.
+
+Sets the line's quantity.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| variantId | path | ObjectId | yes | |
+| quantity | body | int | yes | 1 to 10 |
+
+Errors: `404 This strap is not in your cart`, plus the same `400` and `409` stock errors as add.
+
+### DELETE /cart/items/:variantId
+
+**Access:** Signed in.
+
+Removes the line and returns the priced cart. A variant that is not in the cart is not an error.
+
+### DELETE /cart
+
+**Access:** Signed in.
+
+Empties the cart and returns the empty priced cart.
+
+### POST /cart/merge
+
+**Access:** Signed in.
+
+Moves a guest cart into the account after login. The body is the same as `POST /cart/preview`. This call never fails because of stock:
+
+- Quantities are added to existing lines and capped at what can be bought.
+- Unavailable or out-of-stock items, and items beyond the 30-line limit, are skipped.
+
+**Response:** the priced cart plus `skipped` (a count). The message is `Cart merged` or `Cart merged; N unavailable item(s) were not added`.
+
+---
+
+## Wishlist
+
+All routes are **Signed in**. Saved products come back as cards, newest saved first:
+
+```json
+{
+  "_id": "66f0c0ffee0000000000b001",
+  "name": "Heritage Tan Leather",
+  "slug": "heritage-tan-leather",
+  "image": "http://localhost:5000/uploads/2026/09/1f2e....jpg",
+  "fromPrice": 149900,
+  "onSale": true,
+  "ratingAvg": 4.5,
+  "ratingCount": 12,
+  "inStock": true,
+  "available": true,
+  "addedAt": "2026-10-01T09:12:00.000Z"
+}
+```
+
+`available` is false when the product was deactivated or has no active variant (`fromPrice: null`).
+
+### GET /wishlist
+
+Returns `data`: the array of cards.
+
+### POST /wishlist/:productId
+
+Saves a product.
+
+- The product must be active, otherwise `404 Product not found`.
+- Saving a product twice is a no-op.
+
+**Response:**
+
+- `201 Saved to wishlist`, or `200 Already in your wishlist`. Both return the cards array.
+- Errors: `400 Invalid productId`, `400 Your wishlist can hold up to 100 products`.
+
+### DELETE /wishlist/:productId
+
+Removes the product and returns the cards array. A product that is not saved is not an error.
+
+---
+
+## Coupons
+
+### Coupon rules
+
+At most one coupon applies per order. A code is checked in this order, and the first failure is returned as `400`:
+
+| Check | Message |
+|---|---|
+| Exists and `isActive` (the code is matched case-insensitively) | `This coupon code is not valid` |
+| `startAt` has passed | `This coupon is not active yet` |
+| `endAt` has not passed | `This coupon has expired` |
+| `usedCount < usageLimit` (when set) | `This coupon has reached its usage limit` |
+| Cart subtotal (before discount) is at least `minimumOrderValue` | `Add items worth ₹X more to use this coupon` |
+| The caller's non-cancelled orders with this code number fewer than `perUserLimit` (when set). Returned orders still count | `You have already used this coupon` |
+
+**Discount calculation:**
+
+- `percentage`: floor(subtotal × value / 100) rounded **down to whole rupees**. For example, 10% of ₹2,499 is ₹249.
+- `fixed`: `discountValue` paise.
+- The result is then capped at `maximumDiscount` (when set) and at the subtotal.
+
+**When uses are counted:**
+
+- A use is counted when the order is placed. That update re-checks the limit at the same moment, so two customers cannot both take the last use. The loser gets `409 This coupon has just reached its usage limit`.
+- The use is given back when the order is cancelled, but not when it is returned.
+
+### POST /coupons/validate
+
+**Access:** Signed in.
+
+Prices the caller's saved cart with a code. Nothing is saved.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| code | body | string | yes | Not empty. Max 30 after trimming (longer gives `This coupon code is not valid`) |
+
+**Response:** a priced cart with `summary.coupon` set. The message is `Coupon <CODE> applied`.
+
+Errors: `400 Enter a coupon code`, `400 Your cart is empty`, and the `400` coupon rule messages.
+
+### GET /coupons
+
+**Access:** Admin.
+
+Lists coupons, newest first.
+
+| Name | In | Type | Notes |
+|---|---|---|---|
+| search | query | string | Max 30. Partial match on the code |
+| isActive | query | `true` \| `false` | |
+| page | query | int | Default 1 |
+| limit | query | int | Default 10, max 50 |
+
+### POST /coupons
+
+**Access:** Admin.
+
+Creates a coupon.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| code | body | string | yes | Trimmed and uppercased. 3 to 30 of `A-Z 0-9 _ -`. Unique |
+| description | body | string or null | no | Max 200 |
+| discountType | body | `percentage` \| `fixed` | yes | |
+| discountValue | body | int | yes | At least 1. For a percentage, 1 to 100. For fixed, paise |
+| minimumOrderValue | body | int (paise) or null | no | Default 0 |
+| maximumDiscount | body | int (paise) or null | no | Cap on the discount. `null` means no cap |
+| usageLimit | body | int or null | no | At least 1. Total uses. `null` means unlimited |
+| perUserLimit | body | int or null | no | At least 1. `null` means unlimited |
+| startAt | body | ISO 8601 date or null | no | |
+| endAt | body | ISO 8601 date or null | no | Must be after `startAt` |
+| isActive | body | boolean | no | Default true |
+
+```json
+{ "code": "FESTIVE10", "description": "10% off, up to ₹500", "discountType": "percentage", "discountValue": 10, "minimumOrderValue": 149900, "maximumDiscount": 50000, "perUserLimit": 1, "endAt": "2026-11-15T18:29:59.000Z" }
+```
+
+**Response 201.** `usedCount` is maintained by the server.
+
+| Error | Status |
+|---|---|
+| Validation (`A percentage discount cannot exceed 100`, `endAt must be after startAt`) | 400 |
+| Duplicate code: `A record with the same code already exists` | 409 |
+
+### GET /coupons/:id
+
+**Access:** Admin.
+
+Returns one coupon. Errors: `404 Coupon not found`.
+
+### PUT /coupons/:id
+
+**Access:** Admin.
+
+Partial update. Uses the create rules, and the model validates again when the coupon is saved.
+
+### PATCH /coupons/:id/status
+
+**Access:** Admin.
+
+The body is `{ "isActive": boolean }`.
+
+---
+
+## Orders
+
+All routes need **Signed in**. A customer only ever sees their own orders, and another customer's order id returns `404 Order not found`. Admins see every order.
+
+### POST /orders/quote
+
+**Access:** Signed in.
+
+Prices the saved cart for checkout. The same function prices the order when it is placed.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| couponCode | body | string | no | Max 30. An empty string means no coupon |
+
+**Response:** a priced cart. Errors: `400 Your cart is empty`, and the `400` coupon rule messages.
+
+### POST /orders
+
+**Access:** Signed in.
+
+Places an order from the saved cart. It is all or nothing.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| Idempotency-Key | header | string | no | 8 to 100 of `A-Z a-z 0-9 _ -`. A retry with the same key returns the first order instead of placing it twice |
+| addressId | body | ObjectId | yes | One of the caller's addresses (`Choose a delivery address`) |
+| paymentMethod | body | `cod` \| `mock` | yes | `mock` is the simulated online payment |
+| couponCode | body | string | no | Max 30 |
+| notes | body | string | no | Delivery notes, max 300 |
+
+```http
+POST /api/orders
+Authorization: Bearer <token>
+Idempotency-Key: chk-2f6c1a9e-5b7d-4e1f
+Content-Type: application/json
+
+{ "addressId": "66f0c0ffee0000000000a101", "paymentMethod": "cod", "couponCode": "FESTIVE10", "notes": "Please call before delivery" }
+```
+
+**Side effects.** All of these happen together. They run in one MongoDB transaction on a replica set; on a standalone server, each step is undone if a later one fails.
+
+1. Stock is taken for every line. A `sale` ledger entry is written, and the update only succeeds while enough stock is left.
+2. The coupon use is counted.
+3. The order is created:
+   - Its number has the form `WS-YYMMDD-NNNN`, numbered per Indian calendar day.
+   - The address and item details are copied into the order.
+   - `orderStatus` is `pending` and `paymentStatus` is `pending`.
+   - `statusHistory` starts with `pending` and the note "Order placed".
+4. A payment record is created with provider `cod` or `mockpay`, status `pending` and the order total as the amount.
+5. Each product's `soldCount` is increased.
+6. The cart is emptied.
+
+**Response:**
+
+- `201 Order WS-261005-0003 placed`, or `200 Order ... was already placed` for an idempotent replay.
+- `data` is the order detail (see `GET /orders/:id`).
+
+```json
+{
+  "success": true,
+  "message": "Order WS-261005-0003 placed",
+  "data": {
+    "_id": "66f0c0ffee0000000000aa01",
+    "orderNumber": "WS-261005-0003",
+    "orderStatus": "pending",
+    "paymentStatus": "pending",
+    "paymentMethod": "cod",
+    "subtotal": 299800,
+    "discount": 29900,
+    "shippingFee": 0,
+    "tax": 0,
+    "total": 269900,
+    "couponCode": "FESTIVE10",
+    "items": [{ "productName": "Heritage Tan Leather", "variantName": "Tan · 20mm", "sku": "WS-LTH-TAN-20", "quantity": 2, "unitPrice": 149900, "lineTotal": 299800 }],
+    "shippingAddress": { "fullName": "Asha Rao", "phone": "9876543210", "city": "Bengaluru", "state": "Karnataka", "postalCode": "560038", "country": "India" },
+    "payment": { "method": "cod", "provider": "cod", "status": "pending", "amount": 269900 },
+    "actions": { "nextStatuses": [], "canCancel": true, "canPay": false }
+  }
+}
+```
+
+| Error | Status |
+|---|---|
+| Validation | 400 |
+| `Your cart is empty` | 400 |
+| Coupon rule messages | 400 |
+| `Address not found` | 404 |
+| `Some items in your cart are no longer available in that quantity. Please review your cart.` (any line has an `issue`) | 409 |
+| `<Product> sold out while you were checking out. Please review your cart.` | 409 |
+| `This coupon has just reached its usage limit` | 409 |
+
+### GET /orders
+
+**Access:** Signed in.
+
+Lists orders. Customers get their own orders, newest first. Admins get all orders, with filters.
+
+| Name | In | Type | Who | Notes |
+|---|---|---|---|---|
+| status | query | order status | both | `pending`, `confirmed`, `processing`, `shipped`, `delivered`, `cancelled`, `returned` |
+| paymentStatus | query | `pending` \| `paid` \| `failed` \| `refunded` | admin | Ignored for customers |
+| paymentMethod | query | `cod` \| `mock` | admin | Ignored for customers |
+| search | query | string | admin | Max 100. Part of an order number, or a customer's name or email |
+| from, to | query | `YYYY-MM-DD` | admin | Placed date as Indian calendar days, both included |
+| sort | query | `newest` \| `oldest` \| `total_desc` \| `total_asc` | admin | Customers always get `newest` |
+| userId | query | ObjectId | admin | One customer's orders |
+| page | query | int | both | Default 1 |
+| limit | query | int | both | Default 10, max 50 |
+
+**List item fields:**
+
+- `_id`, `orderNumber`, `createdAt`, `orderStatus`, `paymentStatus`, `paymentMethod`, `total`
+- `itemCount`: total units
+- `preview`: up to 3 entries of `{ productName, image }`
+- `customer`: `{ _id, name, email }`, for admins only
+
+For admins, `meta.statusCounts` gives the number of orders per status under the current filters, ignoring `status`. For example: `{ "pending": 3, "confirmed": 1, ... }`.
+
+### GET /orders/:id
+
+**Access:** Signed in (own orders; admins any).
+
+Returns the order detail:
+
+- All order fields: `items`, `shippingAddress`, the totals, `couponCode`, `notes`, `statusHistory[]` (each entry is `{ status, by, note, at }`), and timestamps. `idempotencyKey` is not included.
+- `payment`: `{ method, provider, status, transactionId, amount, paidAt, refundedAt, failureReason }`.
+- `actions`: what the viewer can do next.
+  - Customer: `nextStatuses: []`. `canCancel` is true when the order is `pending` or `confirmed`. `canPay` is true for an unpaid, pending `mock` order.
+  - Admin: `nextStatuses` follows the transition table, minus `confirmed` for an unpaid `mock` order. `canCancel` is true when `cancelled` is an allowed next step. `canPay: false`.
+- Admins also get `userId` populated (`name email`), `statusHistory.by` populated (`name role`; `null` means the system) and `customerOrderCount`.
+
+Errors: `400` invalid id, `404 Order not found`.
+
+### PATCH /orders/:id/cancel
+
+**Access:** Signed in (own orders; admins any).
+
+Cancels an order.
+
+- Customers can cancel only while the order is `pending` or `confirmed`.
+- Admins can cancel from any status that allows `cancelled`: `pending`, `confirmed` or `processing`.
+- The history note is "Cancelled by customer" or "Cancelled by the store", followed by `: <reason>` when a reason is given.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| reason | body | string | no | Max 200 |
+
+Side effects are described under [Order and payment states](#order-and-payment-states).
+
+| Error | Status |
+|---|---|
+| `This order is already <status> and can no longer be cancelled. Please contact support.` (customer) | 400 |
+| `An order that is <status> cannot be cancelled` | 400 |
+| Not found | 404 |
+| `This order was just updated by someone else. Refresh and try again.` | 409 |
+
+### PATCH /orders/:id/status
+
+**Access:** Admin.
+
+Moves the order one step along the lifecycle.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| status | body | order status | yes | Must be allowed from the current status |
+| note | body | string | no | Max 300. Stored in `statusHistory` |
+
+```json
+{ "status": "shipped", "note": "Delhivery AWB 1234567890" }
+```
+
+**Response:** the order detail. The message is `Order <number> is now <status>`.
+
+| Error | Status |
+|---|---|
+| `An order that is <from> cannot be <verb>` (transition not allowed) | 400 |
+| `This order is confirmed automatically once its online payment succeeds` (confirming an unpaid `mock` order) | 400 |
+| Customer token | 403 |
+| Not found | 404 |
+| Concurrent change | 409 |
+
+---
+
+## Payments
+
+Online payment is **simulated** with the provider `mockpay`. It follows a real gateway's create, pay and verify steps, but no money moves and there is no signature check. All routes need **Signed in**.
+
+### POST /payments/create
+
+**Access:** Signed in (own order only; this applies to admins too).
+
+Opens a new payment attempt for an unpaid online order.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| orderId | body | ObjectId | yes | |
+
+**Behaviour:**
+
+- The payment gets a new `providerOrderId` (`mockpay_order_<hex>`), its status becomes `pending`, and `attempts` goes up by one.
+- If the order's `paymentStatus` was `failed`, it goes back to `pending`.
+
+**Response 201:** `data: { paymentId, orderId, orderNumber, amount, currency: "INR", provider: "mockpay", providerOrderId }`.
+
+| Error | Status |
+|---|---|
+| `This order is paid in cash on delivery` | 400 |
+| `This order is already paid` | 400 |
+| `This order is <status> and cannot be paid` (not `pending`) | 400 |
+| `Order not found` | 404 |
+| `This order cannot be paid right now` (no pending or failed payment record) | 409 |
+
+### POST /payments/verify
+
+**Access:** Signed in (the payment owner).
+
+Records the gateway's result for the current attempt.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| paymentId | body | ObjectId | yes | From create |
+| providerOrderId | body | string | yes | 1 to 100 characters. Must match the current attempt |
+| outcome | body | `success` \| `failure` | yes | The simulated result |
+
+**Outcome `success`:**
+
+- The payment becomes `paid`, with `paidAt` and a `transactionId` (`mockpay_txn_<hex>`).
+- The order becomes `paymentStatus: paid` and `orderStatus: confirmed`, with a history entry where `by` is `null` and the note is "Online payment received".
+
+**Outcome `failure`:**
+
+- The payment becomes `failed`, with `failureReason`.
+- The order's `paymentStatus` becomes `failed`.
+- The customer can retry with `POST /payments/create`.
+
+Verifying a payment that is already `paid` changes nothing and returns it, so a double click is safe.
+
+**Response:** `data: { payment, order: { orderNumber, orderStatus, paymentStatus } }`. The message is `Payment successful` or `Payment failed`.
+
+| Error | Status |
+|---|---|
+| `This payment attempt has ended. Start a new payment.` (not pending, or a stale `providerOrderId`) | 400 |
+| `This order can no longer be paid` (order not `pending`) | 400 |
+| `Payment not found` | 404 |
+
+### GET /payments/:id
+
+**Access:** Signed in (own payment; admins any).
+
+Returns the payment:
+
+- `orderId`, `method`, `provider`, `providerOrderId`, `transactionId`
+- `amount`, `currency`, `status`, `attempts`, `failureReason`
+- `paidAt`, `refundedAt`, `createdAt`
+
+Errors: `404 Payment not found`.
+
+---
+
+## Inventory
+
+All routes are **Admin**. Every stock change writes a ledger row (`InventoryTransaction`) with these fields:
+
+- `variantId`, `type`, `quantity` (signed)
+- `previousStock`, `newStock`
+- `reason`, `referenceId` (the order, for sales, cancellations and returns), `performedBy`, `createdAt`
+
+Ledger types:
+
+| Type | Written by |
+|---|---|
+| `sale` | Placing an order |
+| `cancellation` | Cancelling an order |
+| `return` | Marking an order returned |
+| `restock` | Opening stock on a new variant, or `POST /inventory/adjust` with `type: "restock"` |
+| `adjustment` | `POST /inventory/adjust` (the default type), or a stock change in `PUT /product-variants/:id` |
+
+### GET /inventory
+
+Lists variants with their stock, lowest stock first, then by SKU. Inactive variants are included.
+
+| Name | In | Type | Notes |
+|---|---|---|---|
+| lowStock | query | `true` \| `false` | `true`: only variants where `stock <= lowStockThreshold` |
+| search | query | string | Max 100. Matches the SKU or the product name |
+| page | query | int | Default 1 |
+| limit | query | int | Default 10, max 50 |
+
+Each item has these fields:
+
+- `variantId`, `sku`, `product: { _id, name }`
+- `option`: e.g. `Tan · 20mm`
+- `price`, `stock`, `lowStockThreshold`
+- `isLowStock`, `isActive`
+
+### POST /inventory/adjust
+
+Manually changes stock. The change is applied atomically, and a decrease only succeeds while enough stock is left.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| variantId | body | ObjectId | yes | |
+| change | body | int | yes | Signed, −10000 to 10000. Must not be 0 |
+| type | body | `adjustment` \| `restock` | no | Default `adjustment` |
+| reason | body | string | yes | 3 to 300 characters |
+
+```json
+{ "variantId": "66f0c0ffee0000000000d001", "change": 20, "type": "restock", "reason": "Received batch from supplier, invoice 4471" }
+```
+
+**Response 201 `Stock updated`:** the ledger row.
+
+```json
+{ "variantId": "66f0c0ffee0000000000d001", "type": "restock", "quantity": 20, "previousStock": 5, "newStock": 25, "reason": "Received batch from supplier, invoice 4471", "referenceId": null, "performedBy": "66f0c0ffee0000000000a000" }
+```
+
+| Error | Status |
+|---|---|
+| Validation (`change cannot be zero`, `A reason is required for every stock change`) | 400 |
+| `Stock cannot go below zero` | 400 |
+| `Variant not found` | 404 |
+
+### GET /inventory/:variantId/history
+
+Returns the variant's ledger, newest first, with `performedBy` (`name email`) and `referenceId` (`orderNumber`) populated.
+
+| Name | In | Type | Notes |
+|---|---|---|---|
+| variantId | path | ObjectId | |
+| page | query | int | Default 1 |
+| limit | query | int | Default 20, max 50 |
+
+Errors: `400 Invalid variantId`, `404 Variant not found`.
+
+---
+
+## Reviews
+
+### Review rules
+
+- Reviews are verified: a customer can review one item of **their own delivered order**. A variant can be reviewed only once per order.
+- A new or edited review starts as `pending` and is shown only once an admin approves it.
+- A product's `ratingAvg` (rounded to 1 decimal) and `ratingCount` come from approved reviews only. They are recalculated on every moderation change, and when an approved review is edited.
+- Public reviews show the author as first name plus initial (for example `Asha R.`) and `verified: true`.
+
+Review statuses:
+
+| Status | Meaning |
+|---|---|
+| `pending` | Waiting for moderation. Not shown |
+| `approved` | Shown and counted in the rating |
+| `rejected` | Refused at moderation |
+| `hidden` | Was approved, taken down later |
+
+### Review body fields
+
+These fields are used by create and update.
+
+| Name | Type | Required on create | Notes |
+|---|---|---|---|
+| rating | int | yes | 1 to 5 (`Choose a rating from 1 to 5 stars`) |
+| title | string | no | Max 100 |
+| content | string | yes | 10 to 2000 characters |
+| images | string[] | no | Up to 3. Each must be an absolute URL whose path starts with `/uploads/` (from `POST /uploads/reviews`) |
+
+### GET /products/:id/reviews
+
+**Access:** Public.
+
+Returns a product's approved reviews with the rating summary. The product must be active.
+
+| Name | In | Type | Notes |
+|---|---|---|---|
+| id | path | ObjectId | Product id |
+| sort | query | `newest` (default) \| `highest` \| `lowest` | |
+| rating | query | int 1 to 5 | Only reviews with this rating. The summary still covers all approved reviews |
+| page | query | int | Default 1 |
+| limit | query | int | Default 5, max 20 |
+
+```json
+{
+  "success": true,
+  "message": "Reviews retrieved",
+  "data": {
+    "summary": { "average": 4.5, "count": 12, "distribution": { "1": 0, "2": 1, "3": 0, "4": 3, "5": 8 } },
+    "items": [
+      {
+        "_id": "66f0c0ffee0000000000ab01",
+        "rating": 5,
+        "title": "Fits my Seiko perfectly",
+        "content": "Soft leather, the quick-release pins make swapping easy.",
+        "images": [],
+        "variantName": "Tan · 20mm",
+        "createdAt": "2026-09-28T11:20:00.000Z",
+        "author": "Asha R.",
+        "verified": true
+      }
+    ]
+  },
+  "meta": { "page": 1, "limit": 5, "total": 12, "totalPages": 3 }
+}
+```
+
+Errors: `400`, `404 Product not found`.
+
+### POST /reviews
+
+**Access:** Signed in (customer, own delivered order).
+
+Creates a review.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| orderId | body | ObjectId | yes | The caller's own order |
+| variantId | body | ObjectId | yes | Must be an item of that order |
+| rating, title, content, images | body | | | See the body fields above |
+
+```json
+{
+  "orderId": "66f0c0ffee0000000000aa01",
+  "variantId": "66f0c0ffee0000000000d001",
+  "rating": 5,
+  "title": "Fits my Seiko perfectly",
+  "content": "Soft leather, the quick-release pins make swapping easy.",
+  "images": ["http://localhost:5000/uploads/2026/10/7d1e0c55-2b8f-4a3e-9c11-0f4b7a2d9e01.jpg"]
+}
+```
+
+**Response 201:** the review, with `status: "pending"`. The message is `Thanks! Your review will appear once it is approved.`
+
+| Error | Status |
+|---|---|
+| Validation | 400 |
+| `This strap is not part of that order` | 400 |
+| `You can only review straps from your own orders` (another user's order, or none) | 403 |
+| `You can review this strap once your order is delivered` | 403 |
+| `You have already reviewed this strap from this order` | 409 |
+
+### GET /reviews/mine
+
+**Access:** Signed in.
+
+Returns the caller's reviews in any status, newest first, with `productId` populated (`name slug images`). Rejected or hidden reviews include the `moderationNote`. There is no pagination.
+
+### PUT /reviews/:id
+
+**Access:** Signed in (the author).
+
+Partial edit of `rating`, `title`, `content` and `images`.
+
+- The review always goes back to `pending`, and its moderation note and moderator are cleared.
+- An approved review therefore leaves the product page and the rating until it is approved again.
+
+Errors: `400`, and `404 Review not found` when the review does not exist or belongs to someone else.
+
+### GET /reviews
+
+**Access:** Admin.
+
+The moderation queue.
+
+| Name | In | Type | Notes |
+|---|---|---|---|
+| status | query | `pending` \| `approved` \| `rejected` \| `hidden` | With `pending`, oldest come first. Otherwise newest come first |
+| rating | query | int 1 to 5 | |
+| search | query | string | Max 100. Matches the product name |
+| page | query | int | Default 1 |
+| limit | query | int | Default 20, max 50 |
+
+Items have `productId` (`name slug`), `userId` (`name email`), `orderId` (`orderNumber`) and `moderatedBy` (`name`) populated. `meta.pending` is the total number of pending reviews.
+
+### PATCH /reviews/:id/status
+
+**Access:** Admin.
+
+Moderates a review.
+
+- Any status can be set from any status.
+- `note` is stored as `moderationNote`, except for `approved`, which clears it.
+- `moderatedBy` and `moderatedAt` are recorded, and the product's rating is recalculated.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| status | body | review status | yes | |
+| note | body | string | no | Max 300 |
+
+**Response:** the review. The message is `Review <status>`. Errors: `400`, `404 Review not found`.
+
+---
+
+## Admin dashboard and reports
+
+All routes are **Admin**. Amounts are in paise. "Today" and date ranges are Indian calendar days (IST). Revenue counts only [counted orders](#order-counted-as-a-sale).
+
+### GET /admin/dashboard
+
+Returns everything the admin home page shows, in one request.
+
+| Key | Contents |
+|---|---|
+| `today` | `YYYY-MM-DD` (IST) |
+| `sales.today`, `sales.last7Days` | `{ orders, revenue }` |
+| `sales.last30Days` | `{ orders, revenue, averageOrderValue, revenueChange, ordersChange }`. The changes are percentages against the previous 30 days, or `null` when that period had nothing |
+| `revenueByDay` | 30 entries of `{ date, orders, revenue }` |
+| `topProducts` | Top 5 over the last 30 days: `{ productId, name, slug, image, units, revenue }` |
+| `lowStock` | `{ count, items }`, with up to 5 active variants at or below their threshold: `{ variantId, sku, productName, stock, lowStockThreshold }` |
+| `needsAction` | `{ toConfirm, toPack, toShip, awaitingPayment, reviewsToModerate }`. `toConfirm` counts pending COD orders. `toPack` counts confirmed orders. `toShip` counts processing orders. `awaitingPayment` counts pending unpaid `mock` orders. `reviewsToModerate` counts pending reviews |
+| `recentOrders` | The latest 6 orders: `{ _id, orderNumber, createdAt, orderStatus, paymentStatus, paymentMethod, total, customer: { name, email } }` |
+| `customers` | `{ total, newLast30Days }` (customer role only) |
+
+### GET /admin/reports/sales
+
+Returns a sales report for a period. Both dates are Indian calendar days and both are included.
+
+| Name | In | Type | Notes |
+|---|---|---|---|
+| from | query | `YYYY-MM-DD` | Default: 29 days before `to` |
+| to | query | `YYYY-MM-DD` | Default: today (IST) |
+| format | query | `json` (default) \| `csv` | |
+
+**JSON** `data`:
+
+- `range`: `{ from, to }`
+- `summary`:
+  - `orders`, `units`, `grossSales` (sum of subtotals), `discounts`, `shipping`, `revenue` (sum of totals), `couponOrders`, `averageOrderValue`: counted orders only
+  - `cancelledOrders`, `returnedOrders`, `refunded` (paise refunded on those orders)
+- `byDay`: `[{ date, orders, revenue }]`
+- `byPaymentMethod`: `[{ method, orders, revenue }]`, highest revenue first
+- `topProducts`: the top 10 by units
+
+**CSV** (`format=csv`):
+
+- `Content-Type: text/csv; charset=utf-8` and `Content-Disposition: attachment; filename="sales-<from>-to-<to>.csv"`.
+- The file starts with a UTF-8 byte order mark and uses CRLF line endings.
+- One row per order placed in the period, **counted or not**, oldest first. The last column says whether the order counts in revenue.
+- Columns: Date (IST), Order number, Customer, Email, Status, Payment method, Payment status, Items, Subtotal (INR), Discount (INR), Coupon, Shipping (INR), Total (INR), Counted in revenue.
+- Amounts are rupees with 2 decimals.
+- Cells that start with `= + - @` are prefixed with `'` so spreadsheets do not treat them as formulas.
+
+| Error | Status |
+|---|---|
+| `from must be a date like 2026-09-30` / `format must be json or csv` | 400 |
+| `Dates must look like 2026-09-30` (impossible date such as `2026-02-30`) | 400 |
+| `The start date must be on or before the end date` | 400 |
+| `Choose a period of up to 366 days` | 400 |
+
+---
+
+## Order and payment states
+
+### Order status transitions
+
+Defined in `constants/enums.js` (`ORDER_TRANSITIONS`) and enforced in `order.service.js`. Each change only applies if the status is still the one that was read, otherwise the server returns `409`.
+
+| From | Allowed next | Who and how |
+|---|---|---|
+| `pending` | `confirmed`, `cancelled` | `confirmed`: admin with `PATCH /orders/:id/status`, **COD only**. A `mock` order is confirmed automatically by a successful `POST /payments/verify`. `cancelled`: the customer or an admin |
+| `confirmed` | `processing`, `cancelled` | `processing`: admin. `cancelled`: the customer or an admin |
+| `processing` | `shipped`, `cancelled` | Admin only. Customers can no longer cancel |
+| `shipped` | `delivered` | Admin |
+| `delivered` | `returned` | Admin |
+| `cancelled` | none (terminal) | |
+| `returned` | none (terminal) | |
+
+Customers can cancel only from `pending` or `confirmed`, with `PATCH /orders/:id/cancel`. Admins can cancel with either `PATCH /orders/:id/cancel` or `PATCH /orders/:id/status` and `status: "cancelled"`.
+
+Every change appends `{ status, by, note, at }` to `statusHistory`.
+
+### Side effects of a transition
+
+| Transition to | Side effects |
+|---|---|
+| `cancelled` | Stock goes back (`cancellation` ledger rows). Product `soldCount` goes down. The coupon use is given back. If the order was `paid`, `paymentStatus` and the payment become `refunded` (with `refundedAt`) |
+| `returned` | Stock goes back (`return` ledger rows). Product `soldCount` goes down. If the order was `paid`, both become `refunded`. The coupon use is **not** given back |
+| `delivered` (COD) | `paymentStatus` becomes `paid`. The payment becomes `paid` with `paidAt` and `transactionId: "COD-<orderNumber>"` |
+| `confirmed` (by `mock` payment) | Set together with `paymentStatus: paid`. History `by: null` and the note "Online payment received" |
+
+An unpaid order that is cancelled keeps its `paymentStatus` (`pending` or `failed`). Nothing is refunded because nothing was paid.
+
+### Payment statuses
+
+The values are `pending`, `paid`, `failed` and `refunded`. The order's `paymentStatus` and the payment record's `status` move together.
+
+| From | To | Trigger |
+|---|---|---|
+| (new) | `pending` | Order placed, for both COD and `mock` |
+| `pending` | `paid` | COD: the order is marked `delivered`. `mock`: `POST /payments/verify` with `outcome: "success"` while the order is `pending` |
+| `pending` | `failed` | `mock`: `POST /payments/verify` with `outcome: "failure"` |
+| `failed` | `pending` | `mock`: a new attempt with `POST /payments/create` (the order must still be `pending`) |
+| `paid` | `refunded` | The order is `cancelled` or `returned` |
+
+Payment methods:
+
+| Method | Meaning |
+|---|---|
+| `cod` | Cash on delivery. Provider `cod`. Counted as a sale as soon as it is placed |
+| `mock` | Simulated online payment. Provider `mockpay`. Counted as a sale only once `paid`. An admin cannot confirm it by hand before it is paid |

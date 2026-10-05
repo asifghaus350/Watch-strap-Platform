@@ -4,6 +4,10 @@
  * Regenerate after changing endpoints:
  *   node docs/postman/build-collection.js
  *
+ * Example responses come from examples.json (see record-examples.js), and
+ * the environment file only sets baseUrl, so the tokens the requests save
+ * into collection variables are never shadowed.
+ *
  * Works with the seed data (npm run seed): slugs such as "apple" and
  * "cocktail-time" come from backend/seed/data.
  */
@@ -11,6 +15,8 @@ const fs = require("fs");
 const path = require("path");
 
 const OUTPUT = path.join(__dirname, "Watch-Strap-Platform.postman_collection.json");
+const ENVIRONMENT = path.join(__dirname, "Watch-Strap-Platform.postman_environment.json");
+const EXAMPLES = path.join(__dirname, "examples.json");
 
 const VARIABLES = [
   ["baseUrl", "http://localhost:5000"],
@@ -721,5 +727,41 @@ const collection = {
   ],
 };
 
+// Attach the recorded example response to each request.
+const examples = fs.existsSync(EXAMPLES) ? JSON.parse(fs.readFileSync(EXAMPLES, "utf8")) : {};
+let withExample = 0;
+const attachExamples = (items) => {
+  for (const item of items) {
+    if (item.item) {
+      attachExamples(item.item);
+      continue;
+    }
+    const example = examples[item.name];
+    if (!example) continue;
+    item.response = [
+      {
+        name: `${example.code} ${example.status}`,
+        originalRequest: item.request,
+        status: example.status,
+        code: example.code,
+        _postman_previewlanguage: example.language,
+        header: [{ key: "Content-Type", value: example.contentType }],
+        body: example.body,
+      },
+    ];
+    withExample += 1;
+  }
+};
+attachExamples(collection.item);
+
+const environment = {
+  name: "Watch Strap Platform (local)",
+  values: [{ key: "baseUrl", value: "http://localhost:5000", type: "default", enabled: true }],
+  _postman_variable_scope: "environment",
+};
+
 fs.writeFileSync(OUTPUT, `${JSON.stringify(collection, null, 2)}\n`);
-console.log(`Wrote ${path.relative(process.cwd(), OUTPUT)}`);
+fs.writeFileSync(ENVIRONMENT, `${JSON.stringify(environment, null, 2)}\n`);
+console.log(
+  `Wrote ${path.relative(process.cwd(), OUTPUT)} (${withExample} example responses) and ${path.relative(process.cwd(), ENVIRONMENT)}`
+);

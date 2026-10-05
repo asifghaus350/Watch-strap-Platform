@@ -20,7 +20,7 @@ M6 Part 3, run on 5 October 2026 on the `watch-strap-dev` branch, against a fres
 
 | Item | Result |
 |---|---|
-| App starts from the README on a clean machine | Checked in M6 Part 4 |
+| App starts from the README on a clean machine | Pass (M6 Part 4): a fresh clone was set up with only the README's steps. `npm install`, copying `.env.example`, `npm run seed` and `npm run dev` worked in both apps, and `npm test` passed there (285 + 129). One frontend test timed out on that first cold run and has been fixed |
 | Customer can register and log in; admin can log in | Pass |
 | JWT-protected routes and role-based authorization work server-side | Pass. Every admin route rejects visitors (401) and customers (403) |
 | Products can be browsed, searched, filtered and sorted | Pass |
@@ -86,6 +86,5 @@ Other checks:
 ## Known limitations
 
 - **Signing out does not revoke the token on the server.** JWTs are stateless: the browser forgets the token, but a copied token stays valid until it expires (7 days). Changing the password or deactivating the account still revokes every token. "Log out everywhere" is planned for M8.
-- The Postman collection has no separate environment file yet. Its variables live in the collection. Planned for M6 Part 4.
 - Online payment is a simulation. No real gateway is connected.
 - Watch lug widths and products are illustrative demo data, not manufacturer specifications.

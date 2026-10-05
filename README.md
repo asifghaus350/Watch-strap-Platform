@@ -4,7 +4,9 @@ A full-stack e-commerce platform for watch straps, built with the MERN stack. It
 
 The platform targets the Indian market (INR, COD + online payments) and is designed as a production-style product, not a CRUD demo.
 
-> **Status:** in active development. The storefront, Find My Strap, cart, checkout (COD and a simulated online payment), orders, inventory, the admin back office and verified reviews work end to end and have been through a full QA pass ([QA report](docs/QA_REPORT.md)); final documentation is next. See the roadmap below.
+> **Status:** Tier 1 (the core store) is complete. The storefront, Find My Strap, cart, checkout (COD and a simulated online payment), orders, inventory, the admin back office and verified reviews work end to end and have been through a full QA pass ([QA report](docs/QA_REPORT.md)). Tier 2 is next; see the roadmap below.
+
+![Find My Strap: the straps that fit a Seiko Cocktail Time](docs/screenshots/03-find-my-strap.jpg)
 
 ## ✨ Highlights
 
@@ -21,6 +23,38 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
 - **Tested.** 285 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 129 frontend tests; and a 132-request Postman collection covers the same API.
 
+## 📸 Screenshots
+
+| | |
+|---|---|
+| ![Home page](docs/screenshots/01-home.jpg) Home | ![Shop with filters](docs/screenshots/02-shop.jpg) Shop with filters and sorting |
+| ![Product page](docs/screenshots/04-product.jpg) Product: price, stock, fit and specifications | ![Verified reviews](docs/screenshots/05-reviews.jpg) Verified reviews with the stars breakdown |
+| ![Cart](docs/screenshots/06-cart.jpg) Cart | ![Checkout](docs/screenshots/07-checkout.jpg) Checkout: address, COD or online, coupon |
+| ![Order tracking](docs/screenshots/08-order-tracking.jpg) Order tracking timeline | ![Reviewing a delivered order](docs/screenshots/09-write-review.jpg) Reviews from a delivered order |
+| ![Admin dashboard](docs/screenshots/10-admin-dashboard.jpg) Admin dashboard | ![Admin orders](docs/screenshots/11-admin-orders.jpg) Orders with status and payment filters |
+| ![Admin order detail](docs/screenshots/12-admin-order-detail.jpg) Order fulfilment | ![Product editor](docs/screenshots/13-admin-product-editor.jpg) Product editor with variants |
+| ![Inventory](docs/screenshots/14-admin-inventory.jpg) Inventory, lowest stock first | ![Watch models](docs/screenshots/15-admin-watches.jpg) Watch brand → series → model → size |
+| ![Compatibility](docs/screenshots/16-admin-compatibility.jpg) Smartwatch compatibility mapping | ![Review moderation](docs/screenshots/17-admin-reviews.jpg) Review moderation |
+| ![Sales reports](docs/screenshots/18-admin-reports.jpg) Sales reports with CSV export | |
+
+On a phone:
+
+| | | |
+|---|---|---|
+| ![Find My Strap on a phone](docs/screenshots/19-phone-find-my-strap.jpg) | ![Product on a phone](docs/screenshots/20-phone-product.jpg) | ![Checkout on a phone](docs/screenshots/21-phone-checkout.jpg) |
+
+## ✅ Features by tier
+
+The [specification](docs/Watch_Strap_Master_Specification.pdf) splits the product into three tiers.
+
+| Tier | What it covers | Status |
+|---|---|---|
+| **Tier 1: Core** | Accounts and roles, addresses, catalog (categories, collections, materials, colours, products, variants), watch hierarchy, compatibility and Find My Strap, search, filters, sorting and pagination, cart, wishlist, checkout (COD and mock online), orders and payment state, inventory with a stock ledger, verified reviews, coupons, admin dashboard and every admin screen, image upload | **Done** (M0–M6) |
+| **Tier 2: Advanced** | Promotions (second-item discount, buy X get Y, free gift), customer photo gallery, CMS pages, blog, FAQ, newsletter, support requests, store settings, configurable homepage, activity log | Planned (M7) |
+| **Tier 3: Future** | Designed for, not built: real payment gateway (Razorpay), shipping provider (Shiprocket), email notifications, guest checkout, multi-currency, recommendations, abandoned-cart recovery, Docker, CI/CD | Not started |
+
+Extra milestones M8–M10 add account and shopping extras and the launch; see the roadmap below.
+
 ## 🛠️ Tech stack
 
 | Layer | Technology |
@@ -31,6 +65,34 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 | Uploads | Multer (local disk storage) |
 | Frontend | React 19, Vite, Tailwind CSS 4, React Router, TanStack Query, Axios |
 | Testing | Jest, Supertest, mongodb-memory-server (backend); Vitest, Testing Library (frontend) |
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    Store["Storefront<br/>React 19 + Vite"]
+    Admin["Admin panel<br/>(separate bundle)"]
+  end
+
+  subgraph API["Express 5 API (/api)"]
+    direction TB
+    MW["Helmet → CORS → rate limit → JSON"]
+    Auth["auth: JWT, active account,<br/>token version, admin role"]
+    Val["express-validator<br/>(whitelisted bodies)"]
+    Ctrl["controllers<br/>(HTTP only)"]
+    Svc["services<br/>(business rules: pricing, checkout,<br/>stock ledger, compatibility, reviews)"]
+    MW --> Auth --> Val --> Ctrl --> Svc
+  end
+
+  Store -- "TanStack Query + Axios<br/>Bearer JWT" --> MW
+  Admin --> MW
+  Svc -- Mongoose --> DB[("MongoDB<br/>22 collections")]
+  Svc -- "Multer, checked by file bytes" --> Disk[("uploads/<br/>images")]
+  Svc -. "create → pay → verify" .-> Mock["Mock payment<br/>gateway"]
+```
+
+Every response uses one envelope (`success`, `message`, `data`, `meta`). Errors go through one middleware that maps them to the right status code. Checkout runs in a MongoDB transaction on a replica set. On a standalone server, each step records how to undo itself instead.
 
 ## 📁 Project structure
 
@@ -46,14 +108,27 @@ Watch-strap-Platform/
 │   │   ├── modules/       one folder per domain: routes, controller, service, validator
 │   │   │   ├── auth/  users/  catalog/  watches/  compatibility/  uploads/
 │   │   │   ├── addresses/  cart/  wishlist/  coupons/  orders/  payments/  inventory/
+│   │   │   ├── reviews/  admin/
 │   │   ├── utils/
 │   │   ├── app.js
 │   │   └── server.js
 │   ├── seed/              demo data, seed, migration and index-sync scripts
 │   ├── uploads/           uploaded images (created at runtime, not in Git)
 │   └── tests/
-├── frontend/              React storefront (pages, components, contexts, hooks)
-└── docs/                  master specification (PDF, DOCX) and Postman collection
+├── frontend/
+│   └── src/
+│       ├── api/           Axios client and one function per endpoint
+│       ├── admin/         admin panel (its own bundle): pages, components, hooks
+│       ├── components/    storefront components by area
+│       ├── context/       auth, cart and toast state
+│       ├── hooks/  layouts/  pages/  routes/  utils/
+└── docs/
+    ├── API.md             full API reference
+    ├── DATABASE.md        collections, fields and indexes
+    ├── QA_REPORT.md       what was tested and the results
+    ├── postman/           collection, environment and example responses
+    ├── screenshots/
+    └── Watch_Strap_Master_Specification.pdf / .docx
 ```
 
 Requests flow through `route → auth → validation → controller → service → model`. Controllers only handle HTTP; business rules live in services.
@@ -62,8 +137,26 @@ Requests flow through `route → auth → validation → controller → service 
 
 ### Prerequisites
 
-- Node.js 20 or newer
-- MongoDB 7 or newer, running locally or on MongoDB Atlas
+- **Node.js 22.12 or newer** (Node 24 LTS recommended). The backend runs on 20.19+, but the frontend's test tools need 22.12+.
+- **MongoDB 7 or newer**, either a local `mongod` or a free MongoDB Atlas cluster.
+  - A local standalone server works: checkout undoes its steps itself when something fails.
+  - A replica set or Atlas runs checkout as a real MongoDB transaction.
+- Git.
+
+### Quick start
+
+With MongoDB running on `localhost:27017`:
+
+```bash
+git clone https://github.com/asifghaus350/Watch-strap-Platform.git
+cd Watch-strap-Platform
+
+cd backend && npm install && cp .env.example .env && npm run seed && npm run dev
+# in a second terminal
+cd frontend && npm install && cp .env.example .env && npm run dev
+```
+
+Open http://localhost:5173 and sign in with a demo account below. On Windows PowerShell, use `copy` instead of `cp`, and run each command on its own line instead of joining them with `&&`. The steps below explain each part.
 
 ### Backend
 
@@ -82,10 +175,11 @@ Check that it runs: `GET http://localhost:5000/api/health`.
 ```bash
 cd frontend
 npm install
+cp .env.example .env        # VITE_API_BASE_URL=http://localhost:5000/api
 npm run dev                 # http://localhost:5173
 ```
 
-The storefront calls `http://localhost:5000/api` by default; set `VITE_API_BASE_URL` in `frontend/.env` to use another backend.
+Point `VITE_API_BASE_URL` in `frontend/.env` at another backend if yours does not run on port 5000. If you change the frontend's port, set the backend's `CLIENT_URL` to match, or CORS blocks the requests.
 
 ### Demo data
 
@@ -121,7 +215,23 @@ Sign in as the admin and you land on **http://localhost:5173/admin** (staff also
 
 ### Postman
 
-Import [`docs/postman/Watch-Strap-Platform.postman_collection.json`](docs/postman/Watch-Strap-Platform.postman_collection.json). Run **Auth → Login as admin** and **Login as customer** first: tokens and ids are saved into collection variables automatically, so the folders can be run top to bottom. After changing endpoints, regenerate it with `node docs/postman/build-collection.js`.
+Import the collection [`docs/postman/Watch-Strap-Platform.postman_collection.json`](docs/postman/Watch-Strap-Platform.postman_collection.json) and the environment [`Watch-Strap-Platform.postman_environment.json`](docs/postman/Watch-Strap-Platform.postman_environment.json), then pick the **Watch Strap Platform (local)** environment.
+- It has one folder per module (18 folders, 132 requests).
+- Every request has a saved example response.
+- Run **Auth → Login as admin** and **Login as customer** first. Tokens and ids are saved into collection variables automatically, so the folders can be run top to bottom.
+- The environment only sets `baseUrl`. Change it there if your API is not on port 5000.
+
+The whole collection also runs from the command line:
+
+```bash
+npx newman run docs/postman/Watch-Strap-Platform.postman_collection.json -e docs/postman/Watch-Strap-Platform.postman_environment.json
+```
+
+After changing endpoints:
+1. Regenerate the collection with `node docs/postman/build-collection.js`.
+2. To refresh the examples, run newman with `--reporters cli,json --reporter-json-export run.json` against a freshly seeded database.
+3. Run `node docs/postman/record-examples.js run.json`.
+4. Build the collection again.
 
 ### Environment variables
 
@@ -151,7 +261,7 @@ The server refuses to start when a required variable is missing.
 
 ## 🔌 API
 
-Base URL: `/api`. Write routes marked **admin** need an admin JWT (`Authorization: Bearer <token>`).
+Base URL: `/api`. Write routes marked **admin** need an admin JWT (`Authorization: Bearer <token>`). This section is a summary. Every parameter, limit and error case is in **[docs/API.md](docs/API.md)**, and the collections, fields and indexes are in **[docs/DATABASE.md](docs/DATABASE.md)**.
 
 ```json
 { "success": true, "message": "...", "data": {}, "meta": { "page": 1, "limit": 10, "total": 42, "totalPages": 5 } }
@@ -165,7 +275,7 @@ Base URL: `/api`. Write routes marked **admin** need an admin JWT (`Authorizatio
 | Catalog | `/categories` · `/collections` · `/materials` · `/colors`: `GET /`, `GET /:id`, `POST /` (admin), `PUT /:id` (admin), `PATCH /:id/status` (admin) |
 | Products | `GET /products` · `GET /products/:id` · `GET /products/slug/:slug` (with variants) · `POST` · `PUT /:id` · `PATCH /:id/status` (writes admin) |
 | Variants | `GET /product-variants` · `GET /:id` · `GET /sku/:sku` · `GET /:id/compatibility` · `POST` · `PUT /:id` · `PATCH /:id/status` (writes admin) |
-| Watches | `GET /watch-brands` · `GET /watch-brands/:id/series` · `GET /watch-series/:id/models` · `GET /watch-models/:id/sizes` · `GET /lug-widths`, plus `GET /:id`, `POST`, `PUT /:id` and `PATCH /:id/status` on each level (writes admin) |
+| Watches | `GET /watch-brands` · `GET /watch-brands/:id/series` · `GET /watch-series/:id/models` · `GET /watch-models?seriesId=` · `GET /watch-models/:id/sizes` · `GET /lug-widths`. Create with `POST /watch-brands`, `POST /watch-brands/:id/series`, `POST /watch-models`, `POST /watch-models/:id/sizes` and `POST /lug-widths`; each level also has `GET /:id`, `PUT /:id` and `PATCH /:id/status` (writes admin) |
 | Find My Strap | `GET /compatibility/search` |
 | Compatibility (admin) | `GET /compatibility/mappings` · `POST` · `POST /bulk` · `GET /:id` · `PUT /:id` · `DELETE /:id` (deactivates) |
 | Uploads (admin) | `POST /uploads` (multipart field `images`: 1–10 jpg/png/webp files, 5 MB each) |
@@ -179,7 +289,7 @@ Base URL: `/api`. Write routes marked **admin** need an admin JWT (`Authorizatio
 | Reviews | `GET /products/:id/reviews?sort=newest\|highest\|lowest&rating=` (public, approved only, with the stars breakdown) · `POST /reviews` · `GET /reviews/mine` · `PUT /reviews/:id` (customer) · `POST /uploads/reviews` (customer, up to 3 photos) · `GET /reviews?status=pending` · `PATCH /reviews/:id/status` (admin) |
 | Dashboard & reports (admin) | `GET /admin/dashboard` · `GET /admin/reports/sales?from=2026-09-01&to=2026-09-30` (add `&format=csv` to download) |
 
-Records are never hard-deleted; they are deactivated. Admins can list inactive records with `?includeInactive=true`. Prices in JSON bodies are integer paise (₹2,499 = `249900`); prices in query strings are rupees.
+Catalog, watch, coupon and user records and compatibility mappings are never deleted, only deactivated. Addresses, cart lines and wishlist entries are really removed. Products and the watch hierarchy hide inactive records unless an admin asks for `?includeInactive=true`; the reference lists (`/categories`, `/collections`, `/materials`, `/colors`) and `/product-variants` filter with `?isActive=true|false` instead. Prices in JSON bodies are integer paise (₹2,499 = `249900`); prices in query strings are rupees.
 
 **Product listing:** `GET /products?search=&category=&collection=&material=&color=&lugWidth=20mm&minPrice=&maxPrice=&minRating=&inStock=&onSale=&newArrival=&bestSeller=&featured=&sort=&page=&limit=`. `sort` is one of `relevance`, `newest`, `oldest`, `price_asc`, `price_desc`, `best_selling`, `top_rated`, `featured`. Pages hold 10 items by default, up to 50.
 
@@ -191,9 +301,12 @@ Records are never hard-deleted; they are deactivated. Admins can list inactive r
 |---|---|
 | 400 | Validation failed, invalid id or a broken business rule |
 | 401 | Missing, invalid or expired token, or inactive account |
-| 403 | Logged in without the required role |
+| 403 | Logged in without the required role, or reviewing an order that is not yours or not delivered yet |
 | 404 | Record or route not found |
 | 409 | Duplicate (email, SKU, slug, mapping), or stock or an order changed meanwhile |
+| 413 | Uploaded file over 5 MB |
+| 429 | Too many requests: 10 logins or registrations per 15 minutes per IP, 300 requests overall (ten times more in development) |
+| 500 | Unexpected error, with a generic message (stack traces only in development) |
 
 ## 🧪 Testing
 
@@ -210,6 +323,20 @@ npm test                    # component tests (Vitest)
 npm run lint
 ```
 
+The frontend tests cover forms and their validation, route guards, the cart, checkout, orders, reviews, every admin screen, and the loading, empty and error states. Before release, every page was also checked in a real browser at desktop and phone widths (down to 360px), along with the full customer and admin journeys. The results are in [docs/QA_REPORT.md](docs/QA_REPORT.md).
+
+## ⚠️ Known limitations
+
+- **Online payment is simulated.** The mock gateway follows a real gateway's create → pay → verify steps, but takes no money and checks no signature. Razorpay is planned for Tier 3.
+- **Signing out does not revoke the token on the server.** JWTs are stateless, so a copied token stays valid until it expires (7 days by default). Changing the password or deactivating the account does revoke every token. "Log out everywhere" is planned for M8.
+- **No emails or SMS.** Order updates appear in My orders only. There is no password reset by email yet (M8).
+- **Images are stored on the server's disk** (`backend/uploads`), not in a CDN such as Cloudinary. A deployment needs a persistent disk, or `UPLOAD_DIR` pointed at one.
+- **No guest checkout.** Guests can fill a cart, but must sign in to check out. Their cart moves into their account when they sign in.
+- **India only.** Prices are in INR, addresses must be Indian (6-digit PIN code, 10-digit mobile), and GST is included in prices with no separate tax line.
+- **Shipping is a flat rule** (free above ₹1,999). There is no courier integration; the admin types tracking notes by hand.
+- **Demo data is illustrative.** Watch lug widths and products are examples, not manufacturer specifications.
+- **Not deployed yet.** The app runs locally. A live deployment is planned for M10.
+
 ## 🗺️ Roadmap
 
 | Milestone | Scope | Status |
@@ -220,13 +347,21 @@ npm run lint
 | M3 | Cart, wishlist, addresses | Done |
 | M4 | Checkout, orders, coupons, COD + mock online payment, inventory, order tracking | Done |
 | M5 | Admin back office: dashboard, reports, orders, customers, coupons, products, inventory, catalog, watches, compatibility | Done |
-| M6 | Verified reviews with photos, QA, documentation | In progress (reviews and QA done) |
+| M6 | Verified reviews with photos, QA, documentation | Done |
 | M7 | Promotions, CMS, blog, customer gallery, newsletter | Planned |
 | M8 | Account extras: forgot password, email verification, profile edit, log out everywhere, Google sign-in, mobile OTP | Planned |
 | M9 | Shopping extras: My Watches, lug width guide, recently viewed, back-in-stock alerts, compare, search suggestions, bundles | Planned |
 | M10 | Launch: live deploy, PWA, dark mode, WhatsApp updates, strap-on-watch preview | Planned |
 
-The full product specification (data model, API contract, business rules) is in [`docs/`](docs/).
+## 📚 Documentation
+
+| Document | What is in it |
+|---|---|
+| [Master specification](docs/Watch_Strap_Master_Specification.pdf) | Scope, data model, business rules, API contract and roadmap |
+| [API reference](docs/API.md) | Every endpoint with its access, parameters, limits and errors |
+| [Database notes](docs/DATABASE.md) | Collections, fields, relationships and indexes |
+| [QA report](docs/QA_REPORT.md) | The acceptance checklist, how each item was tested, and bugs fixed |
+| [Postman collection](docs/postman/) | 132 requests in 18 folders, with an environment and example responses |
 
 ## 👤 Author
 
