@@ -1,6 +1,7 @@
 /**
  * Demo products. Prices are in rupees here and converted to paise by the
- * seeder. Each standard family gets one variant per colour × lug width.
+ * seeder. Each standard family gets one variant per colour × lug width
+ * (2–6 variants per product).
  *
  * flags: isFeatured, isNewArrival, bestSellerOverride
  * onSale: variants get a compareAtPrice 25% above the price
@@ -15,7 +16,7 @@ const standardFamilies = [
     collections: ["heritage"],
     price: 2499,
     colors: ["tan", "brown", "black"],
-    widths: [18, 20, 22],
+    widths: [20, 22],
     flags: { isFeatured: true, bestSellerOverride: true },
     soldCount: 140,
     rating: [4.8, 96],
@@ -61,7 +62,7 @@ const standardFamilies = [
     material: "suede",
     collections: ["heritage"],
     price: 2299,
-    colors: ["grey", "beige", "brown"],
+    colors: ["grey", "brown"],
     widths: [18, 20, 22],
     flags: { isFeatured: true },
     soldCount: 88,
@@ -107,7 +108,7 @@ const standardFamilies = [
     material: "fkm-rubber",
     collections: ["outdoor"],
     price: 2999,
-    colors: ["black", "orange", "navy"],
+    colors: ["black", "orange"],
     widths: [20, 22, 24],
     flags: { isFeatured: true },
     soldCount: 120,
@@ -133,7 +134,7 @@ const standardFamilies = [
     collections: ["everyday-essentials"],
     price: 1299,
     colors: ["navy", "green", "grey"],
-    widths: [18, 20, 22],
+    widths: [20, 22],
     soldCount: 210,
     rating: [4.5, 130],
     garmin: true,
@@ -169,6 +170,66 @@ const standardFamilies = [
     price: 1599,
     colors: ["green", "beige"],
     widths: [20, 22],
+  },
+  {
+    name: "Bund Pad Leather",
+    code: "BPL",
+    category: "leather",
+    material: "full-grain-leather",
+    collections: ["heritage"],
+    price: 2899,
+    colors: ["brown", "black"],
+    widths: [20, 22],
+  },
+  {
+    name: "Shell Cordovan Leather",
+    code: "SCL",
+    category: "leather",
+    material: "full-grain-leather",
+    price: 3999,
+    colors: ["burgundy", "black"],
+    widths: [18, 20],
+    flags: { isNewArrival: true },
+  },
+  {
+    name: "Lightweight Suede",
+    code: "LWS",
+    category: "suede",
+    material: "suede",
+    collections: ["everyday-essentials"],
+    price: 1899,
+    colors: ["tan", "blue"],
+    widths: [18, 20],
+    onSale: true,
+  },
+  {
+    name: "Waffle Dive Rubber",
+    code: "WDR",
+    category: "rubber",
+    material: "fkm-rubber",
+    collections: ["outdoor"],
+    price: 2199,
+    colors: ["black", "navy"],
+    widths: [20, 22],
+  },
+  {
+    name: "Chevron Sailcloth",
+    code: "CSC",
+    category: "sailcloth",
+    material: "sailcloth",
+    price: 2499,
+    colors: ["beige", "navy"],
+    widths: [20, 22, 24],
+  },
+  {
+    name: "Petite Nylon Loop",
+    code: "PNL",
+    category: "nylon",
+    material: "nylon",
+    price: 999,
+    colors: ["black", "grey"],
+    widths: [16, 18],
+    flags: { isNewArrival: true },
   },
 ];
 

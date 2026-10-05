@@ -29,6 +29,7 @@ export function useAddresses() {
     isLoading: isAuthenticated && query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
     save: (id, values) => save.mutateAsync({ id, values }),
     remove: (id) => remove.mutateAsync(id),
     setDefault: (id) => setDefault.mutateAsync(id),

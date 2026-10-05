@@ -84,7 +84,7 @@ function AddressCard({ address, onEdit }) {
 
 export default function AddressesPage() {
   useDocumentTitle('Addresses')
-  const { items, isLoading, isError, error, save } = useAddresses()
+  const { items, isLoading, isError, error, refetch, save } = useAddresses()
   const toast = useToast()
   // null = list, 'new' = adding, an address = editing it
   const [editing, setEditing] = useState(null)
@@ -96,7 +96,7 @@ export default function AddressesPage() {
     setEditing(null)
   }
 
-  if (isError) return <ErrorState error={error} />
+  if (isError) return <ErrorState error={error} onRetry={refetch} />
 
   return (
     <div>

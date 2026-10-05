@@ -1,0 +1,91 @@
+# QA report
+
+M6 Part 3, run on 5 October 2026 on the `watch-strap-dev` branch, against a freshly seeded database.
+
+## How it was tested
+
+| Check | How |
+|---|---|
+| Automated tests | `npm test` in `backend/` (285 API tests on in-memory MongoDB) and `frontend/` (129 component tests) plus `npm run lint` |
+| API contract | The Postman collection run with newman: 132 requests, 133 assertions |
+| Every page | A browser sweep of 34 storefront, account and admin pages at 1440px, 390px and 360px. It checks horizontal overflow, console errors, failed requests, blank pages, leftover loading skeletons and a missing `h1` |
+| Error states | The same pages loaded with every API call failing (except sign-in), to confirm each one shows an error with **Try again** |
+| Empty states | Every account page, the cart and checkout as a brand new customer |
+| Customer journey | On a 360px phone: register, search, sort, filter, Find My Strap, out-of-stock variant, wishlist, cart, address form, coupons, cash on delivery, mock online payment (fail, then pay), cancel with a reason, sign out |
+| Admin journey | Add a colour, product (with photo), variant and coupon. Then the customer buys it and the admin confirms, packs, ships and delivers it. Stock, history, the sales report and CSV are checked |
+| Reviews | A customer reviews a delivered strap with a photo. The admin publishes it and the product page rating updates |
+| Status codes and security | A probe of Section 8 of the specification against the running API |
+
+## Acceptance checklist (Section 12)
+
+| Item | Result |
+|---|---|
+| App starts from the README on a clean machine | Checked in M6 Part 4 |
+| Customer can register and log in; admin can log in | Pass |
+| JWT-protected routes and role-based authorization work server-side | Pass. Every admin route rejects visitors (401) and customers (403) |
+| Products can be browsed, searched, filtered and sorted | Pass |
+| Server-side pagination defaults to 10 per page | Pass. The storefront asks for 12 per page so its grid stays even |
+| Find My Strap returns compatibility-based results for smart and traditional watches | Pass (Apple Watch, Garmin, Samsung, Seiko) |
+| Product detail shows price, stock, compatibility and specifications | Pass |
+| Customer can manage wishlist, cart and addresses | Pass |
+| Customer can place an order with COD and with mock online payment | Pass |
+| Order status can be tracked with a timeline | Pass |
+| Admin can manage products, variants, categories, collections, watch data and compatibility | Pass |
+| Admin can manage inventory, customers, orders and coupons | Pass |
+| Verified reviews and ratings work, with moderation | Pass |
+| Frontend and backend validation match | Pass after fix 6 |
+| Correct HTTP status codes (Section 8) | Pass |
+| Loading, empty and error states on every page | Pass after fixes 1–4 |
+| No passwords, tokens or secrets in responses, logs or Git history | Pass after fix 5. No `.env` file was ever committed, and there is no request logger |
+| Automated tests pass with `npm test` | Pass |
+
+### Seed data
+
+The seed now matches the specification:
+- 1 admin and 2 customers.
+- 8 watch brands (4 smart, 4 traditional).
+- 7 lug widths, 5 materials and 10 colours.
+- 24 products, each with 2–6 variants (110 in all).
+- Compatibility mappings.
+- 9 orders across every status.
+- 8 reviews and 3 coupons.
+
+`seed.test.js` checks these counts.
+
+### Status codes checked
+
+| Code | Cases |
+|---|---|
+| 400 | Malformed ObjectId, quantity 0, unknown coupon, a register form with three bad fields, a fake image upload |
+| 401 | No token, a garbage token, a wrong password |
+| 403 | A customer creating a product or opening the dashboard |
+| 404 | An unknown route, a missing product, another customer's order (its existence is not revealed) |
+| 409 | Duplicate email, duplicate SKU, more units than in stock ("Only 2 left in stock") |
+| 413 | An upload over 5 MB |
+
+Other checks:
+- Registering with `role: "admin"` creates a customer.
+- `ratingAvg` and `soldCount` cannot be set through the API.
+- Helmet headers are present.
+- CORS answers only with `CLIENT_URL`.
+
+## Bugs found and fixed
+
+| # | Problem | Fix | Test |
+|---|---|---|---|
+| 1 | Find My Strap showed "Nothing listed here yet" or "Start with your watch brand" when the watch list failed to load | Each list (brands, series, models, sizes, lug widths) now shows "We could not load the …" with **Try again** | `ErrorStates.test.jsx` |
+| 2 | My account overview said "No orders yet", "0 saved" and "Not set" when its data failed to load | It shows the error with **Try again** | `ErrorStates.test.jsx` |
+| 3 | Wishlist and Addresses showed an error with no way to retry | Added **Try again** | `ErrorStates.test.jsx` |
+| 4 | Checkout asked the server for prices even with an empty cart (a 400 in the console), the empty state had no heading, and a failed cart load left skeletons on screen | Checkout reads the cart first: an empty cart shows the empty state with a heading, and a failed cart shows the error | `CheckoutPage.test.jsx` |
+| 5 | `GET /auth/profile` and the admin user detail returned the internal `tokenVersion` | Removed from every user response | `auth.test.js`, `adminUsers.test.js` |
+| 6 | The address form let a customer type more than the API accepts, so long names failed only after submitting | Inputs now stop at the API limits (name, city and state 100; address lines 200) | Browser check |
+| 7 | An old shop link with a material or colour that no longer exists showed "Something went wrong" with a retry that could never work | It shows "No straps match" with **Clear filters** | `ErrorStates.test.jsx` |
+| 8 | On a 360px phone, checkout was 13px wider than the screen, so its cards were cut off | Page columns can now shrink below their content. The same change was made to cart, order detail and reports | Browser check (360px) |
+| 9 | The seed had 18 products, and four of them had 9 variants | 24 products with 2–6 variants each | `seed.test.js` |
+
+## Known limitations
+
+- **Signing out does not revoke the token on the server.** JWTs are stateless: the browser forgets the token, but a copied token stays valid until it expires (7 days). Changing the password or deactivating the account still revokes every token. "Log out everywhere" is planned for M8.
+- The Postman collection has no separate environment file yet. Its variables live in the collection. Planned for M6 Part 4.
+- Online payment is a simulation. No real gateway is connected.
+- Watch lug widths and products are illustrative demo data, not manufacturer specifications.

@@ -4,6 +4,11 @@ const Order = require("../src/models/Order");
 const InventoryTransaction = require("../src/models/InventoryTransaction");
 const Review = require("../src/models/Review");
 const Product = require("../src/models/Product");
+const ProductVariant = require("../src/models/ProductVariant");
+const LugWidth = require("../src/models/LugWidth");
+const Material = require("../src/models/Material");
+const Color = require("../src/models/Color");
+const WatchBrand = require("../src/models/WatchBrand");
 
 beforeAll(db.connect);
 afterAll(db.disconnect);
@@ -18,14 +23,27 @@ const search = (query) => api().get(`/api/compatibility/search?${query}`);
 const slugs = (res) => res.body.data.items.map((item) => item.slug);
 
 describe("seed data", () => {
-  it("creates the demo catalog", () => {
+  it("creates the demo catalog the spec asks for", async () => {
     expect(summary).toMatchObject({
       users: 3,
       watchBrands: 8,
-      products: 18,
-      variants: 96,
+      products: 24,
+      variants: 110,
     });
     expect(summary.mappings).toBeGreaterThan(0);
+
+    const perProduct = await ProductVariant.aggregate([{ $group: { _id: "$productId", count: { $sum: 1 } } }]);
+    expect(perProduct).toHaveLength(24);
+    for (const { count } of perProduct) {
+      expect(count).toBeGreaterThanOrEqual(2);
+      expect(count).toBeLessThanOrEqual(6);
+    }
+    expect(await LugWidth.countDocuments()).toBe(7);
+    expect(await Material.countDocuments()).toBe(5);
+    expect(await Color.countDocuments()).toBe(10);
+    const brands = await WatchBrand.find().lean();
+    expect(brands.filter((brand) => brand.type === "smart")).toHaveLength(4);
+    expect(brands.filter((brand) => brand.type === "traditional")).toHaveLength(4);
   });
 
   it("creates coupons and demo orders across the lifecycle", async () => {
@@ -80,10 +98,10 @@ describe("seed data", () => {
 
   it("can be run twice (wipes before inserting)", async () => {
     const again = await seedDatabase();
-    expect(again.products).toBe(18);
+    expect(again.products).toBe(24);
 
     const res = await api().get("/api/products?limit=50");
-    expect(res.body.meta.total).toBe(18);
+    expect(res.body.meta.total).toBe(24);
   });
 
   it("lets the demo admin log in", async () => {
@@ -117,14 +135,14 @@ describe("Find My Strap on seed data", () => {
     expect(res.body.data.resolved.lugWidth.label).toBe("20mm");
     expect(slugs(res)).not.toContain("apple-watch-leather-link");
     expect(slugs(res)).toContain("heritage-full-grain-leather");
-    expect(res.body.meta.total).toBe(13); // every standard family except Slim Dress (16–19mm)
+    expect(res.body.meta.total).toBe(18); // every standard family except Slim Dress and Petite Nylon Loop (16–19mm)
   });
 
   it("Samsung (smart, lug-width mode) gets standard 20mm straps", async () => {
     const res = await search("brand=samsung&series=galaxy-watch&model=galaxy-watch6&size=44mm&limit=50");
 
     expect(res.body.data.mode).toBe("lugWidth");
-    expect(res.body.meta.total).toBe(13);
+    expect(res.body.meta.total).toBe(18);
   });
 
   it("Garmin Venu 3 gets its mapped 22mm standard straps", async () => {

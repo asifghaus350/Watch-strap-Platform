@@ -4,7 +4,7 @@ A full-stack e-commerce platform for watch straps, built with the MERN stack. It
 
 The platform targets the Indian market (INR, COD + online payments) and is designed as a production-style product, not a CRUD demo.
 
-> **Status:** in active development. The storefront, Find My Strap, cart, checkout (COD and a simulated online payment), orders, inventory, the admin back office and verified reviews work end to end; QA and documentation are next. See the roadmap below.
+> **Status:** in active development. The storefront, Find My Strap, cart, checkout (COD and a simulated online payment), orders, inventory, the admin back office and verified reviews work end to end and have been through a full QA pass ([QA report](docs/QA_REPORT.md)); final documentation is next. See the roadmap below.
 
 ## ✨ Highlights
 
@@ -19,7 +19,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Order lifecycle with side effects.** Placed → confirmed → packed → shipped → delivered, with cancellation and returns that put stock back, refund paid orders and release coupon uses. Every stock change is recorded in an append-only ledger.
 - **An admin panel to run the store.** Dashboard and sales reports, order fulfilment, products with photo uploads and variants, stock with a full history, customers and staff accounts, coupons, the watch catalogue and strap compatibility, all without touching the API by hand. It loads as a separate bundle, so shoppers never download it.
 - **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
-- **Tested.** 285 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 121 frontend tests; and a 132-request Postman collection covers the same API.
+- **Tested.** 285 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 129 frontend tests; and a 132-request Postman collection covers the same API.
 
 ## 🛠️ Tech stack
 
@@ -89,7 +89,7 @@ The storefront calls `http://localhost:5000/api` by default; set `VITE_API_BASE_
 
 ### Demo data
 
-`npm run seed` wipes the database and loads 8 watch brands (Apple, Google, Garmin, Samsung, Seiko, Casio, Titan, Fossil), 18 products with 96 variants, compatibility mappings, a saved address for each customer, 3 coupons, 9 orders in different states (placed through the real checkout, so stock and the stock ledger match) and 8 verified reviews of the delivered ones (6 approved, 1 waiting for moderation, 1 rejected). Product ratings are calculated from the approved reviews, never typed in. It only runs when `NODE_ENV=development`. Watch lug widths and products are illustrative demo data, not manufacturer specifications.
+`npm run seed` wipes the database and loads 8 watch brands (Apple, Google, Garmin, Samsung, Seiko, Casio, Titan, Fossil), 24 products with 2–6 variants each (110 in all), compatibility mappings, a saved address for each customer, 3 coupons, 9 orders in different states (placed through the real checkout, so stock and the stock ledger match) and 8 verified reviews of the delivered ones (6 approved, 1 waiting for moderation, 1 rejected). Product ratings are calculated from the approved reviews, never typed in. It only runs when `NODE_ENV=development`. Watch lug widths and products are illustrative demo data, not manufacturer specifications.
 
 Coupons to try at checkout: `FLAT200` (₹200 off above ₹1,499), `FESTIVE15` (15% off above ₹2,499, up to ₹500) and `WELCOME10` (10% off, once per customer; Asha has already used it).
 
@@ -220,7 +220,7 @@ npm run lint
 | M3 | Cart, wishlist, addresses | Done |
 | M4 | Checkout, orders, coupons, COD + mock online payment, inventory, order tracking | Done |
 | M5 | Admin back office: dashboard, reports, orders, customers, coupons, products, inventory, catalog, watches, compatibility | Done |
-| M6 | Verified reviews with photos, QA, documentation | Planned |
+| M6 | Verified reviews with photos, QA, documentation | In progress (reviews and QA done) |
 | M7 | Promotions, CMS, blog, customer gallery, newsletter | Planned |
 | M8 | Account extras: forgot password, email verification, profile edit, log out everywhere, Google sign-in, mobile OTP | Planned |
 | M9 | Shopping extras: My Watches, lug width guide, recently viewed, back-in-stock alerts, compare, search suggestions, bundles | Planned |

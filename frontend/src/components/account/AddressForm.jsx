@@ -62,7 +62,7 @@ export default function AddressForm({ initial, onSubmit, onCancel }) {
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormField id="fullName" label="Full name" autoComplete="name" {...field('fullName')} />
+        <FormField id="fullName" label="Full name" autoComplete="name" maxLength={100} {...field('fullName')} />
         <FormField
           id="phone"
           label="Mobile number"
@@ -78,17 +78,19 @@ export default function AddressForm({ initial, onSubmit, onCancel }) {
         id="addressLine1"
         label="House number and street"
         autoComplete="address-line1"
+        maxLength={200}
         {...field('addressLine1')}
       />
       <FormField
         id="addressLine2"
         label="Area, landmark (optional)"
         autoComplete="address-line2"
+        maxLength={200}
         {...field('addressLine2')}
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <FormField id="city" label="City" autoComplete="address-level2" {...field('city')} />
+        <FormField id="city" label="City" autoComplete="address-level2" maxLength={100} {...field('city')} />
 
         <div>
           <label htmlFor="state" className="block text-sm font-medium">

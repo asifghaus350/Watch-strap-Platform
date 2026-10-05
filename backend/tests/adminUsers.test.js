@@ -53,6 +53,7 @@ describe("POST /api/users", () => {
     expect(res.status).toBe(201);
     expect(res.body.data.user).toMatchObject({ email: "staff@example.com", role: "admin", orderCount: 0 });
     expect(res.body.data.user.password).toBeUndefined();
+    expect(res.body.data.user.tokenVersion).toBeUndefined();
 
     const login = await api().post("/api/auth/login").send({ email: "staff@example.com", password: "Staff@12345" });
     expect(login.status).toBe(200);

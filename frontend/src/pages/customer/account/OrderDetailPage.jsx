@@ -198,7 +198,7 @@ export default function OrderDetailPage() {
         </p>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
           <h3 className="font-sans text-base font-semibold">Items</h3>
           <ul className="mt-4 divide-y divide-line">
