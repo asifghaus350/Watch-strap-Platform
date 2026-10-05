@@ -188,7 +188,7 @@ export default function OrderDetailPage() {
     return (
       <div>
         <PageHeader title="Order" back={back} />
-        <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <Skeleton className="h-96" />
           <Skeleton className="h-96" />
         </div>
@@ -213,7 +213,7 @@ export default function OrderDetailPage() {
         description={`Placed ${formatDateTime(order.createdAt)} · ${PAYMENT_METHOD[order.paymentMethod]} · ${PAYMENT_STATUS[order.paymentStatus]}`}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem] lg:items-start">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <div className="min-w-0 space-y-6">
           <Panel title="Next step">
             <NextStep key={order.orderStatus} order={order} onChange={changeStatus} />

@@ -180,7 +180,7 @@ export default function CartPage() {
           <ErrorState error={error} onRetry={refetch} />
         </div>
       ) : isLoading ? (
-        <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_22rem]">
+        <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="space-y-6">
             {[1, 2].map((key) => (
               <Skeleton key={key} className="h-28 w-full" />
@@ -206,7 +206,7 @@ export default function CartPage() {
           />
         </div>
       ) : (
-        <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_22rem] lg:items-start">
+        <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
           <ul className="divide-y divide-line border-y border-line">
             {cart.items.map((line) => (
               <CartLine key={line.variantId} line={line} />

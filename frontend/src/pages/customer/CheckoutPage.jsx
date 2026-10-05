@@ -6,6 +6,7 @@ import { orderApi } from '../../api/endpoints'
 import AddressForm from '../../components/account/AddressForm'
 import Icon from '../../components/common/Icon'
 import { Button, EmptyState, ErrorState, Skeleton } from '../../components/common/ui'
+import { useCart } from '../../context/CartContext'
 import { useAddresses } from '../../hooks/useAddresses'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { formatPrice, pluralize } from '../../utils/format'
@@ -289,6 +290,9 @@ export default function CheckoutPage() {
   const queryClient = useQueryClient()
 
   const addresses = useAddresses()
+  const cart = useCart()
+  // Known to be empty: no need to ask the server for prices.
+  const cartIsEmpty = !cart.isLoading && !cart.isError && cart.cart.items.length === 0
   const [chosenAddressId, setAddressId] = useState(null)
   // The customer's choice, or else their default address.
   const addressId =
@@ -318,6 +322,7 @@ export default function CheckoutPage() {
       }
     },
     staleTime: 0,
+    enabled: !cart.isLoading && !cart.isError && !cartIsEmpty,
   })
 
   // The coupon that is actually applied to the prices shown.
@@ -359,9 +364,10 @@ export default function CheckoutPage() {
     }
   }
 
-  if (quote.isError && quote.error?.message === 'Your cart is empty') {
+  if (cartIsEmpty || (quote.isError && quote.error?.message === 'Your cart is empty')) {
     return (
       <div className="container-page py-10">
+        <h1 className="mb-8 text-3xl sm:text-4xl">Checkout</h1>
         <EmptyState
           title="Your cart is empty"
           text="Add a strap to your cart before checking out."
@@ -379,12 +385,15 @@ export default function CheckoutPage() {
       </Link>
       <h1 className="mt-2 text-3xl sm:text-4xl">Checkout</h1>
 
-      {quote.isError ? (
+      {cart.isError || quote.isError ? (
         <div className="mt-8">
-          <ErrorState error={quote.error} onRetry={quote.refetch} />
+          <ErrorState
+            error={cart.isError ? cart.error : quote.error}
+            onRetry={cart.isError ? cart.refetch : quote.refetch}
+          />
         </div>
       ) : !quote.data ? (
-        <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_24rem]">
+        <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_24rem]">
           <div className="space-y-6">
             <Skeleton className="h-40 w-full" />
             <Skeleton className="h-56 w-full" />
@@ -392,7 +401,7 @@ export default function CheckoutPage() {
           <Skeleton className="h-96 w-full" />
         </div>
       ) : (
-        <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_24rem] lg:items-start">
+        <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
           <div className="space-y-6">
             <AddressStep addresses={addresses} selectedId={addressId} onSelect={setAddressId} />
             <PaymentStep method={paymentMethod} onChange={setPaymentMethod} notes={notes} onNotesChange={setNotes} />

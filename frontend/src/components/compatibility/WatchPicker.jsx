@@ -1,6 +1,6 @@
 import { useWatchBrands, useWatchModels, useWatchSeries, useWatchSizes } from '../../hooks/queries'
 import Icon from '../common/Icon'
-import { Skeleton } from '../common/ui'
+import { Button, Skeleton } from '../common/ui'
 
 function Step({ number, title, done, summary, onReset, children }) {
   return (
@@ -28,7 +28,20 @@ function Step({ number, title, done, summary, onReset, children }) {
   )
 }
 
-function Choices({ items, loading, onPick, label = (item) => item.name, grid = 'grid-cols-2 sm:grid-cols-3' }) {
+/** Shown in place of a list that failed to load. */
+export function ChoicesError({ query, what }) {
+  return (
+    <div role="alert" className="rounded-lg border border-sale/30 bg-sale/5 px-4 py-3 text-sm">
+      <p>We could not load the {what}.</p>
+      <Button variant="outline" size="sm" className="mt-2" onClick={() => query.refetch()}>
+        Try again
+      </Button>
+    </div>
+  )
+}
+
+function Choices({ items, loading, error, onPick, label = (item) => item.name, grid = 'grid-cols-2 sm:grid-cols-3' }) {
+  if (error) return error
   if (loading) {
     return (
       <div className={`grid gap-2 ${grid}`}>
@@ -91,7 +104,7 @@ export default function WatchPicker({ selection, onChange }) {
         onReset={() => onChange({ brand: null, series: null, model: null, size: null })}
       >
         {smart.length ? <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted">Smartwatches</p> : null}
-        <Choices items={smart} loading={brands.isLoading} onPick={(b) => onChange({ brand: b.slug, series: null, model: null, size: null })} />
+        <Choices items={smart} loading={brands.isLoading} error={brands.isError ? <ChoicesError query={brands} what="watch brands" /> : null} onPick={(b) => onChange({ brand: b.slug, series: null, model: null, size: null })} />
         {traditional.length ? (
           <p className="mb-2 mt-5 text-xs font-medium uppercase tracking-wider text-muted">Watches</p>
         ) : null}
@@ -106,7 +119,7 @@ export default function WatchPicker({ selection, onChange }) {
           summary={currentSeries?.name}
           onReset={() => onChange({ series: null, model: null, size: null })}
         >
-          <Choices items={series.data || []} loading={series.isLoading} onPick={(s) => onChange({ series: s.slug, model: null, size: null })} />
+          <Choices items={series.data || []} loading={series.isLoading} error={series.isError ? <ChoicesError query={series} what="series" /> : null} onPick={(s) => onChange({ series: s.slug, model: null, size: null })} />
         </Step>
       ) : null}
 
@@ -118,7 +131,7 @@ export default function WatchPicker({ selection, onChange }) {
           summary={model?.name}
           onReset={() => onChange({ model: null, size: null })}
         >
-          <Choices items={models.data || []} loading={models.isLoading} onPick={(m) => onChange({ model: m.slug, size: null })} />
+          <Choices items={models.data || []} loading={models.isLoading} error={models.isError ? <ChoicesError query={models} what="models" /> : null} onPick={(m) => onChange({ model: m.slug, size: null })} />
         </Step>
       ) : null}
 
@@ -127,6 +140,7 @@ export default function WatchPicker({ selection, onChange }) {
           <Choices
             items={sizes.data || []}
             loading={sizes.isLoading}
+            error={sizes.isError ? <ChoicesError query={sizes} what="case sizes" /> : null}
             label={(s) => s.label}
             grid="grid-cols-3 sm:grid-cols-4"
             onPick={(s) => onChange({ size: s.label })}

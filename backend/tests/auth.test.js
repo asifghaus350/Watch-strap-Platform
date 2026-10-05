@@ -18,6 +18,7 @@ describe("POST /api/auth/register", () => {
     expect(res.body.data.user.email).toBe("asha@example.com");
     expect(res.body.data.user.role).toBe("customer");
     expect(res.body.data.user.password).toBeUndefined();
+    expect(res.body.data.user.tokenVersion).toBeUndefined();
     expect(res.body.data.token).toEqual(expect.any(String));
   });
 

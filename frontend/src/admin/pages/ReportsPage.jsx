@@ -211,7 +211,7 @@ export default function ReportsPage() {
             />
           </Panel>
 
-          <div className="grid gap-6 lg:grid-cols-[1fr_2fr]">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
             <Panel title="How customers paid">
               <PaymentSplit rows={data.byPaymentMethod} revenue={data.summary.revenue} />
             </Panel>

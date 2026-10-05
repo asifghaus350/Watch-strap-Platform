@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 
 import Icon from '../../../components/common/Icon'
+import { ErrorState } from '../../../components/common/ui'
 import { useAuth } from '../../../context/AuthContext'
 import { useCart } from '../../../context/CartContext'
 import { useAddresses } from '../../../hooks/useAddresses'
@@ -37,31 +38,42 @@ export default function AccountOverviewPage() {
   const latest = orders.data?.data[0]
 
   const defaultAddress = addresses.items.find((address) => address.isDefault)
+  // Without these the tiles would claim "No orders yet" or "0 saved".
+  const failed = [orders, wishlist, addresses].find((query) => query.isError)
 
   return (
     <div>
       <h2 className="text-2xl">Hello, {user.name.split(' ')[0]}</h2>
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <Tile
-          to={latest ? `/account/orders/${latest._id}` : '/account/orders'}
-          icon="box"
-          title={latest ? `Latest order · ${latest.orderNumber}` : 'Orders'}
-          value={latest ? ORDER_STATUS[latest.orderStatus].label : orders.isLoading ? '…' : 'No orders yet'}
-        />
-        <Tile to="/cart" icon="bag" title="Cart" value={`${count} ${count === 1 ? 'item' : 'items'}`} />
-        <Tile
-          to="/account/wishlist"
-          icon="heart"
-          title="Wishlist"
-          value={`${wishlist.items.length} saved`}
-        />
-        <Tile
-          to="/account/addresses"
-          icon="pin"
-          title="Default address"
-          value={defaultAddress ? `${defaultAddress.city}, ${defaultAddress.postalCode}` : 'Not set'}
-        />
-      </div>
+      {failed ? (
+        <div className="mt-6">
+          <ErrorState
+            error={failed.error}
+            onRetry={() => [orders, wishlist, addresses].filter((query) => query.isError).forEach((query) => query.refetch())}
+          />
+        </div>
+      ) : (
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <Tile
+            to={latest ? `/account/orders/${latest._id}` : '/account/orders'}
+            icon="box"
+            title={latest ? `Latest order · ${latest.orderNumber}` : 'Orders'}
+            value={latest ? ORDER_STATUS[latest.orderStatus].label : orders.isLoading ? '…' : 'No orders yet'}
+          />
+          <Tile to="/cart" icon="bag" title="Cart" value={`${count} ${count === 1 ? 'item' : 'items'}`} />
+          <Tile
+            to="/account/wishlist"
+            icon="heart"
+            title="Wishlist"
+            value={`${wishlist.items.length} saved`}
+          />
+          <Tile
+            to="/account/addresses"
+            icon="pin"
+            title="Default address"
+            value={defaultAddress ? `${defaultAddress.city}, ${defaultAddress.postalCode}` : 'Not set'}
+          />
+        </div>
+      )}
       {orders.data?.meta.total > 0 ? (
         <p className="mt-8 text-sm">
           <Link to="/account/orders" className="font-medium underline underline-offset-2">

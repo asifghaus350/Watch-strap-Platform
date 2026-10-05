@@ -27,6 +27,7 @@ export function useWishlist() {
     isLoading: isAuthenticated && query.isLoading,
     isError: query.isError,
     error: query.error,
+    refetch: query.refetch,
     isSaved: (productId) => items.some((item) => item._id === productId),
     toggle: (productId) => toggle.mutateAsync({ productId, saved: items.some((item) => item._id === productId) }),
     isToggling: toggle.isPending,

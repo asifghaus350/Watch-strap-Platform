@@ -14,7 +14,7 @@ import { formatPrice } from '../../../utils/format'
  */
 export default function WishlistPage() {
   useDocumentTitle('Wishlist')
-  const { items, isLoading, isError, error, toggle } = useWishlist()
+  const { items, isLoading, isError, error, refetch, toggle } = useWishlist()
   const toast = useToast()
 
   const remove = async (item) => {
@@ -26,7 +26,7 @@ export default function WishlistPage() {
     }
   }
 
-  if (isError) return <ErrorState error={error} />
+  if (isError) return <ErrorState error={error} onRetry={refetch} />
 
   return (
     <div>

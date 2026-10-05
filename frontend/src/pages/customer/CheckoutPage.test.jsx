@@ -64,7 +64,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   localStorage.setItem('ws_token', 'jwt')
   authApi.profile.mockReturnValue(envelope({ user: { name: 'Asha Rao', email: 'asha@example.com', role: 'customer' } }))
-  cartApi.get.mockReturnValue(envelope({ items: [], summary: summary({ itemCount: 0 }) }))
+  cartApi.get.mockReturnValue(envelope(quote()))
   addressApi.list.mockReturnValue(envelope(addresses))
   orderApi.quote.mockImplementation((code) => {
     if (!code) return envelope(quote())
@@ -158,7 +158,27 @@ describe('CheckoutPage', () => {
     expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
   })
 
-  it('shows an empty state when the cart is empty', async () => {
+  it('shows an empty state without asking for prices when the cart is empty', async () => {
+    cartApi.get.mockReturnValue(envelope({ items: [], summary: summary({ itemCount: 0 }) }))
+    renderCheckout()
+
+    expect(await screen.findByText('Add a strap to your cart before checking out.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Checkout' })).toBeInTheDocument()
+    expect(orderApi.quote).not.toHaveBeenCalled()
+  })
+
+  it('shows an error with a retry when the cart cannot load', async () => {
+    const user = userEvent.setup()
+    cartApi.get.mockImplementationOnce(() => Promise.reject(new ApiError('Network error, please try again', 0)))
+    renderCheckout()
+
+    expect(await screen.findByText('Network error, please try again')).toBeInTheDocument()
+    expect(orderApi.quote).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('button', { name: 'Place order · ₹2,499' })).toBeInTheDocument()
+  })
+
+  it('shows the empty state when the cart was emptied elsewhere', async () => {
     orderApi.quote.mockRejectedValue(new ApiError('Your cart is empty', 400))
     renderCheckout()
 

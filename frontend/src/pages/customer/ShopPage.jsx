@@ -82,6 +82,8 @@ export default function ShopPage() {
   const activeCount = countActiveFilters(filters)
 
   const change = (changes) => setSearchParams(updateFilters(searchParams, changes))
+  // A shared or old link can name a material or colour that no longer exists.
+  const unknownFilter = isError && error.status === 404
   const clearAll = () => setSearchParams(filters.search ? { search: filters.search } : {})
 
   const sortOptions = filters.search
@@ -127,12 +129,16 @@ export default function ShopPage() {
             onClear={clearAll}
           />
 
-          {isError ? (
+          {isError && !unknownFilter ? (
             <ErrorState error={error} onRetry={refetch} />
-          ) : !isLoading && products.length === 0 ? (
+          ) : unknownFilter || (!isLoading && products.length === 0) ? (
             <EmptyState
               title="No straps match"
-              text="Try removing a filter, or let Find My Strap pick straps for your watch."
+              text={
+                unknownFilter
+                  ? `${error.message}. This link may be out of date.`
+                  : 'Try removing a filter, or let Find My Strap pick straps for your watch.'
+              }
               action={
                 <div className="flex flex-wrap justify-center gap-3">
                   {chips.length ? (

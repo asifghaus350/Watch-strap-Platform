@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 
 import { SortSelect } from '../../components/catalog/ListingToolbar'
-import WatchPicker from '../../components/compatibility/WatchPicker'
+import WatchPicker, { ChoicesError } from '../../components/compatibility/WatchPicker'
 import Icon from '../../components/common/Icon'
 import Pagination from '../../components/common/Pagination'
 import { Button, EmptyState, ErrorState } from '../../components/common/ui'
@@ -21,7 +21,8 @@ const SORTS = [
 const PAGE_SIZE = 12
 
 function WidthPicker({ value, onChange }) {
-  const { data: widths = [] } = useLugWidths()
+  const lugWidths = useLugWidths()
+  const widths = lugWidths.data || []
 
   return (
     <section className="rounded-card border border-line bg-surface p-5">
@@ -29,6 +30,11 @@ function WidthPicker({ value, onChange }) {
       <p className="mt-1 text-sm text-muted">
         The gap between the lugs, often engraved on the case back or listed in the manual.
       </p>
+      {lugWidths.isError ? (
+        <div className="mt-4">
+          <ChoicesError query={lugWidths} what="lug widths" />
+        </div>
+      ) : null}
       <div className="mt-4 flex flex-wrap gap-2">
         {widths.map((width) => {
           const active = value === width.label

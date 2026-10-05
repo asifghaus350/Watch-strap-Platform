@@ -27,36 +27,26 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
     - `admin/components/` DataTable, fields, PageHeader and StatusPill.
     - `admin/hooks/useListParams` (filters kept in the URL).
   - Watch phone width (390px): content inside a `sr-only` element must not widen the page.
-- Tests: `cd backend && npm test` (285 tests) · `cd frontend && npm test && npm run lint` (121 tests). The Postman collection is built by `docs/postman/build-collection.js` (132 requests, run with newman).
+- Tests: `cd backend && npm test` (285 tests) · `cd frontend && npm test && npm run lint` (129 tests). The Postman collection is built by `docs/postman/build-collection.js` (132 requests, run with newman).
 - Demo logins after seeding: `admin@watchstrap.local / Admin@12345`, `asha@example.com / Customer@123`, `rahul@example.com / Customer@123`.
 
-## Where the project is (2026-10-01)
+## Where the project is (2026-10-05)
 
 | Milestone | Status |
 |---|---|
 | M0 to M5: backend, catalog, Find My Strap, storefront, cart, checkout, orders, coupons, payments, inventory, admin back office | Done |
 | M6 Part 1: verified reviews API (moderation, photos, ratings from approved reviews only) | Done, merged (PR #15) |
 | M6 Part 2: reviews frontend (product page, write or edit from a delivered order, My reviews, admin moderation, dashboard count) | Done, merged (PR #15) |
-| **M6 Part 3: QA** | **Next** |
-| M6 Part 4: documentation | Planned |
+| M6 Part 3: QA (full sweep, 9 bugs fixed, seed now 24 products) | Done, see `docs/QA_REPORT.md` |
+| **M6 Part 4: documentation** | **Next** |
 | M7 Tier 2 (promotions, CMS, blog, gallery, newsletter), M8 account extras, M9 shopping extras, M10 launch | Planned (see README roadmap) |
-
-### M6 Part 3 (QA) plan
-
-1. Walk the master spec's Section 12 checklist end to end:
-   - Customer: sign up, Find My Strap, shop filters, product, cart, coupon, checkout (COD and online), tracking, cancel, review.
-   - Admin: confirm through deliver, stock, coupons, reviews.
-2. Every page has proper loading, empty and error states (with retry). No blank pages and no crashes.
-3. Phone (390px) screenshots of every page: no overflow and no broken layout.
-4. Bad input everywhere (wrong coupon, out of stock, invalid pincode, long names, empty forms) shows a clear message.
-5. Access checks:
-   - A customer cannot open admin pages or another customer's order.
-   - After logout, no old data is shown.
-6. Fix every bug found and add a test for it.
 
 ### M6 Part 4 (docs) plan
 
-The README with screenshots, a setup guide for a clean machine, and a list of known limitations.
+- README with screenshots of the customer journey and the admin panel, an architecture diagram, features by tier, prerequisites, setup, env vars, demo logins and known limitations (copy them from `docs/QA_REPORT.md`).
+- A Postman environment file (the variables live in the collection today) and saved example responses.
+- `docs/`: API reference and database/index notes.
+- Check that the app starts from the README on a clean machine.
 
 ## Known notes
 
