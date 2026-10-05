@@ -83,7 +83,29 @@ const DISCOUNT_TYPES = Object.freeze(["percentage", "fixed"]);
  */
 const REVIEW_STATUSES = Object.freeze(["pending", "approved", "rejected", "hidden"]);
 
+/**
+ * Homepage sections the storefront knows how to draw. Admins choose their
+ * order, visibility and headings in store settings; a type that is not in
+ * this list cannot be added.
+ */
+const HOMEPAGE_SECTION_TYPES = Object.freeze([
+  "hero",
+  "strap_types",
+  "best_sellers",
+  "lug_widths",
+  "new_arrivals",
+  "smartwatch_brands",
+  "craft_story",
+  "on_sale",
+  "trust",
+]);
+
+// Sections that list products and accept a `limit`.
+const PRODUCT_SECTION_TYPES = Object.freeze(["best_sellers", "new_arrivals", "on_sale"]);
+
 module.exports = {
+  HOMEPAGE_SECTION_TYPES,
+  PRODUCT_SECTION_TYPES,
   USER_ROLES,
   CATEGORY_TYPES,
   LUG_WIDTH_UNITS,

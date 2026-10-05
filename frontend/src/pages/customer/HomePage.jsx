@@ -6,6 +6,7 @@ import { Button, ErrorState, SectionHeading } from '../../components/common/ui'
 import { TrustBlocks } from '../../components/layout/Footer'
 import { ProductGrid } from '../../components/product/ProductCard'
 import { useColors, useLugWidths, useProducts, useStrapTypes, useWatchBrands } from '../../hooks/queries'
+import { useSettings } from '../../hooks/useSettings'
 
 function HeroPicker() {
   const navigate = useNavigate()
@@ -74,17 +75,15 @@ function HeroPicker() {
   )
 }
 
-function Hero() {
+function Hero({ title, eyebrow }) {
   const { data: colors = [] } = useColors()
 
   return (
     <section className="relative overflow-hidden bg-sand">
       <div className="container-page grid items-center gap-10 py-14 lg:grid-cols-[1.2fr_1fr] lg:py-24">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cognac">Handcrafted watch straps</p>
-          <h1 className="mt-4 text-4xl leading-[1.05] sm:text-5xl lg:text-6xl">
-            The right strap for the watch you already love.
-          </h1>
+          {eyebrow ? <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cognac">{eyebrow}</p> : null}
+          <h1 className="mt-4 text-4xl leading-[1.05] sm:text-5xl lg:text-6xl">{title}</h1>
           <p className="mt-5 max-w-xl text-base text-ink-soft sm:text-lg">
             Leather, suede, sailcloth, rubber and nylon straps from 16 to 24mm, plus bands for Apple Watch, Pixel
             Watch and Garmin.
@@ -120,13 +119,13 @@ function Hero() {
   )
 }
 
-function StrapTypes() {
+function StrapTypes({ title, eyebrow }) {
   const { data: types = [] } = useStrapTypes()
   if (!types.length) return null
 
   return (
     <section className="container-page py-16">
-      <SectionHeading eyebrow="Shop by strap type" title="Find your material" action={{ label: 'View all', to: '/shop' }} />
+      <SectionHeading eyebrow={eyebrow} title={title} action={{ label: 'View all', to: '/shop' }} />
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {types.map((type) => (
           <Link
@@ -146,8 +145,8 @@ function StrapTypes() {
   )
 }
 
-function ProductRow({ eyebrow, title, params, action }) {
-  const { data, isLoading, isError, error, refetch } = useProducts({ limit: 4, ...params })
+function ProductRow({ eyebrow, title, params, action, limit = 4 }) {
+  const { data, isLoading, isError, error, refetch } = useProducts({ limit, ...params })
   const products = data?.data || []
 
   if (!isLoading && !isError && products.length === 0) return null
@@ -158,20 +157,20 @@ function ProductRow({ eyebrow, title, params, action }) {
       {isError ? (
         <ErrorState error={error} onRetry={refetch} />
       ) : (
-        <ProductGrid products={products} loading={isLoading} skeletonCount={4} />
+        <ProductGrid products={products} loading={isLoading} skeletonCount={limit} />
       )}
     </section>
   )
 }
 
-function LugWidths() {
+function LugWidths({ title, eyebrow }) {
   const { data: widths = [] } = useLugWidths()
   if (!widths.length) return null
 
   return (
     <section className="bg-surface py-16">
       <div className="container-page">
-        <SectionHeading eyebrow="Shop by lug width" title="Know your width? Start here." />
+        <SectionHeading eyebrow={eyebrow} title={title} />
         <div className="flex flex-wrap gap-3">
           {widths.map((width) => (
             <Link
@@ -196,14 +195,14 @@ function LugWidths() {
   )
 }
 
-function SmartwatchBrands() {
+function SmartwatchBrands({ title, eyebrow }) {
   const { data: brands = [] } = useWatchBrands()
   const smart = brands.filter((brand) => brand.type === 'smart')
   if (!smart.length) return null
 
   return (
     <section className="container-page py-16">
-      <SectionHeading eyebrow="Smartwatch straps" title="Made for your smartwatch" />
+      <SectionHeading eyebrow={eyebrow} title={title} />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {smart.map((brand) => (
           <Link
@@ -220,11 +219,11 @@ function SmartwatchBrands() {
   )
 }
 
-function CraftStory() {
+function CraftStory({ title }) {
   return (
     <section className="bg-cognac-soft">
       <div className="container-page grid gap-8 py-16 lg:grid-cols-2 lg:items-center">
-        <h2 className="text-3xl sm:text-4xl">Straps built around the watch, not the other way round.</h2>
+        <h2 className="text-3xl sm:text-4xl">{title}</h2>
         <div className="space-y-4 text-ink-soft">
           <p>
             Every strap is listed with its exact lug width and fitting, so what arrives is what fits. Smartwatch bands
@@ -237,33 +236,42 @@ function CraftStory() {
   )
 }
 
+/** What each homepage section type draws. Order and visibility come from store settings. */
+const SECTIONS = {
+  hero: Hero,
+  strap_types: StrapTypes,
+  best_sellers: (props) => (
+    <ProductRow
+      {...props}
+      params={{ sort: 'best_selling', bestSeller: 'true' }}
+      action={{ label: 'Shop best sellers', to: '/shop?bestSeller=true' }}
+    />
+  ),
+  lug_widths: LugWidths,
+  new_arrivals: (props) => (
+    <ProductRow {...props} params={{ newArrival: 'true' }} action={{ label: 'See all new', to: '/shop?newArrival=true' }} />
+  ),
+  smartwatch_brands: SmartwatchBrands,
+  craft_story: CraftStory,
+  on_sale: (props) => (
+    <ProductRow {...props} params={{ onSale: 'true' }} action={{ label: 'Shop the sale', to: '/shop?onSale=true' }} />
+  ),
+  trust: TrustBlocks,
+}
+
 export default function HomePage() {
+  const { homepageSections, storeName } = useSettings()
+  const visible = homepageSections.filter((section) => section.isVisible && SECTIONS[section.type])
+  // The page needs one h1: when the hero is hidden, give it a hidden one.
+  const hasHero = visible.some((section) => section.type === 'hero')
+
   return (
     <>
-      <Hero />
-      <StrapTypes />
-      <ProductRow
-        eyebrow="Customer favourites"
-        title="Best sellers"
-        params={{ sort: 'best_selling', bestSeller: 'true' }}
-        action={{ label: 'Shop best sellers', to: '/shop?bestSeller=true' }}
-      />
-      <LugWidths />
-      <ProductRow
-        eyebrow="Just in"
-        title="New arrivals"
-        params={{ newArrival: 'true' }}
-        action={{ label: 'See all new', to: '/shop?newArrival=true' }}
-      />
-      <SmartwatchBrands />
-      <CraftStory />
-      <ProductRow
-        eyebrow="Limited time"
-        title="On sale"
-        params={{ onSale: 'true' }}
-        action={{ label: 'Shop the sale', to: '/shop?onSale=true' }}
-      />
-      <TrustBlocks />
+      {hasHero ? null : <h1 className="sr-only">{storeName}</h1>}
+      {visible.map(({ type, title, eyebrow, limit }) => {
+        const Section = SECTIONS[type]
+        return <Section key={type} title={title} eyebrow={eyebrow} limit={limit} />
+      })}
     </>
   )
 }

@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const { db, api } = require("./helpers");
 const { seedDatabase } = require("../seed/seedDatabase");
 const Order = require("../src/models/Order");
@@ -97,7 +98,15 @@ describe("seed data", () => {
   });
 
   it("can be run twice (wipes before inserting)", async () => {
+    // Collections the seed never fills are emptied too.
+    const StoreSettings = require("../src/models/StoreSettings");
+    const ActivityLog = require("../src/models/ActivityLog");
+    await StoreSettings.create({ storeName: "Old name" });
+    await ActivityLog.create({ actorId: new mongoose.Types.ObjectId(), action: "coupon.create", entityType: "coupon", summary: "Created coupon OLD" });
+
     const again = await seedDatabase();
+    expect(await StoreSettings.countDocuments()).toBe(0);
+    expect(await ActivityLog.countDocuments()).toBe(0);
     expect(again.products).toBe(24);
 
     const res = await api().get("/api/products?limit=50");

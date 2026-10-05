@@ -30,6 +30,8 @@ const paymentRoutes = require("./modules/payments/payment.routes");
 const inventoryRoutes = require("./modules/inventory/inventory.routes");
 const adminRoutes = require("./modules/admin/admin.routes");
 const reviewRoutes = require("./modules/reviews/review.routes");
+const settingsRoutes = require("./modules/settings/settings.routes");
+const activityLog = require("./middleware/activityLog");
 
 const app = express();
 
@@ -69,6 +71,9 @@ app.use(
 
 app.use("/api", globalLimiter);
 
+// Records admin changes for the activity log (after the response is sent).
+app.use("/api", activityLog);
+
 // Auth & users
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
@@ -101,7 +106,8 @@ app.use("/api/payments", paymentRoutes);
 app.use("/api/inventory", inventoryRoutes);
 app.use("/api/reviews", reviewRoutes);
 
-// Admin back office
+// Store settings and admin back office
+app.use("/api/settings", settingsRoutes);
 app.use("/api/admin", adminRoutes);
 
 // Uploads

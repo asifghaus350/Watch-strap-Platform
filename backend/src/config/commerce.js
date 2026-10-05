@@ -1,14 +1,9 @@
 /**
- * Commerce rules in one place (all money in paise). These move to
- * StoreSettings when the admin settings screen is built.
+ * Fixed commerce limits. Rules an admin can change (shipping threshold and
+ * fee, new-arrival days) live in store settings; their defaults are in
+ * config/storeDefaults.js.
  */
 const commerceConfig = {
-  // Orders at or above this subtotal ship free: ₹1,999.
-  freeShippingThreshold: 199900,
-
-  // Flat delivery charge below the threshold: ₹99.
-  shippingFee: 9900,
-
   // Most units of one variant a customer can buy at once.
   maxQuantityPerItem: 10,
 

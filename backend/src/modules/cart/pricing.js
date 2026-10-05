@@ -1,5 +1,6 @@
 const ProductVariant = require("../../models/ProductVariant");
 const commerce = require("../../config/commerce");
+const { getShippingRules } = require("../settings/settings.service");
 
 /**
  * Why a line cannot be bought right now. The line stays in the cart so the
@@ -31,9 +32,10 @@ const issueFor = (variant, quantity) => {
   return null;
 };
 
-const shippingFor = (subtotal) => {
+/** Delivery charge from the store's shipping rules (store settings). */
+const shippingFor = (subtotal, rules) => {
   if (subtotal === 0) return 0;
-  return subtotal >= commerce.freeShippingThreshold ? 0 : commerce.shippingFee;
+  return subtotal >= rules.freeShippingThreshold ? 0 : rules.shippingFee;
 };
 
 const toLine = (item, variant) => {
@@ -64,12 +66,12 @@ const toLine = (item, variant) => {
  * discount, so a coupon can take an order back under the free-shipping
  * threshold.
  */
-const buildSummary = (lines, { discount = 0, coupon = null } = {}) => {
+const buildSummary = (lines, rules, { discount = 0, coupon = null } = {}) => {
   const buyable = lines.filter((line) => !line.issue);
   const subtotal = buyable.reduce((sum, line) => sum + line.lineTotal, 0);
   const safeDiscount = Math.min(discount, subtotal);
   const afterDiscount = subtotal - safeDiscount;
-  const shipping = shippingFor(afterDiscount);
+  const shipping = shippingFor(afterDiscount, rules);
 
   return {
     itemCount: buyable.reduce((sum, line) => sum + line.quantity, 0),
@@ -79,8 +81,8 @@ const buildSummary = (lines, { discount = 0, coupon = null } = {}) => {
     shipping,
     tax: 0, // prices are GST-inclusive
     total: afterDiscount + shipping,
-    freeShippingThreshold: commerce.freeShippingThreshold,
-    amountToFreeShipping: subtotal > 0 ? Math.max(0, commerce.freeShippingThreshold - afterDiscount) : 0,
+    freeShippingThreshold: rules.freeShippingThreshold,
+    amountToFreeShipping: subtotal > 0 ? Math.max(0, rules.freeShippingThreshold - afterDiscount) : 0,
     hasIssues: lines.some((line) => line.issue),
   };
 };
@@ -98,19 +100,25 @@ const priceItems = async (items) => {
   const byId = new Map(variants.map((variant) => [String(variant._id), variant]));
 
   const lines = items.map((item) => toLine(item, byId.get(String(item.variantId))));
+  const rules = await getShippingRules();
 
-  return { items: lines, summary: buildSummary(lines) };
+  return withRules({ items: lines, summary: buildSummary(lines, rules) }, rules);
 };
+
+/**
+ * Keeps the shipping rules a cart was priced with next to it, without
+ * putting them in API responses (non-enumerable), so a discount re-total
+ * uses the same rules.
+ */
+const withRules = (priced, rules) => Object.defineProperty(priced, "rules", { value: rules, enumerable: false });
 
 /**
  * Re-totals a priced cart with a coupon discount.
  * @param {{ items, summary }} priced
  * @param {{ discount: number, coupon: object }} applied
  */
-const withDiscount = (priced, { discount, coupon }) => ({
-  items: priced.items,
-  summary: buildSummary(priced.items, { discount, coupon }),
-});
+const withDiscount = (priced, { discount, coupon }) =>
+  withRules({ items: priced.items, summary: buildSummary(priced.items, priced.rules, { discount, coupon }) }, priced.rules);
 
 module.exports = {
   ISSUES,

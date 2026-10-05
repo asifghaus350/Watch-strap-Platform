@@ -1,0 +1,110 @@
+const StoreSettings = require("../../models/StoreSettings");
+const storeDefaults = require("../../config/storeDefaults");
+const { HOMEPAGE_SECTION_TYPES, PRODUCT_SECTION_TYPES } = require("../../constants/enums");
+
+const KEY = "store";
+
+const SCALAR_FIELDS = [
+  "storeName",
+  "tagline",
+  "supportEmail",
+  "supportPhone",
+  "supportHours",
+  "freeShippingThreshold",
+  "shippingFee",
+  "newArrivalDays",
+];
+
+/**
+ * Saved sections in their order, then any section type the store learned
+ * about after the admin last saved (hidden at the end until they place it).
+ */
+const mergeSections = (saved) => {
+  if (!saved?.length) saved = storeDefaults.homepageSections;
+
+  const known = saved
+    .filter((section) => HOMEPAGE_SECTION_TYPES.includes(section.type))
+    .sort((a, b) => a.order - b.order);
+  const missing = storeDefaults.homepageSections
+    .filter((section) => !known.some((item) => item.type === section.type))
+    .map((section) => ({ ...section, isVisible: false }));
+
+  return [...known, ...missing].map((section, order) => {
+    const { type, title, eyebrow = "", isVisible = true, limit } = section;
+    const merged = { type, title, eyebrow, order, isVisible };
+    if (PRODUCT_SECTION_TYPES.includes(type)) merged.limit = limit ?? 4;
+    return merged;
+  });
+};
+
+/** Saved settings with every gap filled from the defaults. */
+const toSettings = (doc) => {
+  const settings = {};
+  for (const field of SCALAR_FIELDS) settings[field] = doc?.[field] ?? storeDefaults[field];
+
+  settings.announcement = {
+    isVisible: doc?.announcement?.isVisible ?? storeDefaults.announcement.isVisible,
+    messages: doc?.announcement?.messages ?? [...storeDefaults.announcement.messages],
+  };
+  settings.social = { ...storeDefaults.social, ...(doc?.social || {}) };
+  settings.homepageSections = mergeSections(doc?.homepageSections);
+  settings.updatedAt = doc?.updatedAt ?? null;
+
+  return settings;
+};
+
+/**
+ * The store's settings. Not cached: it is one small document, and reading
+ * it fresh means a change shows up on the very next request.
+ */
+const getSettings = async () => toSettings(await StoreSettings.findOne({ key: KEY }).lean());
+
+/** What pricing needs: free-shipping threshold and flat fee, in paise. */
+const getShippingRules = async () => {
+  const { freeShippingThreshold, shippingFee } = await getSettings();
+  return { freeShippingThreshold, shippingFee };
+};
+
+const getNewArrivalDays = async () => (await getSettings()).newArrivalDays;
+
+/**
+ * Applies a partial update. Nested groups (announcement, social) merge
+ * field by field; homepageSections, when sent, is the complete new list
+ * and its order is the order of the array.
+ */
+const updateSettings = async (changes, adminId) => {
+  const current = await getSettings();
+  const next = { ...current };
+
+  for (const field of SCALAR_FIELDS) {
+    if (changes[field] !== undefined) next[field] = changes[field];
+  }
+  if (changes.announcement) next.announcement = { ...current.announcement, ...changes.announcement };
+  if (changes.social) next.social = { ...current.social, ...changes.social };
+  if (changes.homepageSections) {
+    next.homepageSections = changes.homepageSections.map((section, order) => {
+      const previous = current.homepageSections.find((item) => item.type === section.type);
+      return { ...previous, ...section, order };
+    });
+  }
+
+  delete next.updatedAt;
+  const doc = await StoreSettings.findOneAndUpdate(
+    { key: KEY },
+    { $set: { ...next, updatedBy: adminId } },
+    { upsert: true, returnDocument: "after", runValidators: true, setDefaultsOnInsert: true }
+  ).lean();
+
+  const settings = toSettings(doc);
+  const fields = [...SCALAR_FIELDS, "announcement", "social", "homepageSections"];
+  const changed = fields.filter((field) => JSON.stringify(current[field]) !== JSON.stringify(settings[field]));
+
+  return { settings, changed };
+};
+
+module.exports = {
+  getSettings,
+  getShippingRules,
+  getNewArrivalDays,
+  updateSettings,
+};

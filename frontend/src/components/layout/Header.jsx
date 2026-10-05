@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
-import { site } from '../../config/site'
+import { fillAnnouncement, useSettings } from '../../hooks/useSettings'
 import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
 import { useMenu } from '../../hooks/useMenu'
@@ -10,12 +10,16 @@ import MegaMenu from './MegaMenu'
 import MobileMenu from './MobileMenu'
 
 function AnnouncementBar() {
+  const settings = useSettings()
+  const { isVisible, messages } = settings.announcement
+  if (!isVisible || !messages.length) return null
+
   return (
     <div className="bg-forest text-xs text-forest-soft">
       <ul className="container-page flex h-9 items-center justify-center gap-8 overflow-hidden">
-        {site.announcements.map((text, index) => (
-          <li key={text} className={index > 0 ? 'hidden md:block' : ''}>
-            {text}
+        {messages.map((text, index) => (
+          <li key={`${index}-${text}`} className={index > 0 ? 'hidden md:block' : ''}>
+            {fillAnnouncement(text, settings)}
           </li>
         ))}
       </ul>
@@ -140,6 +144,7 @@ function CartLink() {
 }
 
 export default function Header() {
+  const { storeName } = useSettings()
   const sections = useMenu()
   const [mobileOpen, setMobileOpen] = useState(false)
 
@@ -158,7 +163,7 @@ export default function Header() {
         </button>
 
         <Link to="/" className="shrink-0 font-display text-xl font-semibold tracking-tight lg:text-2xl">
-          {site.name}
+          {storeName}
         </Link>
 
         <SearchForm id="site-search" className="hidden flex-1 md:block lg:max-w-xl" />

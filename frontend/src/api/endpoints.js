@@ -170,6 +170,16 @@ export const reviewApi = {
   },
 }
 
+export const settingsApi = {
+  get: () => request({ url: '/settings' }),
+  /** Admin: partial update. homepageSections, when sent, is the full list in order. */
+  update: (body) => request({ method: 'put', url: '/settings', data: body }),
+}
+
+export const adminActivityApi = {
+  list: (params) => request({ url: '/admin/activity', params: cleanParams(params) }),
+}
+
 export const adminReviewApi = {
   list: (params) => request({ url: '/reviews', params: cleanParams(params) }),
   setStatus: (id, status, note) => request({ method: 'patch', url: `/reviews/${id}/status`, data: note ? { status, note } : { status } }),

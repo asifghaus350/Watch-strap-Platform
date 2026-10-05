@@ -121,12 +121,12 @@ An order counts as a sale in the dashboard, reports and user spend when it meets
 - It is not `cancelled` or `returned`.
 - It is cash on delivery (`paymentMethod: "cod"`), or its `paymentStatus` is `paid`.
 
-### Commerce limits (`config/commerce.js`)
+### Commerce limits (`config/commerce.js` and store settings)
 
 | Rule | Value |
 |---|---|
-| Free shipping at or above (subtotal after discount) | 199900 (₹1,999) |
-| Shipping fee below the threshold | 9900 (₹99). It is 0 when the subtotal is 0 |
+| Free shipping at or above (subtotal after discount) | Store settings `freeShippingThreshold`, default 199900 (₹1,999) |
+| Shipping fee below the threshold | Store settings `shippingFee`, default 9900 (₹99). It is 0 when the subtotal is 0 |
 | Most units of one variant per line | 10 |
 | Most different variants in a cart | 30 |
 | Most saved addresses per user | 10 |
@@ -521,7 +521,7 @@ Storefront and admin listing with search, filters, sorting and pagination.
 | minRating | query | number | 0 to 5. Compared with `ratingAvg` |
 | inStock | query | `true` \| `false` | `true`: a matching variant has stock > 0 |
 | onSale | query | `true` \| `false` | `true`: a matching variant has `compareAtPrice > price` |
-| newArrival | query | `true` \| `false` | `true`: `isNewArrival` is set, or the product was created in the last 30 days |
+| newArrival | query | `true` \| `false` | `true`: `isNewArrival` is set, or the product was created within `newArrivalDays` (store settings, default 30) |
 | bestSeller | query | `true` \| `false` | `true`: `bestSellerOverride` is set, or `soldCount` is at least 10 |
 | featured | query | `true` \| `false` | `true`: `isFeatured` |
 | sort | query | enum | `relevance` (default when `search` is given), `newest` (default otherwise), `oldest`, `price_asc`, `price_desc`, `best_selling`, `top_rated`, `featured` |
@@ -2083,6 +2083,92 @@ Returns a sales report for a period. Both dates are Indian calendar days and bot
 | `Dates must look like 2026-09-30` (impossible date such as `2026-02-30`) | 400 |
 | `The start date must be on or before the end date` | 400 |
 | `Choose a period of up to 366 days` | 400 |
+
+---
+
+### GET /admin/activity
+
+**Admin.** What admins changed in the back office, newest first. An entry is written after every successful write by an admin to the routes below, once the response has been sent, so logging never slows down or fails a request.
+
+| Name | In | Type | Notes |
+|---|---|---|---|
+| actorId | query | ObjectId | One admin's changes |
+| entityType | query | enum | `product`, `variant`, `category`, `collection`, `material`, `color`, `lugWidth`, `watchBrand`, `watchSeries`, `watchModel`, `watchSize`, `compatibilityMapping`, `coupon`, `order`, `inventory`, `review`, `user`, `settings`, `upload`, `account` |
+| entityId | query | ObjectId | One record's history |
+| search | query | string up to 100 | Case-insensitive match on the summary (order number, SKU, coupon code...) |
+| from, to | query | `YYYY-MM-DD` | Indian calendar days, both included |
+| page, limit | query | integer | Default 1 and 20, `limit` up to 100 |
+
+Each entry: `{ _id, actorId, actorName, actorEmail, action, entityType, entityId, entityLabel, summary, details?, createdAt }`.
+
+- `action` is `<entityType>.<verb>`, for example `order.status`, `product.update`, `inventory.adjust`, `review.approved`, `account.change_password`.
+- `summary` reads as a sentence: "Moved order WS-261005-0001 to shipped", "Changed stock of HFL-20-TAN by +25 (Supplier delivery)".
+- `details` holds only safe facts: a new status, a stock change, or `fields`, the **names** of the changed fields (for settings, only those whose value really changed). Field values from request bodies are never stored, so passwords cannot reach the log.
+- `meta` adds `entityTypes`, the list of types the filter accepts.
+
+Recorded:
+- Creates, updates, status changes and deactivations of catalog, watch, compatibility, coupon and user records.
+- Admin order status changes and cancellations.
+- Stock adjustments and review moderation.
+- Store settings and image uploads.
+- An admin's own profile and password changes.
+
+Not recorded: reads, failed requests, and anything a customer does.
+
+| Error | Status |
+|---|---|
+| Invalid `actorId`, `entityId`, `entityType`, date or page | 400 |
+
+---
+
+## Store settings
+
+The store's own settings live in one document. Anything an admin has not saved yet comes from the defaults in `backend/src/config/storeDefaults.js`.
+
+### GET /settings
+
+**Public.** Returns the settings the storefront needs. They are not cached on the server, so a change shows on the next request.
+
+| Key | Contents |
+|---|---|
+| `storeName`, `tagline` | Shown in the header, footer and page titles |
+| `supportEmail`, `supportPhone`, `supportHours` | Footer contact details |
+| `announcement` | `{ isVisible, messages }`: up to 3 messages for the bar above the header. The storefront replaces `{freeShipping}` in a message with the free-shipping amount |
+| `freeShippingThreshold`, `shippingFee` | Paise. Orders whose subtotal **after discounts** reaches the threshold ship free; others pay the flat fee. Used by the cart, the checkout quote and order creation |
+| `newArrivalDays` | A product counts as a new arrival for this many days after it is created (or while `isNewArrival` is set) |
+| `social` | `{ instagram, facebook, youtube }`: `https://` links or `""` |
+| `homepageSections` | All 9 sections in display order: `{ type, title, eyebrow, order, isVisible, limit? }`. Types: `hero`, `strap_types`, `best_sellers`, `lug_widths`, `new_arrivals`, `smartwatch_brands`, `craft_story`, `on_sale`, `trust`. Only `best_sellers`, `new_arrivals` and `on_sale` have `limit` (4 to 12 products) |
+| `updatedAt` | When an admin last saved, or `null` |
+
+### PUT /settings
+
+**Admin.** Partial update: send only what changes.
+
+| Name | In | Type | Notes |
+|---|---|---|---|
+| storeName | body | string | 2 to 60 characters |
+| tagline | body | string | Up to 120 |
+| supportEmail | body | email | |
+| supportPhone | body | string | `""`, or 8 to 20 digits, spaces and hyphens with an optional leading `+` |
+| supportHours | body | string | Up to 80 |
+| announcement.isVisible | body | boolean | |
+| announcement.messages | body | string[] | Up to 3, each 1 to 120 characters |
+| freeShippingThreshold | body | integer (paise) | 0 to 10,000,000 (₹1,00,000). 0 makes every order ship free |
+| shippingFee | body | integer (paise) | 0 to 100,000 (₹1,000) |
+| newArrivalDays | body | integer | 1 to 365 |
+| social.instagram / facebook / youtube | body | string | `""` or a link starting with `https://`, up to 200 |
+| homepageSections | body | array | **All 9 sections**, each type once, in the new order. Each is `{ type, title (1 to 120), eyebrow? (up to 60), isVisible, limit? (4 to 12, product sections only) }`. `order` is set from the position in the array |
+
+`announcement` and `social` merge field by field, so `{ "announcement": { "isVisible": false } }` keeps the messages. Returns the full settings.
+
+```json
+{ "freeShippingThreshold": 149900, "shippingFee": 7900, "announcement": { "messages": ["Free delivery over {freeShipping}", "Cash on delivery available"] } }
+```
+
+| Error | Status |
+|---|---|
+| Any rule above, with `errors` naming the field (for example `homepageSections[0].limit`) | 400 |
+| No token / customer token | 401 / 403 |
 
 ---
 

@@ -63,6 +63,8 @@ const ADMIN_ROUTES = [
   ["post", "/api/uploads"],
   ["get", "/api/reviews"],
   ["patch", `/api/reviews/${ID}/status`],
+  ["put", "/api/settings"],
+  ["get", "/api/admin/activity"],
 ];
 
 describe("admin-only routes", () => {

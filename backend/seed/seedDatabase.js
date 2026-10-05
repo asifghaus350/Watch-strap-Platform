@@ -1,3 +1,5 @@
+const fs = require("fs");
+const path = require("path");
 const mongoose = require("mongoose");
 
 const User = require("../src/models/User");
@@ -51,7 +53,16 @@ const placeholderImage = (text, hexCode = "#444444") =>
  */
 const stockFor = (index) => (index % 7 === 3 ? 0 : 3 + ((index * 5) % 18));
 
+/**
+ * Empties every collection the app has a model for. All model files are
+ * loaded first, so a model the seed itself never uses (store settings,
+ * the activity log) is wiped too.
+ */
 const clearDatabase = async () => {
+  const modelsDir = path.join(__dirname, "../src/models");
+  for (const file of fs.readdirSync(modelsDir).filter((name) => name.endsWith(".js"))) {
+    require(path.join(modelsDir, file));
+  }
   await Promise.all(
     Object.values(mongoose.models).map((model) => model.deleteMany({}))
   );

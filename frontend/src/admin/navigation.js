@@ -29,4 +29,12 @@ export const ADMIN_NAV = [
       { to: '/admin/compatibility', label: 'Compatibility', icon: 'link' },
     ],
   },
+  {
+    title: 'Store',
+    items: [
+      { to: '/admin/settings', label: 'Store settings', icon: 'settings' },
+      { to: '/admin/homepage', label: 'Homepage', icon: 'home' },
+      { to: '/admin/activity', label: 'Activity log', icon: 'clock' },
+    ],
+  },
 ]

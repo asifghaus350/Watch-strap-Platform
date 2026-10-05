@@ -5,7 +5,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { paymentApi } from '../../api/endpoints'
 import Icon from '../../components/common/Icon'
 import { Button, ErrorState, Skeleton } from '../../components/common/ui'
-import { site } from '../../config/site'
+import { useSettings } from '../../hooks/useSettings'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useOrder } from '../../hooks/useOrders'
 import { formatPrice } from '../../utils/format'
@@ -23,6 +23,7 @@ const METHODS = [
  */
 export default function MockPaymentPage() {
   useDocumentTitle('Payment')
+  const { storeName } = useSettings()
   const { orderId } = useParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -86,7 +87,7 @@ export default function MockPaymentPage() {
       <div className="mt-6 overflow-hidden rounded-card border border-line bg-surface shadow-sm">
         <div className="flex items-center justify-between gap-4 bg-ink px-6 py-5 text-paper">
           <div>
-            <p className="text-xs uppercase tracking-wider text-paper/60">Paying {site.name}</p>
+            <p className="text-xs uppercase tracking-wider text-paper/60">Paying {storeName}</p>
             <p className="mt-1 font-display text-3xl">{formatPrice(order.total)}</p>
           </div>
           <Icon name="shield" className="size-8 text-paper/70" />

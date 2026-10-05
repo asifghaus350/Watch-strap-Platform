@@ -1,7 +1,7 @@
 const { db, api, bearer, createUser, createAdmin } = require("./helpers");
 const { seedShop, shopper, admin } = require("./shopFixtures");
 const User = require("../src/models/User");
-const commerce = require("../src/config/commerce");
+const storeDefaults = require("../src/config/storeDefaults");
 
 beforeAll(db.connect);
 afterEach(db.clear);
@@ -27,7 +27,7 @@ describe("GET /api/users", () => {
     const asha = all.body.data.find((user) => user.email === "asha.rao@example.com");
     expect(asha).toMatchObject({ orderCount: 2, totalSpent: first.total, role: "customer", isActive: true });
     expect(asha.password).toBeUndefined();
-    expect(first.total).toBe(199800 + commerce.shippingFee);
+    expect(first.total).toBe(199800 + storeDefaults.shippingFee);
 
     expect((await list("?search=ASHA")).body.data.map((user) => user.name)).toEqual(["Asha Rao"]);
     expect((await list("?role=admin")).body.data).toHaveLength(1);

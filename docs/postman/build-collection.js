@@ -713,6 +713,45 @@ const collection = {
       request("Deactivate coupon", "PATCH", "/api/coupons/{{couponId}}/status", { body: { isActive: false } }),
     ]),
 
+    folder(
+      "Store settings & activity",
+      [
+        request("Get store settings", "GET", "/api/settings", {
+          auth: "none",
+          tests: ['pm.test("has nine homepage sections", () => pm.expect(pm.response.json().data.homepageSections).to.have.lengthOf(9));'],
+        }),
+        request("Update store settings (partial)", "PUT", "/api/settings", {
+          body: { supportHours: "We reply within 1 business day", announcement: { isVisible: true } },
+          description:
+            "Partial update. Money is paise (freeShippingThreshold, shippingFee). Nested groups (announcement, social) merge field by field.",
+        }),
+        request("Reject an invalid setting", "PUT", "/api/settings", {
+          body: { shippingFee: -100, supportEmail: "not-an-email" },
+          statusTest: statusIs(400),
+        }),
+        request("Customer cannot change settings", "PUT", "/api/settings", {
+          auth: "customer",
+          body: { storeName: "Mine" },
+          statusTest: statusIs(403),
+        }),
+        request("Activity log", "GET", "/api/admin/activity", {
+          query: [
+            ["limit", "20"],
+            ["page", "1"],
+          ],
+          tests: ['pm.test("lists recent admin changes", () => pm.expect(pm.response.json().meta.total).to.be.above(0));'],
+          description: "Filters: actorId, entityType, entityId, search (in the summary), from and to (Indian days).",
+        }),
+        request("Activity for orders", "GET", "/api/admin/activity", {
+          query: [
+            ["entityType", "order"],
+            ["search", "WS-"],
+          ],
+        }),
+      ],
+      "Run after the other folders: these change store settings, which feed checkout prices."
+    ),
+
     folder("Uploads (admin)", [
       request("Upload images", "POST", "/api/uploads", {
         formData: [{ key: "images", type: "file", src: [] }],

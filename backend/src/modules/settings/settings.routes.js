@@ -1,0 +1,27 @@
+const express = require("express");
+
+const settingsService = require("./settings.service");
+const { updateSettingsRules } = require("./settings.validator");
+const validate = require("../../middleware/validate");
+const { adminOnly } = require("../../middleware/auth");
+const { sendSuccess } = require("../../utils/response");
+
+const router = express.Router();
+
+// GET /api/settings — public: store name, contact, announcement bar,
+// shipping rules and homepage sections
+router.get("/", async (req, res) => {
+  const data = await settingsService.getSettings();
+  sendSuccess(res, { message: "Store settings retrieved", data });
+});
+
+// PUT /api/settings — admin, partial. homepageSections (when sent) is the
+// full list in its new order.
+router.put("/", adminOnly, validate(updateSettingsRules), async (req, res) => {
+  const { settings, changed } = await settingsService.updateSettings(req.body, req.user.userId);
+  // The form sends every field; the activity log names only those that changed.
+  res.locals.changedFields = changed;
+  sendSuccess(res, { message: "Store settings saved", data: settings });
+});
+
+module.exports = router;
