@@ -10,6 +10,8 @@ const SCALAR_FIELDS = [
   "supportEmail",
   "supportPhone",
   "supportHours",
+  "whatsappNumber",
+  "businessHours",
   "freeShippingThreshold",
   "shippingFee",
   "newArrivalDays",

@@ -43,6 +43,8 @@ describe("store settings", () => {
   it("saves a partial update and merges nested groups", async () => {
     const res = await saveSettings({
       supportPhone: "+91 98450 12345",
+      whatsappNumber: "+91 98450-12345",
+      businessHours: "10 AM to 8 PM, every day",
       announcement: { isVisible: false },
       social: { instagram: "https://instagram.com/watchstrapco" },
     });
@@ -51,8 +53,10 @@ describe("store settings", () => {
     expect(res.body.data).toMatchObject({
       storeName: "Watch Strap Co.",
       supportPhone: "+91 98450 12345",
+      whatsappNumber: "9845012345",
+      businessHours: "10 AM to 8 PM, every day",
       announcement: { isVisible: false, messages: storeDefaults.announcement.messages },
-      social: { instagram: "https://instagram.com/watchstrapco", facebook: "" },
+      social: { instagram: "https://instagram.com/watchstrapco", facebook: "", x: "" },
     });
 
     const again = await api().get("/api/settings");
@@ -81,6 +85,8 @@ describe("store settings", () => {
     [{ newArrivalDays: 0 }, "newArrivalDays"],
     [{ announcement: { messages: ["a", "b", "c", "d"] } }, "announcement.messages"],
     [{ social: { facebook: "http://facebook.com/x" } }, "social.facebook"],
+    [{ whatsappNumber: "12345" }, "whatsappNumber"],
+    [{ social: { x: "x.com/watchstrap" } }, "social.x"],
     [{ homepageSections: sections().slice(1) }, "homepageSections"],
     [{ homepageSections: [...sections().slice(1), sections()[1]] }, "homepageSections"],
     [{ homepageSections: sections().map((s) => (s.type === "hero" ? { ...s, limit: 8 } : s)) }, "homepageSections[0].limit"],

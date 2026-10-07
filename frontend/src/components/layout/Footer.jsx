@@ -37,15 +37,41 @@ export function TrustBlocks({ title = 'Why shop with us' }) {
 const SOCIAL = [
   ['instagram', 'Instagram'],
   ['facebook', 'Facebook'],
+  ['x', 'X'],
   ['youtube', 'YouTube'],
 ]
 
+const linkClass = 'text-sm text-sand/75 hover:text-white'
+
+function Column({ title, children }) {
+  return (
+    <div>
+      <h3 className="font-sans text-sm font-semibold uppercase tracking-wider text-white">{title}</h3>
+      <div className="mt-4">{children}</div>
+    </div>
+  )
+}
+
+function LinkList({ links }) {
+  return (
+    <ul className="space-y-2.5">
+      {links.map((link) => (
+        <li key={link.to}>
+          <Link to={link.to} className={linkClass}>
+            {link.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export default function Footer() {
   const settings = useSettings()
-  const social = SOCIAL.filter(([key]) => settings.social[key])
+  const social = SOCIAL.filter(([key]) => settings.social?.[key])
   const { data: strapTypes = [] } = useStrapTypes()
   const { isAuthenticated } = useAuth()
-  // Published pages: help pages join the Help column, policies the bottom bar.
+  // Published pages: help pages join About, policies the bottom bar.
   const { data: pages = [] } = useQuery({
     queryKey: ['pages'],
     queryFn: () => contentApi.pages().then((envelope) => envelope.data),
@@ -54,90 +80,120 @@ export default function Footer() {
   const pageLinks = (placement) =>
     pages.filter((page) => page.placement === placement).map((page) => ({ label: page.title, to: `/pages/${page.slug}` }))
 
-  const columns = [
-    {
-      title: 'Shop',
-      links: [
-        { label: 'All straps', to: '/shop' },
-        ...strapTypes.map((category) => ({ label: category.name, to: `/shop?category=${category.slug}` })),
-        { label: 'Sale', to: '/shop?onSale=true' },
-      ],
-    },
-    {
-      title: 'Find your fit',
-      links: [
-        { label: 'Find my strap', to: '/find-my-strap' },
-        { label: 'Apple Watch straps', to: '/find-my-strap?brand=apple' },
-        { label: '20mm straps', to: '/shop?lugWidth=20mm' },
-        { label: '22mm straps', to: '/shop?lugWidth=22mm' },
-      ],
-    },
-    {
-      title: 'Help',
-      links: [{ label: 'FAQ', to: '/faq' }, { label: 'Journal', to: '/blog' }, ...pageLinks('help')],
-    },
-    {
-      title: 'Account',
-      links: isAuthenticated
-        ? [
-            { label: 'My account', to: '/account' },
-            { label: 'My orders', to: '/account/orders' },
-            { label: 'Wishlist', to: '/account/wishlist' },
-            { label: 'Addresses', to: '/account/addresses' },
-          ]
-        : [
-            { label: 'Sign in', to: '/login' },
-            { label: 'Create account', to: '/register' },
-          ],
-    },
-  ]
+  const phoneHref = settings.supportPhone ? `tel:${settings.supportPhone.replace(/[^+\d]/g, '')}` : null
+  const whatsappHref = settings.whatsappNumber
+    ? `https://wa.me/91${settings.whatsappNumber}?text=${encodeURIComponent(`Hi ${settings.storeName}, I need help with`)}`
+    : null
 
   return (
     <footer className="bg-ink text-sand">
-      <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-5">
-        <div>
+      <div className="container-page grid gap-10 py-14 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-[1.25fr_0.85fr_1fr_1.3fr_1fr_1.3fr] lg:gap-8">
+        <div className="sm:col-span-2 md:col-span-3 lg:col-span-1">
           <p className="font-display text-2xl text-white">{settings.storeName}</p>
           {settings.tagline ? <p className="mt-3 max-w-xs text-sm text-sand/70">{settings.tagline}</p> : null}
-          <p className="mt-6 text-sm">
-            <a href={`mailto:${settings.supportEmail}`} className="break-all underline-offset-4 hover:underline">
-              {settings.supportEmail}
-            </a>
-          </p>
-          {settings.supportPhone ? (
-            <p className="mt-1 text-sm">
-              <a href={`tel:${settings.supportPhone.replace(/[^+\d]/g, '')}`} className="underline-offset-4 hover:underline">
-                {settings.supportPhone}
+        </div>
+
+        <Column title="Shop">
+          <LinkList
+            links={[
+              { label: 'All straps', to: '/shop' },
+              ...strapTypes.map((category) => ({ label: category.name, to: `/shop?category=${category.slug}` })),
+              { label: 'Sale', to: '/shop?onSale=true' },
+            ]}
+          />
+        </Column>
+
+        <Column title="Find your fit">
+          <LinkList
+            links={[
+              { label: 'Find my strap', to: '/find-my-strap' },
+              { label: 'Apple Watch straps', to: '/find-my-strap?brand=apple' },
+              { label: '20mm straps', to: '/shop?lugWidth=20mm' },
+              { label: '22mm straps', to: '/shop?lugWidth=22mm' },
+            ]}
+          />
+        </Column>
+
+        <Column title="Contact us">
+          <ul className="space-y-2.5 text-sm">
+            {phoneHref ? (
+              <li>
+                <a href={phoneHref} className="inline-flex items-center gap-2 text-sand/75 hover:text-white">
+                  <Icon name="phone" className="size-4 shrink-0" />
+                  {settings.supportPhone}
+                </a>
+              </li>
+            ) : null}
+            <li>
+              <a href={`mailto:${settings.supportEmail}`} className="inline-flex items-center gap-2 [overflow-wrap:anywhere] text-sand/75 hover:text-white">
+                <Icon name="mail" className="size-4 shrink-0" />
+                {settings.supportEmail}
               </a>
-            </p>
-          ) : null}
-          {settings.supportHours ? <p className="mt-1 text-xs text-sand/60">{settings.supportHours}</p> : null}
+            </li>
+            <li>
+              <Link to="/faq" className={linkClass}>
+                Help &amp; FAQs
+              </Link>
+            </li>
+            <li>
+              <Link to="/account/orders" className={linkClass}>
+                Track my order
+              </Link>
+            </li>
+            <li>
+              <Link to={isAuthenticated ? '/account' : '/login'} className={linkClass}>
+                {isAuthenticated ? 'My account' : 'Sign in'}
+              </Link>
+            </li>
+          </ul>
+        </Column>
+
+        <Column title="About">
+          <LinkList links={[{ label: 'Journal', to: '/blog' }, ...pageLinks('help')]} />
+        </Column>
+
+        <Column title="Follow us">
           {social.length ? (
-            <ul className="mt-5 flex gap-4 text-sm" aria-label="Follow us">
+            <ul className="flex flex-wrap gap-2" aria-label="Follow us">
               {social.map(([key, label]) => (
                 <li key={key}>
-                  <a href={settings.social[key]} target="_blank" rel="noreferrer" className="text-sand/75 hover:text-white">
-                    {label}
+                  <a
+                    href={settings.social[key]}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`${settings.storeName} on ${label}`}
+                    className="flex size-10 items-center justify-center rounded-full bg-white/10 text-sand transition hover:bg-white hover:text-ink"
+                  >
+                    <Icon name={key} className="size-[18px]" />
                   </a>
                 </li>
               ))}
             </ul>
           ) : null}
-        </div>
-
-        {columns.map((column) => (
-          <div key={column.title}>
-            <h3 className="font-sans text-sm font-semibold uppercase tracking-wider text-white">{column.title}</h3>
-            <ul className="mt-4 space-y-2.5">
-              {column.links.map((link) => (
-                <li key={link.to}>
-                  <Link to={link.to} className="text-sm text-sand/75 hover:text-white">
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+          {whatsappHref ? (
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noreferrer"
+              className={`${social.length ? 'mt-5' : ''} inline-flex items-center gap-2 text-sm font-medium text-white hover:underline`}
+            >
+              <span className="flex size-8 items-center justify-center rounded-full bg-[#25D366] text-white">
+                <Icon name="whatsapp" className="size-[18px]" />
+              </span>
+              Chat with us on WhatsApp
+            </a>
+          ) : null}
+          {settings.businessHours ? (
+            <div className={`${social.length || whatsappHref ? 'mt-5' : ''} text-sm`}>
+              <p className="flex items-center gap-2 font-medium text-white">
+                <Icon name="clock" className="size-4" />
+                Opening hours
+              </p>
+              <p className="mt-1 text-sand/75">{settings.businessHours}</p>
+              {settings.supportHours ? <p className="mt-1 text-xs text-sand/60">{settings.supportHours}</p> : null}
+            </div>
+          ) : null}
+        </Column>
       </div>
 
       <div className="border-t border-white/10">

@@ -83,7 +83,7 @@ describe('StoreSettingsPage', () => {
           shippingFee: 9900,
           newArrivalDays: 30,
           announcement: { isVisible: false, messages: DEFAULT_SETTINGS.announcement.messages.slice(0, 2) },
-          social: { instagram: 'https://instagram.com/watchstrapco', facebook: '', youtube: '' },
+          social: { instagram: 'https://instagram.com/watchstrapco', facebook: '', x: '', youtube: '' },
         })
       )
     )
