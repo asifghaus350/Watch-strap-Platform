@@ -124,6 +124,14 @@ function Totals({ order }) {
         <dt className="text-ink-soft">Subtotal</dt>
         <dd>{formatPrice(order.subtotal)}</dd>
       </div>
+      {(order.promotions ?? [])
+        .filter((promotion) => promotion.discount > 0)
+        .map((promotion) => (
+          <div key={promotion.promotionId} className="flex justify-between gap-3 text-forest">
+            <dt>{promotion.title}</dt>
+            <dd className="shrink-0">−{formatPrice(promotion.discount)}</dd>
+          </div>
+        ))}
       {order.discount > 0 ? (
         <div className="flex justify-between text-forest">
           <dt>Coupon {order.couponCode}</dt>
@@ -203,11 +211,16 @@ export default function OrderDetailPage() {
           <h3 className="font-sans text-base font-semibold">Items</h3>
           <ul className="mt-4 divide-y divide-line">
             {order.items.map((item) => (
-              <li key={item.variantId} className="flex gap-4 py-4 first:pt-0 last:pb-0">
+              <li key={`${item.variantId}-${item.isGift ? 'gift' : 'sale'}`} className="flex gap-4 py-4 first:pt-0 last:pb-0">
                 <div className="size-16 shrink-0 overflow-hidden rounded-lg bg-sand">
                   {item.image ? <img src={item.image} alt="" className="size-full object-cover" /> : null}
                 </div>
                 <div className="min-w-0 flex-1 text-sm">
+                  {item.isGift ? (
+                    <span className="mr-2 inline-block rounded-full bg-forest px-2 py-0.5 align-middle text-[11px] font-semibold uppercase tracking-wide text-white">
+                      Free gift
+                    </span>
+                  ) : null}
                   {item.productSlug ? (
                     <Link to={`/products/${item.productSlug}`} className="font-medium hover:underline">
                       {item.productName}
@@ -223,7 +236,7 @@ export default function OrderDetailPage() {
                     <ItemReview item={item} review={myReviews.find(order._id, item.variantId)} onOpen={setReviewing} />
                   ) : null}
                 </div>
-                <p className="shrink-0 text-sm font-medium">{formatPrice(item.lineTotal)}</p>
+                <p className="shrink-0 text-sm font-medium">{item.isGift ? 'Free' : formatPrice(item.lineTotal)}</p>
               </li>
             ))}
           </ul>

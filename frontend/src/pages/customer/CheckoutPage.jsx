@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 
 import { orderApi } from '../../api/endpoints'
 import AddressForm from '../../components/account/AddressForm'
+import { GiftLine, PromotionHints, PromotionRows } from '../../components/cart/Promotions'
 import Icon from '../../components/common/Icon'
 import { Button, EmptyState, ErrorState, Skeleton } from '../../components/common/ui'
 import { useCart } from '../../context/CartContext'
@@ -252,7 +253,14 @@ function OrderSummary({ quote, onApplyCoupon, onRemoveCoupon, children }) {
             <p className="shrink-0">{line.issue ? '—' : formatPrice(line.lineTotal)}</p>
           </li>
         ))}
+        {quote.gift ? (
+          <li>
+            <GiftLine gift={quote.gift} compact />
+          </li>
+        ) : null}
       </ul>
+
+      <PromotionHints hints={summary.promotionHints} />
 
       <div className="mt-5 border-t border-line pt-5">
         <CouponBox applied={summary.coupon} onApply={onApplyCoupon} onRemove={onRemoveCoupon} />
@@ -263,6 +271,7 @@ function OrderSummary({ quote, onApplyCoupon, onRemoveCoupon, children }) {
           <dt className="text-ink-soft">Subtotal ({pluralize(summary.itemCount, 'item')})</dt>
           <dd>{formatPrice(summary.subtotal)}</dd>
         </div>
+        <PromotionRows summary={summary} />
         {summary.discount > 0 ? (
           <div className="flex justify-between text-forest">
             <dt>Coupon discount</dt>

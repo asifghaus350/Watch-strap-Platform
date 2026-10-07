@@ -43,6 +43,8 @@ const topProducts = (from, to, limit = 5) =>
   Order.aggregate([
     { $match: { ...COUNTED_ORDERS, createdAt: { $gte: from, $lt: to } } },
     { $unwind: "$items" },
+    // Free gifts are not sales.
+    { $match: { "items.isGift": { $ne: true } } },
     {
       $group: {
         _id: "$items.productId",

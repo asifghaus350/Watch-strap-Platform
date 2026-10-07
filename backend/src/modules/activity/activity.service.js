@@ -26,6 +26,7 @@ const RESOURCES = {
   "/api/watch-sizes": { type: "watchSize", noun: "watch size" },
   "/api/compatibility": { type: "compatibilityMapping", noun: "compatibility mapping" },
   "/api/coupons": { type: "coupon", noun: "coupon", skip: ["/validate"] },
+  "/api/promotions": { type: "promotion", noun: "promotion" },
   "/api/orders": { type: "order", noun: "order", routes: ["/:id/status", "/:id/cancel"] },
   "/api/inventory": { type: "inventory", noun: "stock" },
   "/api/reviews": { type: "review", noun: "review", routes: ["/:id/status"] },

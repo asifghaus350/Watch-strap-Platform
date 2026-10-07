@@ -114,6 +114,36 @@ describe('CheckoutPage', () => {
     expect(screen.getByRole('button', { name: 'Place order · ₹2,299' })).toBeInTheDocument()
   })
 
+  it('shows an automatic offer and its free gift before the coupon', async () => {
+    orderApi.quote.mockReturnValue(
+      envelope({
+        ...quote({
+          promotionDiscount: 24900,
+          promotions: [{ promotionId: 'pr1', title: 'Second strap 10% off', type: 'second_item_discount', discount: 24900 }],
+          total: 225000,
+        }),
+        gift: {
+          variantId: 'g1',
+          quantity: 1,
+          product: { _id: 'p9', name: 'Petite Nylon Loop' },
+          color: { name: 'Black' },
+          size: '16mm',
+          unitPrice: 0,
+          lineTotal: 0,
+          isGift: true,
+          promotionTitle: 'Free strap over ₹1,999',
+        },
+      })
+    )
+    renderCheckout()
+
+    expect(await screen.findByText('Second strap 10% off')).toBeInTheDocument()
+    expect(screen.getByText('−₹249')).toBeInTheDocument()
+    expect(screen.getByText('Petite Nylon Loop')).toBeInTheDocument()
+    expect(screen.getByText('Free gift')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Place order · ₹2,250' })).toBeInTheDocument()
+  })
+
   it('sends online orders to the payment page', async () => {
     const user = userEvent.setup()
     orderApi.place.mockReturnValue(envelope(order({ paymentMethod: 'mock' })))

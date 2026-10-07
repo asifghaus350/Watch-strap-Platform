@@ -20,10 +20,19 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Checkout that cannot oversell.** Stock is taken with one atomic check-and-decrement per item, and the whole order (stock, stock ledger, coupon use, order, payment, emptied cart) is written all-or-nothing. A retried checkout with the same `Idempotency-Key` returns the first order instead of placing a second one.
 - **Order lifecycle with side effects.** Placed → confirmed → packed → shipped → delivered, with cancellation and returns that put stock back, refund paid orders and release coupon uses. Every stock change is recorded in an append-only ledger.
 - **An admin panel to run the store.** Dashboard and sales reports, order fulfilment, products with photo uploads and variants, stock with a full history, customers and staff accounts, coupons, the watch catalogue and strap compatibility, all without touching the API by hand. It loads as a separate bundle, so shoppers never download it.
+- **Automatic promotions.** Six kinds of offers, with no code to type:
+  - second strap off,
+  - buy X get Y,
+  - bundle price,
+  - first-order offer,
+  - free delivery,
+  - free gift.
+
+  Only the best discount applies, free delivery and a gift can come on top, and a coupon works on what is left. The cart nudges customers towards offers they almost qualify for. A free gift ships as a ₹0 line that takes stock but never counts as a sale.
 - **Run the store without code changes.** Admins set the store name, contact details, delivery charges, the announcement bar and the new-arrival window, and choose the order, visibility and headings of the homepage sections. Checkout prices delivery from these settings.
 - **Activity log.** Every change an admin makes is recorded in plain words, for example "Moved order WS-261005-0001 to shipped" or "Changed stock of HFL-20-TAN by +25 (Supplier delivery)". The log stores the names of changed fields, never their values, so passwords cannot end up in it.
 - **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
-- **Tested.** 307 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 140 frontend tests; and a 138-request Postman collection covers the same API.
+- **Tested.** 337 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 155 frontend tests; and a 146-request Postman collection covers the same API.
 
 ## 📸 Screenshots
 
@@ -52,7 +61,7 @@ The [specification](docs/Watch_Strap_Master_Specification.pdf) splits the produc
 | Tier | What it covers | Status |
 |---|---|---|
 | **Tier 1: Core** | Accounts and roles, addresses, catalog (categories, collections, materials, colours, products, variants), watch hierarchy, compatibility and Find My Strap, search, filters, sorting and pagination, cart, wishlist, checkout (COD and mock online), orders and payment state, inventory with a stock ledger, verified reviews, coupons, admin dashboard and every admin screen, image upload | **Done** (M0–M6) |
-| **Tier 2: Advanced** | Promotions (second-item discount, buy X get Y, free gift), customer photo gallery, CMS pages, blog, FAQ, newsletter, support requests, store settings, configurable homepage, activity log | In progress (M7): store settings, configurable homepage and activity log are done |
+| **Tier 2: Advanced** | Promotions (second-item discount, buy X get Y, free gift), customer photo gallery, CMS pages, blog, FAQ, newsletter, support requests, store settings, configurable homepage, activity log | In progress (M7): store settings, configurable homepage, activity log and promotions are done |
 | **Tier 3: Future** | Designed for, not built: real payment gateway (Razorpay), shipping provider (Shiprocket), email notifications, guest checkout, multi-currency, recommendations, abandoned-cart recovery, Docker, CI/CD | Not started |
 
 Extra milestones M8–M10 add account and shopping extras and the launch; see the roadmap below.
@@ -89,7 +98,7 @@ flowchart LR
 
   Store -- "TanStack Query + Axios<br/>Bearer JWT" --> MW
   Admin --> MW
-  Svc -- Mongoose --> DB[("MongoDB<br/>24 collections")]
+  Svc -- Mongoose --> DB[("MongoDB<br/>25 collections")]
   Svc -- "Multer, checked by file bytes" --> Disk[("uploads/<br/>images")]
   Svc -. "create → pay → verify" .-> Mock["Mock payment<br/>gateway"]
 ```
@@ -185,7 +194,7 @@ Point `VITE_API_BASE_URL` in `frontend/.env` at another backend if yours does no
 
 ### Demo data
 
-`npm run seed` wipes the database and loads 8 watch brands (Apple, Google, Garmin, Samsung, Seiko, Casio, Titan, Fossil), 24 products with 2–6 variants each (110 in all), compatibility mappings, a saved address for each customer, 3 coupons, 9 orders in different states (placed through the real checkout, so stock and the stock ledger match) and 8 verified reviews of the delivered ones (6 approved, 1 waiting for moderation, 1 rejected). Product ratings are calculated from the approved reviews, never typed in. It only runs when `NODE_ENV=development`. Watch lug widths and products are illustrative demo data, not manufacturer specifications.
+`npm run seed` wipes the database and loads 8 watch brands (Apple, Google, Garmin, Samsung, Seiko, Casio, Titan, Fossil), 24 products with 2–6 variants each (110 in all), compatibility mappings, a saved address for each customer, 3 coupons, 5 promotions (two live, one scheduled, one off, plus a free gift over ₹4,999), 9 orders in different states (placed through the real checkout, so stock and the stock ledger match) and 8 verified reviews of the delivered ones (6 approved, 1 waiting for moderation, 1 rejected). Product ratings are calculated from the approved reviews, never typed in. It only runs when `NODE_ENV=development`. Watch lug widths and products are illustrative demo data, not manufacturer specifications.
 
 Coupons to try at checkout: `FLAT200` (₹200 off above ₹1,499), `FESTIVE15` (15% off above ₹2,499, up to ₹500) and `WELCOME10` (10% off, once per customer; Asha has already used it).
 
@@ -208,6 +217,7 @@ Sign in as the admin and you land on **http://localhost:5173/admin** (staff also
 | Orders | Filter by status, payment, date or customer; confirm → pack → ship → deliver with notes the customer sees; cancel or mark returned (stock comes back, paid orders are refunded) |
 | Customers | Search accounts with their orders and spend; create customer or staff accounts; change names and roles; deactivate an account (signs it out everywhere). Admins cannot deactivate or demote themselves |
 | Coupons | Percentage or fixed codes with a cap, minimum order, total and per-customer limits and dates; see each code's status and use |
+| Promotions | Automatic offers (second strap off, buy X get Y, bundle price, first order, free delivery, free gift), limited to strap types or collections, with a minimum spend, dates and priority. See each offer's state and how many orders used it |
 | Reviews | Publish, reject or hide customer reviews, with a reason the customer sees; filter by status, stars or product |
 | Products | Create and edit products, upload photos, and manage each variant's SKU, prices, sale price, stock and fit |
 | Inventory | Stock lowest first, receive stock or correct a count with a reason, and see each variant's full history |
@@ -221,7 +231,7 @@ Sign in as the admin and you land on **http://localhost:5173/admin** (staff also
 ### Postman
 
 Import the collection [`docs/postman/Watch-Strap-Platform.postman_collection.json`](docs/postman/Watch-Strap-Platform.postman_collection.json) and the environment [`Watch-Strap-Platform.postman_environment.json`](docs/postman/Watch-Strap-Platform.postman_environment.json), then pick the **Watch Strap Platform (local)** environment.
-- It has one folder per module (19 folders, 138 requests).
+- It has one folder per module (20 folders, 146 requests).
 - Every request has a saved example response.
 - Run **Auth → Login as admin** and **Login as customer** first. Tokens and ids are saved into collection variables automatically, so the folders can be run top to bottom.
 - The environment only sets `baseUrl`. Change it there if your API is not on port 5000.
@@ -247,7 +257,7 @@ After changing endpoints:
 | `MONGODB_URI` | `mongodb://localhost:27017/watch_strap_platform` | yes |
 | `JWT_SECRET` | a long random string | yes |
 | `JWT_EXPIRES_IN` | `7d` | no |
-| `CLIENT_URL` | `http://localhost:5173` | no |
+| `CLIENT_URL` | `http://localhost:5173` (several allowed, comma-separated). In development any `http://localhost:<port>` is also allowed, so Vite moving to 5174 still works | no |
 | `UPLOAD_DIR` | folder for uploaded images (default `backend/uploads`) | no |
 | `PUBLIC_BASE_URL` | base of returned image URLs behind a proxy or CDN | no |
 
@@ -287,6 +297,7 @@ Base URL: `/api`. Write routes marked **admin** need an admin JWT (`Authorizatio
 | Addresses (customer) | `GET /addresses` · `POST` · `GET /:id` · `PUT /:id` · `PATCH /:id/default` · `DELETE /:id` |
 | Cart | `POST /cart/preview` (guest, public) · `GET /cart` · `POST /cart/items` · `PUT /cart/items/:variantId` · `DELETE /cart/items/:variantId` · `DELETE /cart` · `POST /cart/merge` |
 | Wishlist (customer) | `GET /wishlist` · `POST /wishlist/:productId` · `DELETE /wishlist/:productId` |
+| Promotions | `GET /promotions/live` (public) · `GET /promotions?state=&type=&search=` · `POST` · `GET /:id` · `PUT /:id` · `PATCH /:id/status` (admin) |
 | Coupons | `POST /coupons/validate` (customer) · `GET /coupons` · `POST` · `GET /:id` · `PUT /:id` · `PATCH /:id/status` (admin) |
 | Orders | `POST /orders/quote` · `POST /orders` (`Idempotency-Key` header) · `GET /orders` (own; admins see all, with `status`, `paymentStatus`, `paymentMethod`, `search` by order number or customer, `from`/`to`, `sort`, and per-status counts) · `GET /orders/:id` · `PATCH /orders/:id/cancel` · `PATCH /orders/:id/status` (admin) |
 | Payments (customer) | `POST /payments/create` · `POST /payments/verify` · `GET /payments/:id` |
@@ -355,7 +366,7 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 | M4 | Checkout, orders, coupons, COD + mock online payment, inventory, order tracking | Done |
 | M5 | Admin back office: dashboard, reports, orders, customers, coupons, products, inventory, catalog, watches, compatibility | Done |
 | M6 | Verified reviews with photos, QA, documentation | Done |
-| M7 | Tier 2: store settings, homepage sections and activity log (done); promotions, CMS, blog, FAQ, customer gallery, newsletter, support, CSV exports | In progress |
+| M7 | Tier 2: store settings, homepage sections, activity log and promotions (done); CMS, blog, FAQ, customer gallery, newsletter, support, CSV exports | In progress |
 | M8 | Account extras: forgot password, email verification, profile edit, log out everywhere, Google sign-in, mobile OTP | Planned |
 | M9 | Shopping extras: My Watches, lug width guide, recently viewed, back-in-stock alerts, compare, search suggestions, bundles | Planned |
 | M10 | Launch: live deploy, PWA, dark mode, WhatsApp updates, strap-on-watch preview | Planned |
@@ -368,7 +379,7 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 | [API reference](docs/API.md) | Every endpoint with its access, parameters, limits and errors |
 | [Database notes](docs/DATABASE.md) | Collections, fields, relationships and indexes |
 | [QA report](docs/QA_REPORT.md) | The acceptance checklist, how each item was tested, and bugs fixed |
-| [Postman collection](docs/postman/) | 138 requests in 19 folders, with an environment and example responses |
+| [Postman collection](docs/postman/) | 146 requests in 20 folders, with an environment and example responses |
 
 ## 👤 Author
 

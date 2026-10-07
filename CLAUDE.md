@@ -27,10 +27,10 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
     - `admin/components/` DataTable, fields, PageHeader and StatusPill.
     - `admin/hooks/useListParams` (filters kept in the URL).
   - Watch phone width (390px): content inside a `sr-only` element must not widen the page.
-- Tests: `cd backend && npm test` (307 tests) · `cd frontend && npm test && npm run lint` (140 tests). The Postman collection is built by `docs/postman/build-collection.js` (138 requests, run with newman; refresh its examples with `record-examples.js`).
+- Tests: `cd backend && npm test` (337 tests) · `cd frontend && npm test && npm run lint` (155 tests). The Postman collection is built by `docs/postman/build-collection.js` (146 requests, run with newman; refresh its examples with `record-examples.js`).
 - Demo logins after seeding: `admin@watchstrap.local / Admin@12345`, `asha@example.com / Customer@123`, `rahul@example.com / Customer@123`.
 
-## Where the project is (2026-10-05)
+## Where the project is (2026-10-07)
 
 | Milestone | Status |
 |---|---|
@@ -40,8 +40,9 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
 | M6 Part 3: QA (full sweep, 9 bugs fixed, seed now 24 products) | Done, see `docs/QA_REPORT.md` |
 | M6 Part 4: documentation (README with screenshots and diagram, docs/API.md, docs/DATABASE.md, Postman environment and examples, clean-machine check) | Done |
 | M7 Part 1: store settings (shipping rules, announcement, contact, new-arrival days), configurable homepage sections, activity log | Done |
-| **M7 Part 2: promotions engine** (second-item discount, buy X get Y, free shipping, free gift, bundle, signup; applied before the coupon) | **Next** |
-| M7 Part 3: CMS pages, blog, FAQ · Part 4: customer gallery, newsletter, support requests · Part 5: CSV exports, M7 QA and docs | Planned |
+| M7 Part 2: promotions engine (second-item discount, buy X get Y, bundle, signup, free shipping, free gift; best discount wins, then the coupon) | Done |
+| **M7 Part 3: CMS pages, blog, FAQ** | **Next** |
+| M7 Part 4: customer gallery, newsletter, support requests · Part 5: CSV exports, M7 QA and docs | Planned |
 | M8 account extras, M9 shopping extras, M10 launch | Planned (see README roadmap) |
 
 Tier 1 is complete. Known gaps worth fixing during M7 are listed at the end of `docs/DATABASE.md` and in the README's "Known limitations".
@@ -53,3 +54,5 @@ Tier 1 is complete. Known gaps worth fixing during M7 are listed at the end of `
 - Store settings come from `config/storeDefaults.js` until an admin saves; shipping rules are read from settings on every pricing call (no cache).
 - The activity log is written by `middleware/activityLog.js` for admin writes; add a new admin resource to `RESOURCES` in `modules/activity/activity.service.js`.
 - The seed wipes every model in `src/models`, including settings and the activity log.
+- Promotions: the rules live in the pure `modules/promotions/promotion.engine.js` (unit-tested); `cart/pricing.js` runs it for every cart, quote and order. Order `discount` is the coupon's part only; `promotionDiscount` is separate, and gift items have `isGift: true` (excluded from sold counts and reports' units).
+- In bash heredocs, avoid apostrophes in the text (the tool breaks on them); write a small Python script with the Write tool instead.

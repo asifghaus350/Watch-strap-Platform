@@ -24,13 +24,14 @@ const priceCheckout = async (userId, couponCode) => {
     throw new AppError("Your cart is empty", 400);
   }
 
-  const priced = await priceItems(items);
+  const priced = await priceItems(items, { userId });
 
   if (!couponCode) return { cart, priced, coupon: null };
 
+  // The coupon works on what is left after automatic promotions.
   const { coupon, discount, applied } = await couponService.evaluateCoupon(couponCode, {
     userId,
-    subtotal: priced.summary.subtotal,
+    subtotal: priced.summary.subtotal - priced.summary.promotionDiscount,
   });
 
   return { cart, priced: withDiscount(priced, { discount, coupon: applied }), coupon };
@@ -50,6 +51,7 @@ const toOrderItem = (line) => ({
   quantity: line.quantity,
   unitPrice: line.unitPrice,
   lineTotal: line.lineTotal,
+  isGift: Boolean(line.isGift),
   attributes: {
     material: line.material,
     colour: line.color?.name ?? null,
@@ -102,12 +104,14 @@ const placeOrder = async (userId, { addressId, paymentMethod, couponCode, notes 
   }
 
   const { summary } = priced;
+  // A free gift ships with the order and takes stock like any other line.
+  const lines = priced.gift ? [...priced.items, priced.gift] : priced.items;
 
   try {
     const order = await runAtomic(async ({ onRollback }) => {
       const orderId = new mongoose.Types.ObjectId();
 
-      for (const line of priced.items) {
+      for (const line of lines) {
         await inventoryService.takeForOrder(
           { variantId: line.variantId, quantity: line.quantity, name: line.product.name, orderId },
           onRollback
@@ -124,9 +128,11 @@ const placeOrder = async (userId, { addressId, paymentMethod, couponCode, notes 
           _id: orderId,
           orderNumber: await nextOrderNumber(),
           userId,
-          items: priced.items.map(toOrderItem),
+          items: lines.map(toOrderItem),
           shippingAddress: toShippingAddress(address),
           subtotal: summary.subtotal,
+          promotionDiscount: summary.promotionDiscount,
+          promotions: summary.promotions.map(({ promotionId, title, type, discount }) => ({ promotionId, title, type, discount })),
           discount: summary.discount,
           shippingFee: summary.shipping,
           tax: summary.tax,

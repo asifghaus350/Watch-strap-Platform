@@ -76,6 +76,27 @@ const INVENTORY_TXN_TYPES = Object.freeze(["sale", "cancellation", "return", "ad
 const DISCOUNT_TYPES = Object.freeze(["percentage", "fixed"]);
 
 /**
+ * Automatic offers, applied before any coupon:
+ * - second_item_discount: in each pair of eligible units, the cheaper one is percentOff
+ * - buy_x_get_y:          in each group of buy + get units, the get cheapest are percentOff (100 = free)
+ * - bundle:               every bundleSize eligible units cost bundlePrice
+ * - signup:               percentOff the customer's first order (up to maxDiscount)
+ * - free_shipping:        no delivery charge
+ * - free_gift:            one gift variant added at ₹0
+ * Only the best of the discount types applies; free shipping and a gift
+ * can come on top.
+ */
+const PROMOTION_TYPES = Object.freeze([
+  "second_item_discount",
+  "buy_x_get_y",
+  "bundle",
+  "signup",
+  "free_shipping",
+  "free_gift",
+]);
+const DISCOUNT_PROMOTION_TYPES = Object.freeze(["second_item_discount", "buy_x_get_y", "bundle", "signup"]);
+
+/**
  * pending:  waiting for an admin, not shown
  * approved: shown on the product page and counted in its rating
  * rejected: refused at moderation (e.g. not about the strap)
@@ -120,5 +141,7 @@ module.exports = {
   PAYMENT_METHODS,
   INVENTORY_TXN_TYPES,
   DISCOUNT_TYPES,
+  PROMOTION_TYPES,
+  DISCOUNT_PROMOTION_TYPES,
   REVIEW_STATUSES,
 };

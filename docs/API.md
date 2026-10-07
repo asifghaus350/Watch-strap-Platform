@@ -13,7 +13,7 @@ This is the full reference for the REST API in `backend/src`, built with Express
 | Request bodies | JSON (`Content-Type: application/json`), up to 1 MB. Uploads use `multipart/form-data` |
 | Auth header | `Authorization: Bearer <token>` |
 | Token | A JWT from register, login or change-password. It lasts 7 days by default (`JWT_EXPIRES_IN`) |
-| CORS | Only the origin in `CLIENT_URL` is allowed (default `http://localhost:5173`), with credentials |
+| CORS | Only the origins in `CLIENT_URL` are allowed (default `http://localhost:5173`; several can be given, comma-separated), with credentials. With `NODE_ENV=development`, any `http://localhost:<port>` or `127.0.0.1` origin is allowed too |
 | Uploaded files | Served outside `/api` at `GET http://localhost:5000/uploads/YYYY/MM/<uuid>.<ext>`. They are cached for 30 days and are not rate limited |
 
 ### Access levels
@@ -1284,6 +1284,9 @@ Every cart route, plus checkout quote and coupon validate, returns the same pric
   "summary": {
     "itemCount": 2,
     "subtotal": 299800,
+    "promotionDiscount": 0,
+    "promotions": [],
+    "promotionHints": [],
     "discount": 0,
     "coupon": null,
     "shipping": 0,
@@ -1308,8 +1311,10 @@ Every cart route, plus checkout quote and coupon validate, returns the same pric
 **How the summary is calculated:**
 
 - `maxQuantity` = min(stock, 10).
-- Shipping is calculated on the subtotal **after** the discount.
-- `amountToFreeShipping` = max(0, 199900 − (subtotal − discount)).
+- `total` = subtotal − promotionDiscount − discount + shipping. `discount` is the coupon's part. Promotions apply first; see [Promotions](#promotions).
+- Shipping is calculated on the subtotal **after** both discounts, using the free-shipping threshold and fee in store settings. A free-shipping promotion makes it 0.
+- `amountToFreeShipping` = max(0, threshold − (subtotal − promotionDiscount − discount)), or 0 with a free-shipping promotion.
+- The priced cart also has `gift` (a free-gift line at ₹0, or `null`).
 - `coupon` is `{ code, description, discountType, discountValue }` when a coupon is applied.
 
 ### POST /cart/preview
@@ -2118,6 +2123,76 @@ Not recorded: reads, failed requests, and anything a customer does.
 | Error | Status |
 |---|---|
 | Invalid `actorId`, `entityId`, `entityType`, date or page | 400 |
+
+---
+
+## Promotions
+
+Automatic offers: no code to type. The cart, the guest preview, the checkout quote and order creation all run them, in the same pricing function.
+
+**How offers combine**
+
+1. Only the **best discount offer** applies (the one that takes the most off; a tie goes to the lower `priority`). Discount offers never stack on the same straps.
+2. **Free delivery** and **one free gift** can apply on top of that discount.
+3. The **coupon** then applies to what is left (its minimum order is checked against the subtotal after promotions).
+4. Delivery is charged on the amount after both discounts, unless a free-shipping offer applies.
+
+| Type | Settings | What it does |
+|---|---|---|
+| `second_item_discount` | `percentOff` | Eligible units sorted dearest first, in pairs: the cheaper unit of each pair gets `percentOff` |
+| `buy_x_get_y` | `buyQuantity`, `getQuantity`, `percentOff` (default 100) | In each group of X + Y units, the Y cheapest get `percentOff` (100 = free) |
+| `bundle` | `bundleSize`, `bundlePrice` (paise) | Each full group of N units costs `bundlePrice` (never more than they cost) |
+| `signup` | `percentOff`, `maxDiscount` (optional) | A signed-in customer's first order (no earlier order that was not cancelled). Never for guests |
+| `free_shipping` | | Delivery is free |
+| `free_gift` | `giftVariantId` | One unit of the variant is added at ₹0, while it is in stock beyond what the cart already holds |
+
+Every offer also has `minSubtotal` (paise, on the eligible straps only), `scope` (`categoryIds`, `collectionIds`, `productIds`; all empty = every product; a product counts when it matches any of them), `startAt`, `endAt`, `priority` (0 to 100, default 10) and `isActive`. Percentage discounts are rounded down to whole rupees.
+
+**In the priced cart** (`summary`):
+- `promotionDiscount`: what the offers took off, in paise.
+- `promotions`: the offers that applied, `[{ promotionId, title, type, discount }]`.
+- `promotionHints`: up to 2 nudges for offers the cart almost reaches, `[{ promotionId, title, message }]`, for example "Add 1 more strap to get: Buy 2 straps, get 20% off the second".
+- The priced cart also has `gift`: the gift line (`unitPrice: 0`, `isGift: true`, `promotionTitle`), or `null`.
+
+**On the order:**
+- `promotionDiscount` and `promotions` are saved as they were at checkout.
+- The gift is an order item with `isGift: true`: its stock is taken and given back like any other line, but it is not counted as a sale (sold counts, units in reports, best sellers).
+
+### GET /promotions/live
+
+**Access:** Public. Offers running now, for product pages: `_id, title, description, type, minSubtotal, scope, percentOff, buyQuantity, getQuantity, bundleSize, bundlePrice, maxDiscount, giftVariantId, endAt`. Internal names are left out.
+
+### GET /promotions
+
+**Access:** Admin.
+
+| Name | In | Type | Notes |
+|---|---|---|---|
+| search | query | string up to 80 | Name or title |
+| type | query | enum | One of the types above |
+| state | query | `live` \| `scheduled` \| `ended` \| `off` | |
+| page, limit | query | int | Default 1 and 20, `limit` up to 50 |
+
+Each item adds `state` and `usage: { orders, discount }`, counted from orders that were not cancelled. `giftVariantId` is populated with `sku` and the product name.
+
+### POST /promotions
+
+**Access:** Admin. Body: the fields above. `name` (admin only) and `title` (what customers see) are 1 to 80 characters; `description` up to 300. Settings a type does not use are cleared.
+
+```json
+{ "name": "Pair deal", "title": "Buy 2 straps, get 20% off the second", "type": "second_item_discount", "percentOff": 20 }
+```
+
+| Error | Status |
+|---|---|
+| `Percent off is required for this type of offer` (and the same for each type's settings) | 400 |
+| `The end date must be after the start date` | 400 |
+| `The gift variant was not found or is not active` | 400 |
+| `A category in the offer's scope was not found` (also collection, product) | 400 |
+
+### GET /promotions/:id · PUT /promotions/:id · PATCH /promotions/:id/status
+
+**Access:** Admin. `PUT` is partial, and its result is checked again as a whole. `PATCH` takes `{ isActive }`. Unknown id: 404.
 
 ---
 

@@ -14,6 +14,7 @@ import OrderDetailPage from './pages/OrderDetailPage'
 import OrdersPage from './pages/OrdersPage'
 import ProductEditorPage from './pages/ProductEditorPage'
 import ProductsPage from './pages/ProductsPage'
+import PromotionsPage from './pages/PromotionsPage'
 import ReportsPage from './pages/ReportsPage'
 import ReviewsPage from './pages/ReviewsPage'
 import StoreSettingsPage from './pages/StoreSettingsPage'
@@ -45,6 +46,7 @@ export default function AdminApp() {
         <Route path="customers" element={<CustomersPage />} />
         <Route path="customers/:id" element={<CustomerDetailPage />} />
         <Route path="coupons" element={<CouponsPage />} />
+        <Route path="promotions" element={<PromotionsPage />} />
         <Route path="reviews" element={<ReviewsPage />} />
         <Route path="products" element={<ProductsPage />} />
         <Route path="products/:id" element={<ProductEditorPage />} />

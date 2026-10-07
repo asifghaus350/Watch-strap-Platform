@@ -23,7 +23,8 @@ const getOrCreateCart = async (userId) => {
   }
 };
 
-const pricedCart = async (cart) => priceItems(cart.items);
+// Signed-in carts can get a signup offer, so pricing knows whose cart it is.
+const pricedCart = async (cart) => priceItems(cart.items, { userId: cart.userId });
 
 const loadVariant = (variantId) =>
   ProductVariant.findById(variantId).populate({ path: "productId", select: "isActive" }).lean();

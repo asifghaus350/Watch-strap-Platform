@@ -26,6 +26,7 @@ const paymentService = require("../src/modules/payments/payment.service");
 const { nextOrderNumber } = require("../src/modules/orders/orderNumber");
 const reviewService = require("../src/modules/reviews/review.service");
 const Review = require("../src/models/Review");
+const Promotion = require("../src/models/Promotion");
 const { refreshDerivedPricing } = require("../src/modules/catalog/product.service");
 const { rupeesToPaise } = require("../src/utils/money");
 
@@ -270,6 +271,63 @@ const seedReviews = async (users) => {
  * Wipes the database and fills it with demo data.
  * Returns counts so the CLI (and tests) can report what was created.
  */
+/**
+ * Demo promotions, created after the demo orders so those keep the totals
+ * they were placed with. Two are live, one is scheduled and one is off,
+ * so the admin list shows every state.
+ */
+const seedPromotions = async (ref) => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const gift = await ProductVariant.findOne({ sku: /^PNL-/, stock: { $gte: 3 }, isActive: true }).sort({ sku: 1 }).lean();
+
+  const promotions = await Promotion.create([
+    {
+      name: "Pair deal",
+      title: "Buy 2 straps, get 20% off the second",
+      description: "On any two straps. The cheaper one gets the discount.",
+      type: "second_item_discount",
+      percentOff: 20,
+      priority: 10,
+    },
+    {
+      name: "Nylon 3 for 2",
+      title: "Buy 2 nylon straps, get 1 free",
+      type: "buy_x_get_y",
+      buyQuantity: 2,
+      getQuantity: 1,
+      percentOff: 100,
+      priority: 5,
+      scope: { categoryIds: [ref.categories.get("nylon")._id] },
+    },
+    gift && {
+      name: "Gift over 4,999",
+      title: "Free Petite Nylon Loop on orders over ₹4,999",
+      type: "free_gift",
+      giftVariantId: gift._id,
+      minSubtotal: 499900,
+      priority: 10,
+    },
+    {
+      name: "Diwali free delivery",
+      title: "Free delivery for Diwali",
+      type: "free_shipping",
+      startAt: new Date(Date.now() + 10 * DAY_MS),
+      endAt: new Date(Date.now() + 20 * DAY_MS),
+    },
+    {
+      name: "First order welcome",
+      title: "10% off your first order",
+      type: "signup",
+      percentOff: 10,
+      maxDiscount: 30000,
+      // Off by default: the WELCOME10 coupon does the same job.
+      isActive: false,
+    },
+  ].filter(Boolean));
+
+  return promotions.length;
+};
+
 const seedDatabase = async () => {
   await clearDatabase();
   await Promise.all(Object.values(mongoose.models).map((model) => model.syncIndexes()));
@@ -398,6 +456,7 @@ const seedDatabase = async () => {
   const coupons = await seedCoupons();
   const orderCount = await seedOrders(users);
   const reviewCount = await seedReviews(users);
+  const promotionCount = await seedPromotions(ref);
 
   return {
     users: users.length,
@@ -405,6 +464,7 @@ const seedDatabase = async () => {
     couponCodes: coupons.map((coupon) => coupon.code),
     orders: orderCount,
     reviews: reviewCount,
+    promotions: promotionCount,
     watchBrands: watch.brands.size,
     watchSizes: watch.sizes,
     products: productIds.length,
