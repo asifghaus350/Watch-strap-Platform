@@ -11,6 +11,10 @@ const storeDefaults = Object.freeze({
   supportEmail: "support@watchstrap.local",
   supportPhone: "",
   supportHours: "We reply within 1 business day",
+  // A 10-digit Indian mobile number for "Chat with us on WhatsApp"; empty hides it.
+  whatsappNumber: "",
+  // When the support team answers phone and chat.
+  businessHours: "10 AM to 7 PM, Monday to Saturday",
 
   announcement: {
     isVisible: true,
@@ -29,7 +33,7 @@ const storeDefaults = Object.freeze({
   // A product counts as a new arrival for this many days after it is added.
   newArrivalDays: 30,
 
-  social: { instagram: "", facebook: "", youtube: "" },
+  social: { instagram: "", facebook: "", x: "", youtube: "" },
 
   homepageSections: [
     { type: "hero", title: "The right strap for the watch you already love.", eyebrow: "Handcrafted watch straps" },

@@ -50,6 +50,16 @@ const updateSettingsRules = [
     .matches(/^$|^\+?[0-9 -]{8,20}$/)
     .withMessage("Enter a valid support phone number"),
   text("supportHours", "Support hours", { max: 80 }),
+  body("whatsappNumber")
+    .optional()
+    .isString()
+    .withMessage("WhatsApp number must be text")
+    .bail()
+    // "+91 98450-12345" or "09845012345" -> "9845012345"
+    .customSanitizer((value) => value.replace(/[\s()-]/g, "").replace(/^(\+91|91|0)(?=\d{10}$)/, ""))
+    .matches(/^$|^[6-9]\d{9}$/)
+    .withMessage("Enter a 10-digit Indian mobile number for WhatsApp"),
+  text("businessHours", "Opening hours", { max: 80 }),
 
   body("announcement").optional().isObject().withMessage("announcement must be an object"),
   body("announcement.isVisible").optional().isBoolean().withMessage("announcement.isVisible must be true or false").toBoolean(),
@@ -73,6 +83,7 @@ const updateSettingsRules = [
   body("social").optional().isObject().withMessage("social must be an object"),
   socialUrl("instagram"),
   socialUrl("facebook"),
+  socialUrl("x"),
   socialUrl("youtube"),
 
   body("homepageSections")

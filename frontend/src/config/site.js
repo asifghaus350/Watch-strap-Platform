@@ -19,6 +19,8 @@ export const DEFAULT_SETTINGS = {
   supportEmail: 'support@watchstrap.local',
   supportPhone: '',
   supportHours: 'We reply within 1 business day',
+  whatsappNumber: '',
+  businessHours: '10 AM to 7 PM, Monday to Saturday',
   announcement: {
     isVisible: true,
     messages: [
@@ -30,7 +32,7 @@ export const DEFAULT_SETTINGS = {
   freeShippingThreshold: 199900,
   shippingFee: 9900,
   newArrivalDays: 30,
-  social: { instagram: '', facebook: '', youtube: '' },
+  social: { instagram: '', facebook: '', x: '', youtube: '' },
   homepageSections: [
     section('hero', 'The right strap for the watch you already love.', 'Handcrafted watch straps'),
     section('strap_types', 'Find your material', 'Shop by strap type'),

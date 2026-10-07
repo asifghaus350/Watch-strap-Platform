@@ -1,0 +1,90 @@
+# Backlog
+
+Everything still to build, fix or decide, collected on 7 October 2026 after M7 Part 3. Tick an item (`[x]`) when it is done.
+
+## A. Gaps against the specification (Tier 1/2)
+
+- [ ] **A1. Profile page.** Change name, email and avatar, and change the password. The API exists (`PUT /auth/profile`, `PUT /auth/change-password`); only the account screen is missing.
+- [ ] **A2. Watch pages.** Brand → series → model pages (for example `/watches/seiko/presage`), each listing the straps that fit. Also good for search engines.
+- [ ] **A3. Homepage sections.** "Reviews summary" (what customers say) and "Newsletter signup", from the specification's homepage order.
+- [ ] **A4. "Brand guides" in the mega menu**, linking to CMS pages.
+- [ ] **A5. Images on Cloudinary** instead of the server's disk (`CLOUDINARY_URL` in the specification).
+
+## B. New features (roadmap)
+
+### M7 Part 4: Community
+- [ ] **B6. Customer gallery.** Customers send photos of their strap, an admin approves them, and they appear on a gallery page.
+- [ ] **B7. Newsletter.** Subscribe from the footer and homepage, an unsubscribe link, and a subscriber list for admins.
+- [ ] **B8. Support requests.** A contact form, "My requests" for customers, and an admin inbox with status and replies.
+
+### M7 Part 5: Wrap-up
+- [ ] **B9. CSV exports:** customers, inventory, newsletter and promotion usage.
+- [ ] **B10. M7 QA and docs**, with new screenshots.
+
+### M8: Account
+- [ ] B11. Forgot password (reset by email).
+- [ ] B12. Email verification.
+- [ ] B13. Log out everywhere (sign-out also revokes the token on the server).
+- [ ] B14. Google sign-in.
+- [ ] B15. Mobile OTP sign-in.
+
+### M9: Shopping
+- [ ] B16. My Watches: customers save their watches; Find My Strap in one click.
+- [ ] B17. Interactive lug width guide.
+- [ ] B18. Recently viewed.
+- [ ] B19. Back-in-stock alerts.
+- [ ] B20. Compare straps.
+- [ ] B21. Search suggestions while typing.
+- [ ] B22. Bundles.
+
+### M10: Launch
+- [ ] B23. Live deployment (domain, HTTPS, MongoDB Atlas).
+- [ ] B24. PWA (install on a phone).
+- [ ] B25. Dark mode.
+- [ ] B26. Order updates on WhatsApp.
+- [ ] B27. Strap-on-watch preview.
+
+## C. Fixes and improvements (technical)
+
+- [ ] **C28. "Out of stock only" filter** in Admin → Inventory.
+- [ ] **C29. Promotions:**
+  - usage limits (total and per customer);
+  - an offer badge on shop product cards;
+  - when the gift sells out during checkout, drop the gift instead of failing the order.
+- [ ] **C30. Admin order page:** "Items (3 units)" counts the free gift; show the gift separately.
+- [ ] **C31. Database uniqueness.** These rules are checked only in code, so two simultaneous requests can create duplicates:
+  - product, category and collection names;
+  - one default address;
+  - one cart line per variant;
+  - no duplicate wishlist entries.
+- [ ] **C32. Indexes:**
+  - remove the 4 unused indexes (see the end of `docs/DATABASE.md`);
+  - add indexes for low stock, the user and coupon lists, and order search.
+- [ ] **C33. Small data fixes:**
+  - On a replica set, a failed order can reuse its order number.
+  - `LugWidth.unit` has no enum in the schema.
+  - Counter documents grow every day, and the activity log has no retention.
+  - **Decision:** should a returned order give its coupon use back?
+- [ ] **C34. Update nodemon** (dev-only `braces` audit warning).
+- [ ] **C35. Rate limits in Redis** once the app runs on more than one server.
+- [ ] **C36. Image processing:** resize, thumbnails and compression on upload.
+- [ ] **C37. CMS:**
+  - SEO meta (description, share image);
+  - `sitemap.xml` and `robots.txt`;
+  - scheduled blog posts;
+  - images inside the text.
+- [ ] **C38. Testing:**
+  - move the browser (Playwright) journeys into the repo and run them in GitHub CI;
+  - run an accessibility audit (axe) and a performance check (Lighthouse).
+- [ ] **C39. Search:** regex today; Atlas Search or proper ranking for a large catalogue.
+
+## D. Before going live (mostly not code)
+
+- [ ] D40. Real product photos and verified lug widths and data (today: placeholders).
+- [ ] D41. Real shipping, returns, privacy and terms text, reviewed by someone qualified.
+- [ ] D42. A real payment gateway (Razorpay); today it is a mock.
+- [ ] D43. Courier integration (Shiprocket) and order emails and SMS.
+- [ ] D44. Guest checkout (today a customer must sign in).
+- [ ] D45. Staff roles (Support, Operations); today there is only "admin".
+
+Suggested order: A1 and C28 first (small and quick), then M7 Part 4.

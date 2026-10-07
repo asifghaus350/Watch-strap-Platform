@@ -49,7 +49,9 @@ describe('store settings on the storefront', () => {
         settings({
           supportEmail: 'help@strap.house',
           supportPhone: '+91 98450 12345',
-          social: { instagram: 'https://instagram.com/strap', facebook: '', youtube: '' },
+          whatsappNumber: '9845012345',
+          businessHours: '10 AM to 8 PM, every day',
+          social: { instagram: 'https://instagram.com/strap', facebook: '', x: 'https://x.com/strap', youtube: '' },
         })
       )
     )
@@ -58,7 +60,13 @@ describe('store settings on the storefront', () => {
     expect(await screen.findByRole('link', { name: 'help@strap.house' })).toHaveAttribute('href', 'mailto:help@strap.house')
     expect(screen.getByRole('link', { name: '+91 98450 12345' })).toHaveAttribute('href', 'tel:+919845012345')
     const follow = screen.getByRole('list', { name: 'Follow us' })
-    expect(within(follow).getAllByRole('link').map((link) => link.textContent)).toEqual(['Instagram'])
+    expect(within(follow).getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual([
+      'Watch Strap Co. on Instagram',
+      'Watch Strap Co. on X',
+    ])
+    expect(screen.getByRole('link', { name: 'Chat with us on WhatsApp' }).getAttribute('href')).toMatch(/^https:\/\/wa\.me\/919845012345\?text=/)
+    expect(screen.getByText('10 AM to 8 PM, every day')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Contact us' })).toBeInTheDocument()
   })
 
   it('draws the homepage sections in the saved order, with their headings, leaving hidden ones out', async () => {

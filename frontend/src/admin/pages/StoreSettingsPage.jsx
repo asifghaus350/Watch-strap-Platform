@@ -16,8 +16,11 @@ const PHONE = /^$|^\+?[0-9 -]{8,20}$/
 const SOCIAL = [
   ['instagram', 'Instagram'],
   ['facebook', 'Facebook'],
+  ['x', 'X (Twitter)'],
   ['youtube', 'YouTube'],
 ]
+const WHATSAPP = /^$|^[6-9]\d{9}$/
+const tenDigits = (value) => value.replace(/[\s()-]/g, '').replace(/^(\+91|91|0)(?=\d{10}$)/, '')
 
 const toForm = (settings) => ({
   storeName: settings.storeName,
@@ -25,6 +28,8 @@ const toForm = (settings) => ({
   supportEmail: settings.supportEmail,
   supportPhone: settings.supportPhone,
   supportHours: settings.supportHours,
+  whatsappNumber: settings.whatsappNumber ?? '',
+  businessHours: settings.businessHours ?? '',
   announcementVisible: settings.announcement.isVisible,
   messages: [0, 1, 2].map((index) => settings.announcement.messages[index] ?? ''),
   freeShippingThreshold: paiseToInput(settings.freeShippingThreshold),
@@ -38,6 +43,7 @@ const validate = (values) => {
   if (values.storeName.trim().length < 2) errors.storeName = 'Enter the store name'
   if (!EMAIL.test(values.supportEmail.trim())) errors.supportEmail = 'Enter a valid email'
   if (!PHONE.test(values.supportPhone.trim())) errors.supportPhone = 'Enter a valid phone number'
+  if (!WHATSAPP.test(tenDigits(values.whatsappNumber.trim()))) errors.whatsappNumber = 'Enter a 10-digit mobile number'
   const threshold = inputToPaise(values.freeShippingThreshold)
   if (threshold === null || Number.isNaN(threshold) || threshold > 10000000) {
     errors.freeShippingThreshold = 'Enter an amount up to ₹1,00,000 (0 makes every order free)'
@@ -62,6 +68,8 @@ const toPayload = (values) => ({
   supportEmail: values.supportEmail.trim(),
   supportPhone: values.supportPhone.trim(),
   supportHours: values.supportHours.trim(),
+  whatsappNumber: tenDigits(values.whatsappNumber.trim()),
+  businessHours: values.businessHours.trim(),
   announcement: {
     isVisible: values.announcementVisible,
     messages: values.messages.map((message) => message.trim()).filter(Boolean),
@@ -127,6 +135,15 @@ function SettingsForm({ settings, onSaved }) {
               <TextField id="supportEmail" label="Support email" type="email" {...text('supportEmail')} />
               <TextField id="supportPhone" label="Support phone (optional)" inputMode="tel" placeholder="+91 98450 12345" {...text('supportPhone')} />
               <TextField id="supportHours" label="Reply time (optional)" maxLength={80} placeholder="We reply within 1 business day" {...text('supportHours')} />
+              <TextField
+                id="whatsappNumber"
+                label="WhatsApp number (optional)"
+                inputMode="tel"
+                placeholder="98450 12345"
+                hint="Shows “Chat with us on WhatsApp” in the footer"
+                {...text('whatsappNumber')}
+              />
+              <TextField id="businessHours" label="Opening hours (optional)" maxLength={80} placeholder="10 AM to 7 PM, Monday to Saturday" {...text('businessHours')} />
             </div>
           </Panel>
 

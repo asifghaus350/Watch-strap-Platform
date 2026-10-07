@@ -36,6 +36,8 @@ const storeSettingsSchema = new mongoose.Schema(
     supportEmail: { type: String, trim: true, lowercase: true, maxlength: 120 },
     supportPhone: { type: String, trim: true, maxlength: 20 },
     supportHours: { type: String, trim: true, maxlength: 80 },
+    whatsappNumber: { type: String, trim: true, match: /^$|^[6-9]\d{9}$/ },
+    businessHours: { type: String, trim: true, maxlength: 80 },
 
     announcement: {
       isVisible: { type: Boolean },
@@ -52,6 +54,7 @@ const storeSettingsSchema = new mongoose.Schema(
     social: {
       instagram: { type: String, trim: true, maxlength: 200 },
       facebook: { type: String, trim: true, maxlength: 200 },
+      x: { type: String, trim: true, maxlength: 200 },
       youtube: { type: String, trim: true, maxlength: 200 },
     },
 
