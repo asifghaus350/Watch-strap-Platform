@@ -25,6 +25,23 @@ describe('LoginPage', () => {
     expect(authApi.login).not.toHaveBeenCalled()
   })
 
+  it('shows and hides the password', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<LoginPage />, { url: '/login' })
+
+    const password = screen.getByLabelText('Password')
+    await user.type(password, 'Customer@123')
+    expect(password).toHaveAttribute('type', 'password')
+
+    await user.click(screen.getByRole('button', { name: 'Show password' }))
+    expect(password).toHaveAttribute('type', 'text')
+    expect(password).toHaveValue('Customer@123')
+    expect(screen.getByRole('button', { name: 'Hide password' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByRole('button', { name: 'Hide password' }))
+    expect(password).toHaveAttribute('type', 'password')
+  })
+
   it('shows the server message on wrong credentials', async () => {
     const user = userEvent.setup()
     authApi.login.mockRejectedValue(new ApiError('Invalid email or password', 401))
