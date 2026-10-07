@@ -1,4 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
+
+import { contentApi } from '../../api/endpoints'
 
 import { site } from '../../config/site'
 import { useAuth } from '../../context/AuthContext'
@@ -42,6 +45,14 @@ export default function Footer() {
   const social = SOCIAL.filter(([key]) => settings.social[key])
   const { data: strapTypes = [] } = useStrapTypes()
   const { isAuthenticated } = useAuth()
+  // Published pages: help pages join the Help column, policies the bottom bar.
+  const { data: pages = [] } = useQuery({
+    queryKey: ['pages'],
+    queryFn: () => contentApi.pages().then((envelope) => envelope.data),
+    staleTime: 5 * 60 * 1000,
+  })
+  const pageLinks = (placement) =>
+    pages.filter((page) => page.placement === placement).map((page) => ({ label: page.title, to: `/pages/${page.slug}` }))
 
   const columns = [
     {
@@ -62,6 +73,10 @@ export default function Footer() {
       ],
     },
     {
+      title: 'Help',
+      links: [{ label: 'FAQ', to: '/faq' }, { label: 'Journal', to: '/blog' }, ...pageLinks('help')],
+    },
+    {
       title: 'Account',
       links: isAuthenticated
         ? [
@@ -79,7 +94,7 @@ export default function Footer() {
 
   return (
     <footer className="bg-ink text-sand">
-      <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <p className="font-display text-2xl text-white">{settings.storeName}</p>
           {settings.tagline ? <p className="mt-3 max-w-xs text-sm text-sand/70">{settings.tagline}</p> : null}
@@ -126,9 +141,22 @@ export default function Footer() {
       </div>
 
       <div className="border-t border-white/10">
-        <p className="container-page py-5 text-xs text-sand/50">
-          © {new Date().getFullYear()} {settings.storeName} · Prices in INR, inclusive of taxes
-        </p>
+        <div className="container-page flex flex-col gap-3 py-5 text-xs text-sand/50 sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            © {new Date().getFullYear()} {settings.storeName} · Prices in INR, inclusive of taxes
+          </p>
+          {pageLinks('policy').length ? (
+            <ul className="flex flex-wrap gap-x-5 gap-y-2" aria-label="Policies">
+              {pageLinks('policy').map((link) => (
+                <li key={link.to}>
+                  <Link to={link.to} className="hover:text-white">
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
       </div>
     </footer>
   )

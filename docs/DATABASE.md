@@ -4,7 +4,7 @@ This document describes the data model of the Watch Strap Platform as it is defi
 
 ## 1. Overview and conventions
 
-The backend uses **MongoDB** through **Mongoose 9** (`mongoose ^9.9.4`). There are 25 models, one collection each. Collection names follow Mongoose's default pluralisation of the model name, for example `Product` becomes `products`, `ProductVariant` becomes `productvariants` and `WatchSeries` stays `watchseries`.
+The backend uses **MongoDB** through **Mongoose 9** (`mongoose ^9.9.4`). There are 28 models, one collection each. Collection names follow Mongoose's default pluralisation of the model name, for example `Product` becomes `products`, `ProductVariant` becomes `productvariants` and `WatchSeries` stays `watchseries`.
 
 ### Conventions
 
@@ -740,6 +740,58 @@ The schema sets `versionKey: false` and has no timestamps.
 - `findOneAndUpdate({ _id: "order-YYMMDD" }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: "after" })`.
 - The date part is the Indian (Asia/Kolkata) date.
 - If two first orders of the day race to create the counter and one gets error 11000, it retries once.
+
+---
+
+## CmsPage
+
+A content page: About us, a guide or a policy.
+
+| Field | Type | Notes |
+|---|---|---|
+| `title` | String | Required, up to 120. |
+| `slug` | String | Required, unique, lowercase, up to 80. |
+| `summary` | String | Up to 200. |
+| `body` | String | Required, up to 20,000. Light formatting (see the API reference). |
+| `status` | String | `draft` (default), `published`, `archived`. |
+| `placement` | String | `help`, `policy`, `hidden` (default). The footer link. |
+| `sortOrder` | Number | 0 to 1000. |
+| `publishedAt` | Date | Set on the first publish. |
+| `updatedBy` | ObjectId -> `User` | |
+
+**Indexes:** `{ slug: 1 }` unique; `{ status: 1, placement: 1, sortOrder: 1 }` for the footer and public list.
+
+---
+
+## BlogPost
+
+| Field | Type | Notes |
+|---|---|---|
+| `title` | String | Required, up to 140. |
+| `slug` | String | Required, unique, lowercase, up to 100. |
+| `excerpt` | String | Up to 300. |
+| `body` | String | Required, up to 30,000. |
+| `coverImage` | String | An image address or `null`. |
+| `tags` | [String] | Up to 8, lowercase. |
+| `status`, `publishedAt` | | As for pages. |
+| `authorId`, `authorName` | ObjectId -> `User`, String | The name is copied when the post is written. |
+| `readingMinutes` | Number | Set on validate: words / 200, at least 1. |
+
+**Indexes:** `{ slug: 1 }` unique; `{ status: 1, publishedAt: -1 }` for the journal; `{ tags: 1, status: 1, publishedAt: -1 }` for a topic and related posts.
+
+---
+
+## Faq
+
+| Field | Type | Notes |
+|---|---|---|
+| `question` | String | Required, up to 200. |
+| `answer` | String | Required, up to 3,000. |
+| `category` | String | Required, enum `FAQ_CATEGORIES` (its order is the page order). |
+| `sortOrder` | Number | 0 to 1000. |
+| `isActive` | Boolean | Default `true`. |
+
+**Indexes:** `{ isActive: 1, category: 1, sortOrder: 1 }` for the FAQ page.
 
 ---
 

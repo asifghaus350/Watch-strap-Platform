@@ -33,6 +33,7 @@ const adminRoutes = require("./modules/admin/admin.routes");
 const reviewRoutes = require("./modules/reviews/review.routes");
 const settingsRoutes = require("./modules/settings/settings.routes");
 const promotionRoutes = require("./modules/promotions/promotion.routes");
+const contentRoutes = require("./modules/content/content.routes");
 const activityLog = require("./middleware/activityLog");
 
 const app = express();
@@ -108,6 +109,11 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/inventory", inventoryRoutes);
 app.use("/api/reviews", reviewRoutes);
+
+// Content: pages, blog and FAQ
+app.use("/api/pages", contentRoutes.pages);
+app.use("/api/blog", contentRoutes.blog);
+app.use("/api/faqs", contentRoutes.faqs);
 
 // Store settings and admin back office
 app.use("/api/settings", settingsRoutes);

@@ -48,7 +48,7 @@ describe("seed data", () => {
   });
 
   it("creates coupons and demo orders across the lifecycle", async () => {
-    expect(summary).toMatchObject({ coupons: 3, orders: 9, promotions: 5 });
+    expect(summary).toMatchObject({ coupons: 3, orders: 9, promotions: 5, pages: 7, posts: 3, faqs: 12 });
 
     const orders = await Order.find().sort({ createdAt: 1 }).lean();
     expect(orders.map((order) => [order.orderStatus, order.paymentStatus])).toEqual([

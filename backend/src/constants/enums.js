@@ -97,6 +97,27 @@ const PROMOTION_TYPES = Object.freeze([
 const DISCOUNT_PROMOTION_TYPES = Object.freeze(["second_item_discount", "buy_x_get_y", "bundle", "signup"]);
 
 /**
+ * Pages and blog posts:
+ * - draft:     being written, only admins can see it
+ * - published: live on the storefront
+ * - archived:  taken down, kept for reference
+ */
+const CMS_STATUSES = Object.freeze(["draft", "published", "archived"]);
+
+/** Where a CMS page is linked from the footer: help pages, legal policies, or nowhere. */
+const PAGE_PLACEMENTS = Object.freeze(["help", "policy", "hidden"]);
+
+/** FAQ groups, in the order the FAQ page shows them. */
+const FAQ_CATEGORIES = Object.freeze([
+  "Orders & delivery",
+  "Fit & sizing",
+  "Payments",
+  "Returns & warranty",
+  "Strap care",
+  "Account",
+]);
+
+/**
  * pending:  waiting for an admin, not shown
  * approved: shown on the product page and counted in its rating
  * rejected: refused at moderation (e.g. not about the strap)
@@ -143,5 +164,8 @@ module.exports = {
   DISCOUNT_TYPES,
   PROMOTION_TYPES,
   DISCOUNT_PROMOTION_TYPES,
+  CMS_STATUSES,
+  PAGE_PLACEMENTS,
+  FAQ_CATEGORIES,
   REVIEW_STATUSES,
 };

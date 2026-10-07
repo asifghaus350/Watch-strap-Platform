@@ -184,6 +184,33 @@ export const adminPromotionApi = {
   variantBySku: (sku) => request({ url: `/product-variants/sku/${encodeURIComponent(sku)}` }),
 }
 
+export const contentApi = {
+  pages: () => request({ url: '/pages' }),
+  page: (slug) => request({ url: `/pages/slug/${encodeURIComponent(slug)}` }),
+  posts: (params) => request({ url: '/blog', params: cleanParams(params) }),
+  post: (slug) => request({ url: `/blog/slug/${encodeURIComponent(slug)}` }),
+  tags: () => request({ url: '/blog/tags' }),
+  faqs: () => request({ url: '/faqs' }),
+}
+
+/** Admin: pages, blog posts and FAQs, drafts and hidden ones included. */
+export const adminContentApi = {
+  pages: (params) => request({ url: '/pages', params: cleanParams({ ...params, includeDrafts: true }) }),
+  page: (id) => request({ url: `/pages/${id}` }),
+  createPage: (body) => request({ method: 'post', url: '/pages', data: body }),
+  updatePage: (id, body) => request({ method: 'put', url: `/pages/${id}`, data: body }),
+  setPageStatus: (id, status) => request({ method: 'patch', url: `/pages/${id}/status`, data: { status } }),
+  posts: (params) => request({ url: '/blog', params: cleanParams({ ...params, includeDrafts: true }) }),
+  post: (id) => request({ url: `/blog/${id}` }),
+  createPost: (body) => request({ method: 'post', url: '/blog', data: body }),
+  updatePost: (id, body) => request({ method: 'put', url: `/blog/${id}`, data: body }),
+  setPostStatus: (id, status) => request({ method: 'patch', url: `/blog/${id}/status`, data: { status } }),
+  faqs: () => request({ url: '/faqs', params: { includeInactive: true } }),
+  createFaq: (body) => request({ method: 'post', url: '/faqs', data: body }),
+  updateFaq: (id, body) => request({ method: 'put', url: `/faqs/${id}`, data: body }),
+  setFaqStatus: (id, isActive) => request({ method: 'patch', url: `/faqs/${id}/status`, data: { isActive } }),
+}
+
 export const settingsApi = {
   get: () => request({ url: '/settings' }),
   /** Admin: partial update. homepageSections, when sent, is the full list in order. */

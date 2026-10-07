@@ -19,6 +19,13 @@ const logged = async (count = 1) => {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 200));
 
 describe("activity log", () => {
+  // Entries are written after the response, so the previous test can still be
+  // logging; let it finish, then start from an empty log.
+  beforeEach(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await ActivityLog.deleteMany({});
+  });
+
   it("records who created what", async () => {
     const { user, token } = await createAdmin({ name: "Priya Sharma" });
 

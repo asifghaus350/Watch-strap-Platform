@@ -31,6 +31,14 @@ export const ADMIN_NAV = [
     ],
   },
   {
+    title: 'Content',
+    items: [
+      { to: '/admin/pages', label: 'Pages', icon: 'layers' },
+      { to: '/admin/blog', label: 'Blog', icon: 'edit' },
+      { to: '/admin/faq', label: 'FAQ', icon: 'help' },
+    ],
+  },
+  {
     title: 'Store',
     items: [
       { to: '/admin/settings', label: 'Store settings', icon: 'settings' },
