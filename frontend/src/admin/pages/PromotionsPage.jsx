@@ -405,7 +405,9 @@ export default function PromotionsPage() {
       align: 'right',
       render: (promotion) => (
         <>
-          <span className="block">{promotion.usage.orders} orders</span>
+          <span className="block whitespace-nowrap">
+            {promotion.usage.orders} {promotion.usage.orders === 1 ? 'order' : 'orders'}
+          </span>
           {promotion.usage.discount ? <span className="block text-xs text-muted">{formatPrice(promotion.usage.discount)} off</span> : null}
         </>
       ),
@@ -420,11 +422,11 @@ export default function PromotionsPage() {
       header: <span className="sr-only">Actions</span>,
       align: 'right',
       render: (promotion) => (
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2 whitespace-nowrap">
           <Button size="sm" variant="outline" onClick={() => setEditing(promotion)}>
             Edit <span className="sr-only">{promotion.name}</span>
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setToggling(promotion)}>
+          <Button size="sm" variant="outline" className="min-w-[5.5rem]" onClick={() => setToggling(promotion)}>
             {promotion.isActive ? 'Turn off' : 'Turn on'} <span className="sr-only">{promotion.name}</span>
           </Button>
         </div>
