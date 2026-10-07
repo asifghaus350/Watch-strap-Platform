@@ -225,12 +225,19 @@ export default function OrderDetailPage() {
           <Panel title={`Items (${pluralize(order.items.reduce((sum, item) => sum + item.quantity, 0), 'unit')})`}>
             <ul className="divide-y divide-line">
               {order.items.map((item) => (
-                <li key={item.variantId} className="flex gap-4 py-3 first:pt-0 last:pb-0">
+                <li key={`${item.variantId}-${item.isGift ? 'gift' : 'sale'}`} className="flex gap-4 py-3 first:pt-0 last:pb-0">
                   <div className="size-14 shrink-0 overflow-hidden rounded-lg bg-sand">
                     {item.image ? <img src={item.image} alt="" className="size-full object-cover" /> : null}
                   </div>
                   <div className="min-w-0 flex-1 text-sm">
-                    <p className="font-medium">{item.productName}</p>
+                    <p className="font-medium">
+                      {item.isGift ? (
+                        <span className="mr-2 inline-block rounded-full bg-forest px-2 py-0.5 align-middle text-[11px] font-semibold uppercase tracking-wide text-white">
+                          Free gift
+                        </span>
+                      ) : null}
+                      {item.productName}
+                    </p>
                     <p className="text-muted">{[item.variantName, item.attributes?.material].filter(Boolean).join(' · ')}</p>
                     <p className="text-xs text-muted">SKU {item.sku}</p>
                   </div>
@@ -245,6 +252,13 @@ export default function OrderDetailPage() {
             </ul>
             <dl className="mt-4 border-t border-line pt-3">
               <Row label="Subtotal">{formatPrice(order.subtotal)}</Row>
+              {(order.promotions ?? [])
+                .filter((promotion) => promotion.discount > 0)
+                .map((promotion) => (
+                  <Row key={promotion.promotionId} label={`Offer: ${promotion.title}`}>
+                    −{formatPrice(promotion.discount)}
+                  </Row>
+                ))}
               {order.discount > 0 ? <Row label={`Coupon ${order.couponCode}`}>−{formatPrice(order.discount)}</Row> : null}
               <Row label="Delivery">{order.shippingFee === 0 ? 'Free' : formatPrice(order.shippingFee)}</Row>
               <div className="mt-1 flex justify-between border-t border-line pt-2 text-base font-semibold">

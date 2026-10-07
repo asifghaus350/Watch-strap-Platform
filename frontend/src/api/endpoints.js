@@ -170,6 +170,30 @@ export const reviewApi = {
   },
 }
 
+export const promotionApi = {
+  /** Offers running now (public). */
+  live: () => request({ url: '/promotions/live' }),
+}
+
+export const adminPromotionApi = {
+  list: (params) => request({ url: '/promotions', params: cleanParams(params) }),
+  get: (id) => request({ url: `/promotions/${id}` }),
+  create: (body) => request({ method: 'post', url: '/promotions', data: body }),
+  update: (id, body) => request({ method: 'put', url: `/promotions/${id}`, data: body }),
+  setStatus: (id, isActive) => request({ method: 'patch', url: `/promotions/${id}/status`, data: { isActive } }),
+  variantBySku: (sku) => request({ url: `/product-variants/sku/${encodeURIComponent(sku)}` }),
+}
+
+export const settingsApi = {
+  get: () => request({ url: '/settings' }),
+  /** Admin: partial update. homepageSections, when sent, is the full list in order. */
+  update: (body) => request({ method: 'put', url: '/settings', data: body }),
+}
+
+export const adminActivityApi = {
+  list: (params) => request({ url: '/admin/activity', params: cleanParams(params) }),
+}
+
 export const adminReviewApi = {
   list: (params) => request({ url: '/reviews', params: cleanParams(params) }),
   setStatus: (id, status, note) => request({ method: 'patch', url: `/reviews/${id}/status`, data: note ? { status, note } : { status } }),

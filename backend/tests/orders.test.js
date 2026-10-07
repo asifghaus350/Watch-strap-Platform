@@ -6,7 +6,7 @@ const ProductVariant = require("../src/models/ProductVariant");
 const Coupon = require("../src/models/Coupon");
 const Cart = require("../src/models/Cart");
 const InventoryTransaction = require("../src/models/InventoryTransaction");
-const commerce = require("../src/config/commerce");
+const storeDefaults = require("../src/config/storeDefaults");
 const { supportsTransactions } = require("../src/utils/atomic");
 
 // A replica set, like MongoDB Atlas: checkout runs in real transactions.
@@ -137,11 +137,11 @@ describe("placing an order", () => {
       paymentMethod: "cod",
       subtotal: 199800,
       discount: 0,
-      shippingFee: commerce.shippingFee,
-      total: 199800 + commerce.shippingFee,
+      shippingFee: storeDefaults.shippingFee,
+      total: 199800 + storeDefaults.shippingFee,
       notes: "Ring the bell",
       shippingAddress: { fullName: "Asha Rao", postalCode: "560001" },
-      payment: { method: "cod", status: "pending", amount: 199800 + commerce.shippingFee },
+      payment: { method: "cod", status: "pending", amount: 199800 + storeDefaults.shippingFee },
       actions: { canCancel: true, canPay: false },
     });
     expect(order.items[0]).toMatchObject({

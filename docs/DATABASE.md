@@ -4,7 +4,7 @@ This document describes the data model of the Watch Strap Platform as it is defi
 
 ## 1. Overview and conventions
 
-The backend uses **MongoDB** through **Mongoose 9** (`mongoose ^9.9.4`). There are 22 models, one collection each. Collection names follow Mongoose's default pluralisation of the model name, for example `Product` becomes `products`, `ProductVariant` becomes `productvariants` and `WatchSeries` stays `watchseries`.
+The backend uses **MongoDB** through **Mongoose 9** (`mongoose ^9.9.4`). There are 25 models, one collection each. Collection names follow Mongoose's default pluralisation of the model name, for example `Product` becomes `products`, `ProductVariant` becomes `productvariants` and `WatchSeries` stays `watchseries`.
 
 ### Conventions
 
@@ -579,10 +579,13 @@ A placed order. It holds snapshots of items and address, the money breakdown, th
 | `items[].quantity` | Number | Required, at least 1. |
 | `items[].unitPrice` | Number (paise) | Required, at least 0. |
 | `items[].lineTotal` | Number (paise) | Required, at least 0. |
+| `items[].isGift` | Boolean | Default `false`. A free gift from a promotion: price 0, stock taken and returned like any line, not counted as a sale. |
 | `items[].attributes.material` / `.colour` / `.lugWidth` / `.strapLength` | String | Each defaults to `null`. |
 | `shippingAddress` | Subdocument (`_id: false`) | Required. `fullName`, `phone`, `addressLine1`, `city`, `state` and `postalCode` are required, `addressLine2` is optional, `country` defaults to `India`. |
 | `subtotal` | Number (paise) | Required, at least 0. |
-| `discount` | Number (paise) | Default `0`, at least 0. |
+| `promotionDiscount` | Number (paise) | Default `0`. Taken off by automatic promotions, before the coupon. |
+| `discount` | Number (paise) | Default `0`, at least 0. The coupon's part. `total` = subtotal - promotionDiscount - discount + shippingFee + tax. |
+| `promotions` | `[{ promotionId, title, type, discount }]` | The offers that applied, as they were at checkout. |
 | `shippingFee` | Number (paise) | Default `0`, at least 0. |
 | `tax` | Number (paise) | Default `0`, at least 0. Prices are GST-inclusive. |
 | `total` | Number (paise) | Required, at least 0. |
@@ -737,6 +740,91 @@ The schema sets `versionKey: false` and has no timestamps.
 - `findOneAndUpdate({ _id: "order-YYMMDD" }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: "after" })`.
 - The date part is the Indian (Asia/Kolkata) date.
 - If two first orders of the day race to create the counter and one gets error 11000, it retries once.
+
+---
+
+## Promotion
+
+An automatic offer. The promotion engine (`modules/promotions/promotion.engine.js`) decides which ones apply to a cart.
+
+| Field | Type | Notes |
+|---|---|---|
+| `name` | String | Required, up to 80. Admin only. |
+| `title` | String | Required, up to 80. What customers see. |
+| `description` | String | Up to 300. |
+| `type` | String | Required, enum `PROMOTION_TYPES`. |
+| `isActive` | Boolean | Default `true`. |
+| `startAt`, `endAt` | Date | Default `null` (no limit). |
+| `priority` | Number | 0 to 100, default 10. Lower wins a tie and picks the gift first. |
+| `minSubtotal` | Number | Paise, default 0, on the straps in scope. |
+| `scope` | `{ categoryIds, collectionIds, productIds }` | Refs. All empty: every product. |
+| `percentOff`, `buyQuantity`, `getQuantity`, `bundleSize` | Number | Integers; only the ones the type uses are kept, the rest are `null`. |
+| `bundlePrice`, `maxDiscount` | Number | Paise. |
+| `giftVariantId` | ObjectId -> `ProductVariant` | `free_gift` only. |
+| `createdBy` | ObjectId -> `User` | |
+| `createdAt`, `updatedAt` | Date | From `timestamps`. |
+
+**Indexes**
+
+- `{ isActive: 1, startAt: 1, endAt: 1 }`. Loading the offers live now, on every cart pricing.
+
+Orders keep `promotionDiscount`, `promotions: [{ promotionId, title, type, discount }]` and gift items (`isGift: true`). `{ "promotions.promotionId": 1 }` on orders serves the usage counts in the admin list.
+
+---
+
+## StoreSettings
+
+The store's own settings, in a single document with `key: "store"`. The settings service fills every missing field from `config/storeDefaults.js`, so the store works before an admin saves anything.
+
+| Field | Type | Notes |
+|---|---|---|
+| `key` | String | Default `"store"`, unique, immutable. |
+| `storeName` | String | 2 to 60 characters. |
+| `tagline`, `supportHours` | String | Up to 120 and 80 characters. |
+| `supportEmail` | String | Lowercased, up to 120. |
+| `supportPhone` | String | Up to 20. |
+| `announcement` | `{ isVisible: Boolean, messages: [String] }` | Up to 3 messages of 120 characters. |
+| `freeShippingThreshold` | Number | Paise, integer, 0 to 10,000,000. |
+| `shippingFee` | Number | Paise, integer, 0 to 100,000. |
+| `newArrivalDays` | Number | 1 to 365. |
+| `social` | `{ instagram, facebook, youtube }` | Strings up to 200. |
+| `homepageSections` | `[{ type, title, eyebrow, order, isVisible, limit }]` | `type` enum `HOMEPAGE_SECTION_TYPES`; `limit` 4 to 12. No `_id` per section. |
+| `updatedBy` | ObjectId -> `User` | The admin who last saved. |
+| `createdAt`, `updatedAt` | Date | From `timestamps`. |
+
+**Indexes**
+
+- `{ key: 1 }` unique. Keeps the settings to one document; every read and write is `findOne({ key: "store" })`.
+
+**Rules** (`settings/settings.service.js`)
+
+- Read fresh on every request, with no cache. Pricing reads the shipping rules, and product search reads `newArrivalDays`.
+- Saved homepage sections keep their order. A section type added to the code later is appended, hidden, until an admin places it.
+- An update is written with one upsert (`findOneAndUpdate` with `runValidators`).
+
+---
+
+## ActivityLog
+
+What admins changed in the back office. Written by `middleware/activityLog.js` after a successful admin write request, and never edited.
+
+| Field | Type | Notes |
+|---|---|---|
+| `actorId` | ObjectId -> `User` | Required. |
+| `actorName`, `actorEmail` | String | Copied when the entry is written. |
+| `action` | String | Required, `<entityType>.<verb>`. |
+| `entityType` | String | Required. |
+| `entityId` | ObjectId | The record changed, or `null` (uploads). |
+| `entityLabel` | String | Order number, SKU, code, email or name. |
+| `summary` | String | Required, up to 300 characters, a readable sentence. |
+| `details` | Mixed | Small, safe facts only: a status, a stock change, or the **names** of changed fields. Request values are never stored. |
+| `createdAt` | Date | From `timestamps: { createdAt: true, updatedAt: false }`. |
+
+**Indexes**
+
+- `{ createdAt: -1 }`. The activity screen, newest first.
+- `{ entityType: 1, entityId: 1, createdAt: -1 }`. One record's history, or one area.
+- `{ actorId: 1, createdAt: -1 }`. One admin's changes.
 
 ---
 

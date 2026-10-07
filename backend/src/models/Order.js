@@ -19,6 +19,8 @@ const orderItemSchema = new mongoose.Schema(
     quantity: { type: Number, required: true, min: 1 },
     unitPrice: { type: Number, required: true, min: 0 },
     lineTotal: { type: Number, required: true, min: 0 },
+    // A free gift from a promotion: price 0, not counted as a sale.
+    isGift: { type: Boolean, default: false },
     attributes: {
       material: { type: String, default: null },
       colour: { type: String, default: null },
@@ -84,7 +86,11 @@ const orderSchema = new mongoose.Schema(
     },
 
     // All money in paise.
+    // total = subtotal − promotionDiscount − discount + shippingFee + tax
     subtotal: { type: Number, required: true, min: 0 },
+    // Taken off by automatic promotions, before the coupon.
+    promotionDiscount: { type: Number, default: 0, min: 0 },
+    // Taken off by the coupon.
     discount: { type: Number, default: 0, min: 0 },
     shippingFee: { type: Number, default: 0, min: 0 },
     tax: { type: Number, default: 0, min: 0 }, // prices are GST-inclusive
@@ -93,6 +99,22 @@ const orderSchema = new mongoose.Schema(
     couponCode: {
       type: String,
       default: null,
+    },
+
+    // The promotions that applied, as they were at checkout.
+    promotions: {
+      type: [
+        new mongoose.Schema(
+          {
+            promotionId: { type: mongoose.Schema.Types.ObjectId, ref: "Promotion", required: true },
+            title: { type: String, required: true },
+            type: { type: String, required: true },
+            discount: { type: Number, default: 0, min: 0 },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
     },
 
     paymentMethod: {
@@ -140,6 +162,8 @@ orderSchema.index({ userId: 1, createdAt: -1 });
 orderSchema.index({ orderStatus: 1, createdAt: -1 });
 // Dashboard and sales reports by date
 orderSchema.index({ createdAt: -1 });
+// How often each promotion was used (admin promotions list).
+orderSchema.index({ "promotions.promotionId": 1 });
 orderSchema.index(
   { userId: 1, idempotencyKey: 1 },
   { unique: true, partialFilterExpression: { idempotencyKey: { $type: "string" } } }

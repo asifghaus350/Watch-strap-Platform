@@ -7,7 +7,7 @@ const ProductVariant = require("../src/models/ProductVariant");
 const User = require("../src/models/User");
 const { csvCell } = require("../src/modules/admin/report.service");
 const { istDateString, addDays } = require("../src/utils/indiaTime");
-const commerce = require("../src/config/commerce");
+const storeDefaults = require("../src/config/storeDefaults");
 
 beforeAll(db.connect);
 afterEach(db.clear);
@@ -48,7 +48,7 @@ describe("GET /api/admin/dashboard", () => {
 
     expect(res.status).toBe(200);
     const { sales, needsAction, revenueByDay, topProducts, recentOrders, customers } = res.body.data;
-    const expected = 99900 + commerce.shippingFee + 299800;
+    const expected = 99900 + storeDefaults.shippingFee + 299800;
     expect(sales.today).toEqual({ orders: 2, revenue: expected });
     expect(sales.last30Days).toMatchObject({ orders: 2, revenue: expected, averageOrderValue: 204800 });
     // The paid online order was confirmed by its payment: it is waiting to be packed.
@@ -124,8 +124,8 @@ describe("GET /api/admin/reports/sales", () => {
       units: 3,
       grossSales: 199800 + 149900,
       discounts: 10000,
-      shipping: 2 * commerce.shippingFee,
-      revenue: 199800 - 10000 + 149900 + 2 * commerce.shippingFee,
+      shipping: 2 * storeDefaults.shippingFee,
+      revenue: 199800 - 10000 + 149900 + 2 * storeDefaults.shippingFee,
       couponOrders: 1,
       cancelledOrders: 0,
       returnedOrders: 1,
@@ -134,8 +134,8 @@ describe("GET /api/admin/reports/sales", () => {
     });
     expect(byDay).toHaveLength(7);
     expect(byPaymentMethod).toEqual([
-      { method: "cod", orders: 1, revenue: 199800 - 10000 + commerce.shippingFee },
-      { method: "mock", orders: 1, revenue: 149900 + commerce.shippingFee },
+      { method: "cod", orders: 1, revenue: 199800 - 10000 + storeDefaults.shippingFee },
+      { method: "mock", orders: 1, revenue: 149900 + storeDefaults.shippingFee },
     ]);
     expect(topProducts[0]).toMatchObject({ name: "Classic Tan", units: 3 });
   });
@@ -167,11 +167,11 @@ describe("GET /api/admin/reports/sales", () => {
     expect(res.headers["content-disposition"]).toBe('attachment; filename="sales-2026-09-01-to-2026-09-30.csv"');
     const lines = res.text.replace(/^﻿/, "").trim().split("\r\n");
     expect(lines[0]).toBe(
-      "Date (IST),Order number,Customer,Email,Status,Payment method,Payment status,Items,Subtotal (INR),Discount (INR),Coupon,Shipping (INR),Total (INR),Counted in revenue"
+      "Date (IST),Order number,Customer,Email,Status,Payment method,Payment status,Items,Subtotal (INR),Promotion discount (INR),Coupon discount (INR),Coupon,Shipping (INR),Total (INR),Counted in revenue"
     );
     expect(lines).toHaveLength(3);
     expect(lines[1]).toMatch(/^2026-09-10,WS-\d{6}-\d{4},"Rao, ""Asha""",/);
-    expect(lines[1]).toMatch(/,cod,pending,1,999\.00,0\.00,,99\.00,1098\.00,yes$/);
+    expect(lines[1]).toMatch(/,cod,pending,1,999\.00,0\.00,0\.00,,99\.00,1098\.00,yes$/);
     expect(lines[2]).toContain(",'=HYPERLINK(1),");
   });
 

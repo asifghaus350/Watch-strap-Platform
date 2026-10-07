@@ -37,9 +37,18 @@ const getSalesReport = async (query, now) => {
         $group: {
           _id: null,
           orders: { $sum: 1 },
-          units: { $sum: { $sum: "$items.quantity" } },
+          units: { $sum: {
+            $sum: {
+              $map: {
+                // Free gifts ship with the order but are not sold.
+                input: { $filter: { input: "$items", cond: { $ne: ["$$this.isGift", true] } } },
+                in: "$$this.quantity",
+              },
+            },
+          } },
           grossSales: { $sum: "$subtotal" },
-          discounts: { $sum: "$discount" },
+          // Promotions and coupons together.
+          discounts: { $sum: { $add: ["$discount", { $ifNull: ["$promotionDiscount", 0] }] } },
           shipping: { $sum: "$shippingFee" },
           revenue: { $sum: "$total" },
           couponOrders: { $sum: { $cond: [{ $ifNull: ["$couponCode", false] }, 1, 0] } },
@@ -102,9 +111,10 @@ const CSV_COLUMNS = [
   ["Status", (order) => order.orderStatus],
   ["Payment method", (order) => order.paymentMethod],
   ["Payment status", (order) => order.paymentStatus],
-  ["Items", (order) => order.items.reduce((sum, item) => sum + item.quantity, 0)],
+  ["Items", (order) => order.items.filter((item) => !item.isGift).reduce((sum, item) => sum + item.quantity, 0)],
   ["Subtotal (INR)", (order) => rupees(order.subtotal)],
-  ["Discount (INR)", (order) => rupees(order.discount)],
+  ["Promotion discount (INR)", (order) => rupees(order.promotionDiscount ?? 0)],
+  ["Coupon discount (INR)", (order) => rupees(order.discount)],
   ["Coupon", (order) => order.couponCode],
   ["Shipping (INR)", (order) => rupees(order.shippingFee)],
   ["Total (INR)", (order) => rupees(order.total)],
@@ -125,7 +135,7 @@ const getSalesCsv = async (query, now) => {
 
   const orders = await Order.find({ createdAt: { $gte: range.start, $lt: range.end } })
     .sort({ createdAt: 1, _id: 1 })
-    .select("orderNumber createdAt orderStatus paymentMethod paymentStatus items.quantity subtotal discount couponCode shippingFee total userId")
+    .select("orderNumber createdAt orderStatus paymentMethod paymentStatus items.quantity items.isGift subtotal promotionDiscount discount couponCode shippingFee total userId")
     .populate({ path: "userId", select: "name email" })
     .lean();
 

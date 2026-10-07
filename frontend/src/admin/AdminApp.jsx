@@ -1,19 +1,23 @@
 import { Link, Route, Routes } from 'react-router-dom'
 
 import AdminLayout from './AdminLayout'
+import ActivityPage from './pages/ActivityPage'
 import CatalogSettingsPage from './pages/CatalogSettingsPage'
 import CompatibilityPage from './pages/CompatibilityPage'
 import CouponsPage from './pages/CouponsPage'
 import CustomerDetailPage from './pages/CustomerDetailPage'
 import CustomersPage from './pages/CustomersPage'
 import DashboardPage from './pages/DashboardPage'
+import HomepagePage from './pages/HomepagePage'
 import InventoryPage from './pages/InventoryPage'
 import OrderDetailPage from './pages/OrderDetailPage'
 import OrdersPage from './pages/OrdersPage'
 import ProductEditorPage from './pages/ProductEditorPage'
 import ProductsPage from './pages/ProductsPage'
+import PromotionsPage from './pages/PromotionsPage'
 import ReportsPage from './pages/ReportsPage'
 import ReviewsPage from './pages/ReviewsPage'
+import StoreSettingsPage from './pages/StoreSettingsPage'
 import WatchesPage from './pages/WatchesPage'
 
 function AdminNotFound() {
@@ -42,6 +46,7 @@ export default function AdminApp() {
         <Route path="customers" element={<CustomersPage />} />
         <Route path="customers/:id" element={<CustomerDetailPage />} />
         <Route path="coupons" element={<CouponsPage />} />
+        <Route path="promotions" element={<PromotionsPage />} />
         <Route path="reviews" element={<ReviewsPage />} />
         <Route path="products" element={<ProductsPage />} />
         <Route path="products/:id" element={<ProductEditorPage />} />
@@ -49,6 +54,9 @@ export default function AdminApp() {
         <Route path="catalog" element={<CatalogSettingsPage />} />
         <Route path="watches" element={<WatchesPage />} />
         <Route path="compatibility" element={<CompatibilityPage />} />
+        <Route path="settings" element={<StoreSettingsPage />} />
+        <Route path="homepage" element={<HomepagePage />} />
+        <Route path="activity" element={<ActivityPage />} />
         <Route path="*" element={<AdminNotFound />} />
       </Route>
     </Routes>

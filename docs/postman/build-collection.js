@@ -42,6 +42,7 @@ const VARIABLES = [
   ["providerOrderId", ""],
   ["couponId", ""],
   ["reviewId", ""],
+  ["promotionId", ""],
 ];
 
 const statusIs = (...codes) =>
@@ -712,6 +713,87 @@ const collection = {
       request("Update coupon (partial)", "PUT", "/api/coupons/{{couponId}}", { body: { usageLimit: 100 } }),
       request("Deactivate coupon", "PATCH", "/api/coupons/{{couponId}}/status", { body: { isActive: false } }),
     ]),
+
+    folder(
+      "Promotions",
+      [
+        request("Live promotions", "GET", "/api/promotions/live", {
+          auth: "none",
+          description: "Offers running now, for product pages and the cart. Internal names are left out.",
+        }),
+        request("Create promotion (second strap off)", "POST", "/api/promotions", {
+          body: {
+            name: "Postman pair deal {{$timestamp}}",
+            title: "Buy 2 straps, get 15% off the second",
+            type: "second_item_discount",
+            percentOff: 15,
+            priority: 50,
+          },
+          tests: [save("promotionId", "pm.response.json().data._id")],
+          description:
+            "Types: second_item_discount (percentOff), buy_x_get_y (buyQuantity, getQuantity, percentOff = 100 for free), " +
+            "bundle (bundleSize, bundlePrice in paise), signup (percentOff, maxDiscount), free_shipping, free_gift (giftVariantId). " +
+            "Optional: minSubtotal (paise), scope { categoryIds, collectionIds, productIds }, startAt, endAt, priority.",
+        }),
+        request("Reject a promotion missing its settings", "POST", "/api/promotions", {
+          body: { name: "Broken", title: "Broken", type: "bundle", bundleSize: 3 },
+          statusTest: statusIs(400),
+        }),
+        request("List promotions (with usage)", "GET", "/api/promotions", {
+          query: [
+            ["state", "live"],
+            ["limit", "20"],
+          ],
+        }),
+        request("Get promotion", "GET", "/api/promotions/{{promotionId}}"),
+        request("Update promotion (partial)", "PUT", "/api/promotions/{{promotionId}}", { body: { percentOff: 20 } }),
+        request("Customer cannot manage promotions", "GET", "/api/promotions", {
+          auth: "customer",
+          statusTest: statusIs(403),
+        }),
+        request("Turn promotion off", "PATCH", "/api/promotions/{{promotionId}}/status", { body: { isActive: false } }),
+      ],
+      "Automatic offers, applied before the coupon. The cart and checkout show them in summary.promotions."
+    ),
+
+    folder(
+      "Store settings & activity",
+      [
+        request("Get store settings", "GET", "/api/settings", {
+          auth: "none",
+          tests: ['pm.test("has nine homepage sections", () => pm.expect(pm.response.json().data.homepageSections).to.have.lengthOf(9));'],
+        }),
+        request("Update store settings (partial)", "PUT", "/api/settings", {
+          body: { supportHours: "We reply within 1 business day", announcement: { isVisible: true } },
+          description:
+            "Partial update. Money is paise (freeShippingThreshold, shippingFee). Nested groups (announcement, social) merge field by field.",
+        }),
+        request("Reject an invalid setting", "PUT", "/api/settings", {
+          body: { shippingFee: -100, supportEmail: "not-an-email" },
+          statusTest: statusIs(400),
+        }),
+        request("Customer cannot change settings", "PUT", "/api/settings", {
+          auth: "customer",
+          body: { storeName: "Mine" },
+          statusTest: statusIs(403),
+        }),
+        request("Activity log", "GET", "/api/admin/activity", {
+          query: [
+            ["limit", "20"],
+            ["page", "1"],
+          ],
+          tests: ['pm.test("lists recent admin changes", () => pm.expect(pm.response.json().meta.total).to.be.above(0));'],
+          description: "Filters: actorId, entityType, entityId, search (in the summary), from and to (Indian days).",
+        }),
+        request("Activity for orders", "GET", "/api/admin/activity", {
+          query: [
+            ["entityType", "order"],
+            ["search", "WS-"],
+          ],
+        }),
+      ],
+      "Run after the other folders: these change store settings, which feed checkout prices."
+    ),
 
     folder("Uploads (admin)", [
       request("Upload images", "POST", "/api/uploads", {

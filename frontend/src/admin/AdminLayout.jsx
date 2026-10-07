@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 
 import Icon from '../components/common/Icon'
-import { site } from '../config/site'
+import { useSettings } from '../hooks/useSettings'
 import { useAuth } from '../context/AuthContext'
 import { ADMIN_NAV } from './navigation'
 
@@ -66,9 +66,10 @@ function SidebarFooter() {
 }
 
 function Brand() {
+  const { storeName } = useSettings()
   return (
     <Link to="/admin" className="block px-3">
-      <span className="block font-display text-xl text-paper">{site.name}</span>
+      <span className="block font-display text-xl text-paper">{storeName}</span>
       <span className="text-xs font-medium uppercase tracking-[0.16em] text-cognac-soft/80">Admin</span>
     </Link>
   )
@@ -79,6 +80,7 @@ function Brand() {
  * It replaces the store header and footer entirely.
  */
 export default function AdminLayout() {
+  const { storeName } = useSettings()
   const [menuOpen, setMenuOpen] = useState(false)
   const close = () => setMenuOpen(false)
 
@@ -112,7 +114,7 @@ export default function AdminLayout() {
           <Icon name="menu" />
         </button>
         <Link to="/admin" className="font-display text-lg">
-          {site.name} <span className="font-sans text-xs uppercase tracking-wider text-paper/60">Admin</span>
+          {storeName} <span className="font-sans text-xs uppercase tracking-wider text-paper/60">Admin</span>
         </Link>
         <Link to="/" aria-label="View store" className="-mr-2 rounded-full p-2 hover:bg-white/10">
           <Icon name="external" />

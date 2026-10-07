@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 
 import FormField from '../../components/common/FormField'
 import { Button } from '../../components/common/ui'
-import { site } from '../../config/site'
+import { useSettings } from '../../hooks/useSettings'
 import { useAuth } from '../../context/AuthContext'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { validateLogin, validateRegister } from '../../utils/validators'
@@ -81,13 +81,14 @@ export function LoginPage() {
     const signedIn = await login({ email: values.email.trim(), password: values.password })
     navigate(homeFor(signedIn, redirectTo), { replace: true })
   })
+  const { storeName } = useSettings()
 
   if (isAuthenticated) return <Navigate to={homeFor(user, redirectTo)} replace />
 
   return (
     <AuthCard
       title="Sign in"
-      subtitle={`Welcome back to ${site.name}.`}
+      subtitle={`Welcome back to ${storeName}.`}
       footer={
         <>
           New here?{' '}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import { GiftLine, PromotionHints, PromotionRows } from '../../components/cart/Promotions'
 import Icon from '../../components/common/Icon'
 import QuantityStepper from '../../components/common/QuantityStepper'
 import { Button, EmptyState, ErrorState, Skeleton } from '../../components/common/ui'
@@ -122,11 +123,14 @@ function Summary({ summary }) {
         </div>
       ) : null}
 
+      <PromotionHints hints={summary.promotionHints} />
+
       <dl className="mt-5 space-y-3 text-sm">
         <div className="flex justify-between">
           <dt className="text-ink-soft">Subtotal ({pluralize(summary.itemCount, 'item')})</dt>
           <dd>{formatPrice(summary.subtotal)}</dd>
         </div>
+        <PromotionRows summary={summary} />
         <div className="flex justify-between">
           <dt className="text-ink-soft">Delivery</dt>
           <dd>{summary.shipping === 0 ? 'Free' : formatPrice(summary.shipping)}</dd>
@@ -207,11 +211,18 @@ export default function CartPage() {
         </div>
       ) : (
         <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-          <ul className="divide-y divide-line border-y border-line">
-            {cart.items.map((line) => (
-              <CartLine key={line.variantId} line={line} />
-            ))}
-          </ul>
+          <div className="min-w-0">
+            <ul className="divide-y divide-line border-y border-line">
+              {cart.items.map((line) => (
+                <CartLine key={line.variantId} line={line} />
+              ))}
+            </ul>
+            {cart.gift ? (
+              <div className="border-b border-line py-5">
+                <GiftLine gift={cart.gift} />
+              </div>
+            ) : null}
+          </div>
           <Summary summary={cart.summary} />
         </div>
       )}

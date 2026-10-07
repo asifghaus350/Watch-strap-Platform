@@ -4,6 +4,7 @@ const LugWidth = require("../src/models/LugWidth");
 const Product = require("../src/models/Product");
 const ProductVariant = require("../src/models/ProductVariant");
 const commerce = require("../src/config/commerce");
+const storeDefaults = require("../src/config/storeDefaults");
 
 beforeAll(db.connect);
 afterEach(db.clear);
@@ -129,9 +130,9 @@ describe("cart", () => {
 
     expect(res.body.data.summary).toMatchObject({
       subtotal: 99900,
-      shipping: commerce.shippingFee,
-      total: 99900 + commerce.shippingFee,
-      amountToFreeShipping: commerce.freeShippingThreshold - 99900,
+      shipping: storeDefaults.shippingFee,
+      total: 99900 + storeDefaults.shippingFee,
+      amountToFreeShipping: storeDefaults.freeShippingThreshold - 99900,
     });
   });
 

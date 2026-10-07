@@ -1,5 +1,8 @@
 const ProductVariant = require("../../models/ProductVariant");
 const commerce = require("../../config/commerce");
+const { getShippingRules } = require("../settings/settings.service");
+const promotionService = require("../promotions/promotion.service");
+const { evaluate } = require("../promotions/promotion.engine");
 
 /**
  * Why a line cannot be bought right now. The line stays in the cart so the
@@ -12,7 +15,7 @@ const ISSUES = {
 };
 
 const VARIANT_POPULATE = [
-  { path: "productId", select: "name slug images isActive" },
+  { path: "productId", select: "name slug images isActive categoryIds collectionIds" },
   { path: "colorId", select: "name hexCode" },
   { path: "lugWidthId", select: "label" },
   { path: "materialId", select: "name" },
@@ -31,9 +34,10 @@ const issueFor = (variant, quantity) => {
   return null;
 };
 
-const shippingFor = (subtotal) => {
+/** Delivery charge from the store's shipping rules (store settings). */
+const shippingFor = (subtotal, rules) => {
   if (subtotal === 0) return 0;
-  return subtotal >= commerce.freeShippingThreshold ? 0 : commerce.shippingFee;
+  return subtotal >= rules.freeShippingThreshold ? 0 : rules.shippingFee;
 };
 
 const toLine = (item, variant) => {
@@ -59,30 +63,97 @@ const toLine = (item, variant) => {
   };
 };
 
+const NO_PROMOTIONS = { discount: 0, applied: [], freeShipping: null, hints: [] };
+
 /**
- * Totals for priced lines. Shipping is charged on the subtotal after the
- * discount, so a coupon can take an order back under the free-shipping
- * threshold.
+ * Totals for priced lines:
+ *   subtotal - promotion discount - coupon discount + shipping.
+ * Promotions come first and the coupon applies to what is left. Shipping
+ * is charged on the amount after both discounts (so discounts can take an
+ * order back under the free-shipping threshold), unless a free-shipping
+ * promotion applies.
  */
-const buildSummary = (lines, { discount = 0, coupon = null } = {}) => {
+const buildSummary = (lines, rules, { promotions = NO_PROMOTIONS, discount = 0, coupon = null } = {}) => {
   const buyable = lines.filter((line) => !line.issue);
   const subtotal = buyable.reduce((sum, line) => sum + line.lineTotal, 0);
-  const safeDiscount = Math.min(discount, subtotal);
-  const afterDiscount = subtotal - safeDiscount;
-  const shipping = shippingFor(afterDiscount);
+  const promotionDiscount = Math.min(promotions.discount, subtotal);
+  const afterPromotions = subtotal - promotionDiscount;
+  const safeDiscount = Math.min(discount, afterPromotions);
+  const afterDiscount = afterPromotions - safeDiscount;
+  const freeByPromotion = Boolean(promotions.freeShipping) && subtotal > 0;
+  const shipping = freeByPromotion ? 0 : shippingFor(afterDiscount, rules);
 
   return {
     itemCount: buyable.reduce((sum, line) => sum + line.quantity, 0),
     subtotal,
+    promotionDiscount,
+    promotions: promotions.applied,
+    promotionHints: promotions.hints,
     discount: safeDiscount,
     coupon,
     shipping,
     tax: 0, // prices are GST-inclusive
     total: afterDiscount + shipping,
-    freeShippingThreshold: commerce.freeShippingThreshold,
-    amountToFreeShipping: subtotal > 0 ? Math.max(0, commerce.freeShippingThreshold - afterDiscount) : 0,
+    freeShippingThreshold: rules.freeShippingThreshold,
+    amountToFreeShipping:
+      subtotal > 0 && !freeByPromotion ? Math.max(0, rules.freeShippingThreshold - afterDiscount) : 0,
     hasIssues: lines.some((line) => line.issue),
   };
+};
+
+/**
+ * Runs the promotion engine for priced lines. Signup offers need to know
+ * whether a signed-in customer has ordered before; guests never get them.
+ * A gift is offered only while one can be spared after the quantity of the
+ * same variant already in the cart.
+ */
+const applyPromotions = async (lines, byId, { userId } = {}) => {
+  const live = await promotionService.getLivePromotions();
+  const buyable = lines.filter((line) => !line.issue);
+  if (!live.length || !buyable.length) return { ...NO_PROMOTIONS, gift: null };
+
+  const giftIds = live
+    .filter((promotion) => promotion.type === "free_gift" && promotion.giftVariantId)
+    .map((promotion) => promotion.giftVariantId);
+  const gifts = giftIds.length
+    ? await ProductVariant.find({ _id: { $in: giftIds } }).populate(VARIANT_POPULATE).lean()
+    : [];
+  const giftById = new Map(gifts.map((variant) => [String(variant._id), variant]));
+  const inCart = (variantId) =>
+    buyable.filter((line) => line.variantId === variantId).reduce((sum, line) => sum + line.quantity, 0);
+
+  const result = evaluate({
+    lines: buyable.map((line) => {
+      const product = byId.get(line.variantId)?.productId;
+      return {
+        productId: line.product._id,
+        categoryIds: product?.categoryIds ?? [],
+        collectionIds: product?.collectionIds ?? [],
+        unitPrice: line.unitPrice,
+        quantity: line.quantity,
+      };
+    }),
+    promotions: live,
+    context: { signedIn: Boolean(userId), isFirstOrder: userId ? await promotionService.isFirstOrder(userId) : false },
+    giftAvailable: (variantId) => {
+      const variant = giftById.get(variantId);
+      return isPurchasable(variant) && variant.stock - inCart(variantId) >= 1;
+    },
+  });
+
+  // The gift as a line at ₹0, so checkout takes its stock like any other.
+  const gift = result.gift
+    ? {
+        ...toLine({ variantId: result.gift.variantId, quantity: 1 }, giftById.get(result.gift.variantId)),
+        unitPrice: 0,
+        lineTotal: 0,
+        isGift: true,
+        promotionId: result.gift.promotionId,
+        promotionTitle: result.gift.title,
+      }
+    : null;
+
+  return { ...result, gift };
 };
 
 /**
@@ -92,25 +163,47 @@ const buildSummary = (lines, { discount = 0, coupon = null } = {}) => {
  *
  * @param {Array<{ variantId, quantity }>} items
  */
-const priceItems = async (items) => {
+const priceItems = async (items, { userId } = {}) => {
   const ids = items.map((item) => item.variantId);
   const variants = await ProductVariant.find({ _id: { $in: ids } }).populate(VARIANT_POPULATE).lean();
   const byId = new Map(variants.map((variant) => [String(variant._id), variant]));
 
   const lines = items.map((item) => toLine(item, byId.get(String(item.variantId))));
+  const rules = await getShippingRules();
+  const promotions = await applyPromotions(lines, byId, { userId });
 
-  return { items: lines, summary: buildSummary(lines) };
+  return withContext(
+    { items: lines, gift: promotions.gift, summary: buildSummary(lines, rules, { promotions }) },
+    { rules, promotions }
+  );
 };
 
 /**
- * Re-totals a priced cart with a coupon discount.
- * @param {{ items, summary }} priced
+ * Keeps the shipping rules and promotion result a cart was priced with
+ * next to it, without putting them in API responses (non-enumerable), so
+ * a coupon re-total uses exactly the same inputs.
+ */
+const withContext = (priced, context) =>
+  Object.defineProperty(priced, "context", { value: context, enumerable: false });
+
+/**
+ * Re-totals a priced cart with a coupon discount (applied after promotions).
+ * @param {{ items, gift, summary }} priced
  * @param {{ discount: number, coupon: object }} applied
  */
-const withDiscount = (priced, { discount, coupon }) => ({
-  items: priced.items,
-  summary: buildSummary(priced.items, { discount, coupon }),
-});
+const withDiscount = (priced, { discount, coupon }) =>
+  withContext(
+    {
+      items: priced.items,
+      gift: priced.gift,
+      summary: buildSummary(priced.items, priced.context.rules, {
+        promotions: priced.context.promotions,
+        discount,
+        coupon,
+      }),
+    },
+    priced.context
+  );
 
 module.exports = {
   ISSUES,

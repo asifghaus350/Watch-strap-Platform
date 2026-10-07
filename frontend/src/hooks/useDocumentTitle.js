@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
 
-import { site } from '../config/site'
+import { useSettings } from './useSettings'
 
 /** Sets the browser tab title: "Leather Straps · Watch Strap Co." */
 export function useDocumentTitle(title) {
+  const { storeName } = useSettings()
   useEffect(() => {
-    document.title = title ? `${title} · ${site.name}` : site.name
-  }, [title])
+    document.title = title ? `${title} · ${storeName}` : storeName
+  }, [title, storeName])
 }

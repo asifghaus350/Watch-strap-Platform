@@ -54,8 +54,24 @@ export const toApiError = (error) => {
   return new ApiError(data?.message || 'Something went wrong. Please try again.', status, fieldErrors)
 }
 
+/**
+ * "HTTP://LOCALHOST:5000/API/" → "http://localhost:5000/API". Axios refuses
+ * a protocol written in capitals ("Unsupported protocol HTTP:") without
+ * sending anything, so a mistyped .env would look like the server is down.
+ * The scheme and host are lowercased; the path is kept as written.
+ */
+export const normalizeBaseUrl = (value) => {
+  const raw = String(value || '').trim()
+  if (!raw) return 'http://localhost:5000/api'
+  try {
+    return new URL(raw).href.replace(/\/+$/, '')
+  } catch {
+    return raw
+  }
+}
+
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api',
+  baseURL: normalizeBaseUrl(import.meta.env.VITE_API_BASE_URL),
   timeout: 15000,
 })
 

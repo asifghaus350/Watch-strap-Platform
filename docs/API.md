@@ -13,7 +13,7 @@ This is the full reference for the REST API in `backend/src`, built with Express
 | Request bodies | JSON (`Content-Type: application/json`), up to 1 MB. Uploads use `multipart/form-data` |
 | Auth header | `Authorization: Bearer <token>` |
 | Token | A JWT from register, login or change-password. It lasts 7 days by default (`JWT_EXPIRES_IN`) |
-| CORS | Only the origin in `CLIENT_URL` is allowed (default `http://localhost:5173`), with credentials |
+| CORS | Only the origins in `CLIENT_URL` are allowed (default `http://localhost:5173`; several can be given, comma-separated), with credentials. With `NODE_ENV=development`, any `http://localhost:<port>` or `127.0.0.1` origin is allowed too |
 | Uploaded files | Served outside `/api` at `GET http://localhost:5000/uploads/YYYY/MM/<uuid>.<ext>`. They are cached for 30 days and are not rate limited |
 
 ### Access levels
@@ -121,12 +121,12 @@ An order counts as a sale in the dashboard, reports and user spend when it meets
 - It is not `cancelled` or `returned`.
 - It is cash on delivery (`paymentMethod: "cod"`), or its `paymentStatus` is `paid`.
 
-### Commerce limits (`config/commerce.js`)
+### Commerce limits (`config/commerce.js` and store settings)
 
 | Rule | Value |
 |---|---|
-| Free shipping at or above (subtotal after discount) | 199900 (₹1,999) |
-| Shipping fee below the threshold | 9900 (₹99). It is 0 when the subtotal is 0 |
+| Free shipping at or above (subtotal after discount) | Store settings `freeShippingThreshold`, default 199900 (₹1,999) |
+| Shipping fee below the threshold | Store settings `shippingFee`, default 9900 (₹99). It is 0 when the subtotal is 0 |
 | Most units of one variant per line | 10 |
 | Most different variants in a cart | 30 |
 | Most saved addresses per user | 10 |
@@ -521,7 +521,7 @@ Storefront and admin listing with search, filters, sorting and pagination.
 | minRating | query | number | 0 to 5. Compared with `ratingAvg` |
 | inStock | query | `true` \| `false` | `true`: a matching variant has stock > 0 |
 | onSale | query | `true` \| `false` | `true`: a matching variant has `compareAtPrice > price` |
-| newArrival | query | `true` \| `false` | `true`: `isNewArrival` is set, or the product was created in the last 30 days |
+| newArrival | query | `true` \| `false` | `true`: `isNewArrival` is set, or the product was created within `newArrivalDays` (store settings, default 30) |
 | bestSeller | query | `true` \| `false` | `true`: `bestSellerOverride` is set, or `soldCount` is at least 10 |
 | featured | query | `true` \| `false` | `true`: `isFeatured` |
 | sort | query | enum | `relevance` (default when `search` is given), `newest` (default otherwise), `oldest`, `price_asc`, `price_desc`, `best_selling`, `top_rated`, `featured` |
@@ -1284,6 +1284,9 @@ Every cart route, plus checkout quote and coupon validate, returns the same pric
   "summary": {
     "itemCount": 2,
     "subtotal": 299800,
+    "promotionDiscount": 0,
+    "promotions": [],
+    "promotionHints": [],
     "discount": 0,
     "coupon": null,
     "shipping": 0,
@@ -1308,8 +1311,10 @@ Every cart route, plus checkout quote and coupon validate, returns the same pric
 **How the summary is calculated:**
 
 - `maxQuantity` = min(stock, 10).
-- Shipping is calculated on the subtotal **after** the discount.
-- `amountToFreeShipping` = max(0, 199900 − (subtotal − discount)).
+- `total` = subtotal − promotionDiscount − discount + shipping. `discount` is the coupon's part. Promotions apply first; see [Promotions](#promotions).
+- Shipping is calculated on the subtotal **after** both discounts, using the free-shipping threshold and fee in store settings. A free-shipping promotion makes it 0.
+- `amountToFreeShipping` = max(0, threshold − (subtotal − promotionDiscount − discount)), or 0 with a free-shipping promotion.
+- The priced cart also has `gift` (a free-gift line at ₹0, or `null`).
 - `coupon` is `{ code, description, discountType, discountValue }` when a coupon is applied.
 
 ### POST /cart/preview
@@ -2083,6 +2088,162 @@ Returns a sales report for a period. Both dates are Indian calendar days and bot
 | `Dates must look like 2026-09-30` (impossible date such as `2026-02-30`) | 400 |
 | `The start date must be on or before the end date` | 400 |
 | `Choose a period of up to 366 days` | 400 |
+
+---
+
+### GET /admin/activity
+
+**Admin.** What admins changed in the back office, newest first. An entry is written after every successful write by an admin to the routes below, once the response has been sent, so logging never slows down or fails a request.
+
+| Name | In | Type | Notes |
+|---|---|---|---|
+| actorId | query | ObjectId | One admin's changes |
+| entityType | query | enum | `product`, `variant`, `category`, `collection`, `material`, `color`, `lugWidth`, `watchBrand`, `watchSeries`, `watchModel`, `watchSize`, `compatibilityMapping`, `coupon`, `order`, `inventory`, `review`, `user`, `settings`, `upload`, `account` |
+| entityId | query | ObjectId | One record's history |
+| search | query | string up to 100 | Case-insensitive match on the summary (order number, SKU, coupon code...) |
+| from, to | query | `YYYY-MM-DD` | Indian calendar days, both included |
+| page, limit | query | integer | Default 1 and 20, `limit` up to 100 |
+
+Each entry: `{ _id, actorId, actorName, actorEmail, action, entityType, entityId, entityLabel, summary, details?, createdAt }`.
+
+- `action` is `<entityType>.<verb>`, for example `order.status`, `product.update`, `inventory.adjust`, `review.approved`, `account.change_password`.
+- `summary` reads as a sentence: "Moved order WS-261005-0001 to shipped", "Changed stock of HFL-20-TAN by +25 (Supplier delivery)".
+- `details` holds only safe facts: a new status, a stock change, or `fields`, the **names** of the changed fields (for settings, only those whose value really changed). Field values from request bodies are never stored, so passwords cannot reach the log.
+- `meta` adds `entityTypes`, the list of types the filter accepts.
+
+Recorded:
+- Creates, updates, status changes and deactivations of catalog, watch, compatibility, coupon and user records.
+- Admin order status changes and cancellations.
+- Stock adjustments and review moderation.
+- Store settings and image uploads.
+- An admin's own profile and password changes.
+
+Not recorded: reads, failed requests, and anything a customer does.
+
+| Error | Status |
+|---|---|
+| Invalid `actorId`, `entityId`, `entityType`, date or page | 400 |
+
+---
+
+## Promotions
+
+Automatic offers: no code to type. The cart, the guest preview, the checkout quote and order creation all run them, in the same pricing function.
+
+**How offers combine**
+
+1. Only the **best discount offer** applies (the one that takes the most off; a tie goes to the lower `priority`). Discount offers never stack on the same straps.
+2. **Free delivery** and **one free gift** can apply on top of that discount.
+3. The **coupon** then applies to what is left (its minimum order is checked against the subtotal after promotions).
+4. Delivery is charged on the amount after both discounts, unless a free-shipping offer applies.
+
+| Type | Settings | What it does |
+|---|---|---|
+| `second_item_discount` | `percentOff` | Eligible units sorted dearest first, in pairs: the cheaper unit of each pair gets `percentOff` |
+| `buy_x_get_y` | `buyQuantity`, `getQuantity`, `percentOff` (default 100) | In each group of X + Y units, the Y cheapest get `percentOff` (100 = free) |
+| `bundle` | `bundleSize`, `bundlePrice` (paise) | Each full group of N units costs `bundlePrice` (never more than they cost) |
+| `signup` | `percentOff`, `maxDiscount` (optional) | A signed-in customer's first order (no earlier order that was not cancelled). Never for guests |
+| `free_shipping` | | Delivery is free |
+| `free_gift` | `giftVariantId` | One unit of the variant is added at ₹0, while it is in stock beyond what the cart already holds |
+
+Every offer also has `minSubtotal` (paise, on the eligible straps only), `scope` (`categoryIds`, `collectionIds`, `productIds`; all empty = every product; a product counts when it matches any of them), `startAt`, `endAt`, `priority` (0 to 100, default 10) and `isActive`. Percentage discounts are rounded down to whole rupees.
+
+**In the priced cart** (`summary`):
+- `promotionDiscount`: what the offers took off, in paise.
+- `promotions`: the offers that applied, `[{ promotionId, title, type, discount }]`.
+- `promotionHints`: up to 2 nudges for offers the cart almost reaches, `[{ promotionId, title, message }]`, for example "Add 1 more strap to get: Buy 2 straps, get 20% off the second".
+- The priced cart also has `gift`: the gift line (`unitPrice: 0`, `isGift: true`, `promotionTitle`), or `null`.
+
+**On the order:**
+- `promotionDiscount` and `promotions` are saved as they were at checkout.
+- The gift is an order item with `isGift: true`: its stock is taken and given back like any other line, but it is not counted as a sale (sold counts, units in reports, best sellers).
+
+### GET /promotions/live
+
+**Access:** Public. Offers running now, for product pages: `_id, title, description, type, minSubtotal, scope, percentOff, buyQuantity, getQuantity, bundleSize, bundlePrice, maxDiscount, giftVariantId, endAt`. Internal names are left out.
+
+### GET /promotions
+
+**Access:** Admin.
+
+| Name | In | Type | Notes |
+|---|---|---|---|
+| search | query | string up to 80 | Name or title |
+| type | query | enum | One of the types above |
+| state | query | `live` \| `scheduled` \| `ended` \| `off` | |
+| page, limit | query | int | Default 1 and 20, `limit` up to 50 |
+
+Each item adds `state` and `usage: { orders, discount }`, counted from orders that were not cancelled. `giftVariantId` is populated with `sku` and the product name.
+
+### POST /promotions
+
+**Access:** Admin. Body: the fields above. `name` (admin only) and `title` (what customers see) are 1 to 80 characters; `description` up to 300. Settings a type does not use are cleared.
+
+```json
+{ "name": "Pair deal", "title": "Buy 2 straps, get 20% off the second", "type": "second_item_discount", "percentOff": 20 }
+```
+
+| Error | Status |
+|---|---|
+| `Percent off is required for this type of offer` (and the same for each type's settings) | 400 |
+| `The end date must be after the start date` | 400 |
+| `The gift variant was not found or is not active` | 400 |
+| `A category in the offer's scope was not found` (also collection, product) | 400 |
+
+### GET /promotions/:id · PUT /promotions/:id · PATCH /promotions/:id/status
+
+**Access:** Admin. `PUT` is partial, and its result is checked again as a whole. `PATCH` takes `{ isActive }`. Unknown id: 404.
+
+---
+
+## Store settings
+
+The store's own settings live in one document. Anything an admin has not saved yet comes from the defaults in `backend/src/config/storeDefaults.js`.
+
+### GET /settings
+
+**Public.** Returns the settings the storefront needs. They are not cached on the server, so a change shows on the next request.
+
+| Key | Contents |
+|---|---|
+| `storeName`, `tagline` | Shown in the header, footer and page titles |
+| `supportEmail`, `supportPhone`, `supportHours` | Footer contact details |
+| `announcement` | `{ isVisible, messages }`: up to 3 messages for the bar above the header. The storefront replaces `{freeShipping}` in a message with the free-shipping amount |
+| `freeShippingThreshold`, `shippingFee` | Paise. Orders whose subtotal **after discounts** reaches the threshold ship free; others pay the flat fee. Used by the cart, the checkout quote and order creation |
+| `newArrivalDays` | A product counts as a new arrival for this many days after it is created (or while `isNewArrival` is set) |
+| `social` | `{ instagram, facebook, youtube }`: `https://` links or `""` |
+| `homepageSections` | All 9 sections in display order: `{ type, title, eyebrow, order, isVisible, limit? }`. Types: `hero`, `strap_types`, `best_sellers`, `lug_widths`, `new_arrivals`, `smartwatch_brands`, `craft_story`, `on_sale`, `trust`. Only `best_sellers`, `new_arrivals` and `on_sale` have `limit` (4 to 12 products) |
+| `updatedAt` | When an admin last saved, or `null` |
+
+### PUT /settings
+
+**Admin.** Partial update: send only what changes.
+
+| Name | In | Type | Notes |
+|---|---|---|---|
+| storeName | body | string | 2 to 60 characters |
+| tagline | body | string | Up to 120 |
+| supportEmail | body | email | |
+| supportPhone | body | string | `""`, or 8 to 20 digits, spaces and hyphens with an optional leading `+` |
+| supportHours | body | string | Up to 80 |
+| announcement.isVisible | body | boolean | |
+| announcement.messages | body | string[] | Up to 3, each 1 to 120 characters |
+| freeShippingThreshold | body | integer (paise) | 0 to 10,000,000 (₹1,00,000). 0 makes every order ship free |
+| shippingFee | body | integer (paise) | 0 to 100,000 (₹1,000) |
+| newArrivalDays | body | integer | 1 to 365 |
+| social.instagram / facebook / youtube | body | string | `""` or a link starting with `https://`, up to 200 |
+| homepageSections | body | array | **All 9 sections**, each type once, in the new order. Each is `{ type, title (1 to 120), eyebrow? (up to 60), isVisible, limit? (4 to 12, product sections only) }`. `order` is set from the position in the array |
+
+`announcement` and `social` merge field by field, so `{ "announcement": { "isVisible": false } }` keeps the messages. Returns the full settings.
+
+```json
+{ "freeShippingThreshold": 149900, "shippingFee": 7900, "announcement": { "messages": ["Free delivery over {freeShipping}", "Cash on delivery available"] } }
+```
+
+| Error | Status |
+|---|---|
+| Any rule above, with `errors` naming the field (for example `homepageSections[0].limit`) | 400 |
+| No token / customer token | 401 / 403 |
 
 ---
 

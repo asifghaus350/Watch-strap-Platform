@@ -10,5 +10,8 @@ export default defineConfig({
     globals: true,
     setupFiles: './src/test/setup.js',
     css: false,
+    // Longer than Testing Library's 5 s wait (test/setup.js), so a failing
+    // query reports what it could not find instead of a bare timeout.
+    testTimeout: 15000,
   },
 })

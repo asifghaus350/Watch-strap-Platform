@@ -10,6 +10,7 @@ export const ADMIN_NAV = [
       { to: '/admin/orders', label: 'Orders', icon: 'box' },
       { to: '/admin/customers', label: 'Customers', icon: 'users' },
       { to: '/admin/coupons', label: 'Coupons', icon: 'tag' },
+      { to: '/admin/promotions', label: 'Promotions', icon: 'gift' },
       { to: '/admin/reviews', label: 'Reviews', icon: 'sparkle' },
       { to: '/admin/reports', label: 'Reports', icon: 'chart' },
     ],
@@ -27,6 +28,14 @@ export const ADMIN_NAV = [
     items: [
       { to: '/admin/watches', label: 'Watch models', icon: 'watch' },
       { to: '/admin/compatibility', label: 'Compatibility', icon: 'link' },
+    ],
+  },
+  {
+    title: 'Store',
+    items: [
+      { to: '/admin/settings', label: 'Store settings', icon: 'settings' },
+      { to: '/admin/homepage', label: 'Homepage', icon: 'home' },
+      { to: '/admin/activity', label: 'Activity log', icon: 'clock' },
     ],
   },
 ]

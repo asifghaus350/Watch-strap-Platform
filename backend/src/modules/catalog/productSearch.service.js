@@ -7,9 +7,7 @@ const Color = require("../../models/Color");
 const LugWidth = require("../../models/LugWidth");
 const AppError = require("../../errors/AppError");
 const { escapeRegex } = require("../../utils/regex");
-
-/** A product counts as a new arrival for this many days after creation. */
-const NEW_ARRIVAL_DAYS = 30;
+const { getNewArrivalDays } = require("../settings/settings.service");
 
 /** Units sold before a product counts as a best seller (or set bestSellerOverride). */
 const BEST_SELLER_MIN_SOLD = 10;
@@ -25,7 +23,8 @@ const SORTS = {
   featured: { isFeatured: -1, createdAt: -1, _id: 1 },
 };
 
-const newArrivalSince = () => new Date(Date.now() - NEW_ARRIVAL_DAYS * 24 * 60 * 60 * 1000);
+/** Products created after this count as new arrivals (newArrivalDays in store settings). */
+const newArrivalSince = async () => new Date(Date.now() - (await getNewArrivalDays()) * 24 * 60 * 60 * 1000);
 
 const idBySlug = async (Model, slug, label) => {
   const doc = await Model.findOne({ slug, isActive: true }).select("_id").lean();
@@ -78,7 +77,7 @@ const buildProductMatch = async (params) => {
   const and = [];
 
   if (params.newArrival) {
-    and.push({ $or: [{ isNewArrival: true }, { createdAt: { $gte: newArrivalSince() } }] });
+    and.push({ $or: [{ isNewArrival: true }, { createdAt: { $gte: await newArrivalSince() } }] });
   }
 
   if (params.bestSeller) {
@@ -182,6 +181,7 @@ const searchProducts = async (params) => {
   const variantMatch = await buildVariantMatch(params);
 
   const requireVariant = !params.includeInactive || hasVariantFilter(params);
+  const newSince = await newArrivalSince();
 
   const [result] = await Product.aggregate([
     { $match: match },
@@ -211,7 +211,7 @@ const searchProducts = async (params) => {
           },
         },
         isNewArrival: {
-          $or: ["$isNewArrival", { $gte: ["$createdAt", newArrivalSince()] }],
+          $or: ["$isNewArrival", { $gte: ["$createdAt", newSince] }],
         },
         isBestSeller: {
           $or: ["$bestSellerOverride", { $gte: ["$soldCount", BEST_SELLER_MIN_SOLD] }],
@@ -264,7 +264,6 @@ const hasVariantFilter = (params) =>
 
 module.exports = {
   SORTS,
-  NEW_ARRIVAL_DAYS,
   BEST_SELLER_MIN_SOLD,
   searchProducts,
 };

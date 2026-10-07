@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useImperativeHandle, useState } from 'react'
 
 import FormField from '../common/FormField'
 import { Button } from '../common/ui'
@@ -19,8 +19,13 @@ const EMPTY = {
 /**
  * Add or edit an address. Validates in the browser first; field errors
  * returned by the API are shown under the same inputs.
+ *
+ * `handle` (optional ref) exposes `save()`, so a page can save what the
+ * customer typed without them pressing "Save address" (checkout does this
+ * when the order is placed). It resolves to onSubmit's result, or null
+ * when the form has errors.
  */
-export default function AddressForm({ initial, onSubmit, onCancel }) {
+export default function AddressForm({ initial, onSubmit, onCancel, handle }) {
   const [values, setValues] = useState({ ...EMPTY, ...initial })
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
@@ -34,23 +39,30 @@ export default function AddressForm({ initial, onSubmit, onCancel }) {
 
   const field = (name) => ({ value: values[name], onChange: set(name), error: errors[name] })
 
-  const submit = async (event) => {
-    event.preventDefault()
+  const save = async () => {
     setFormError('')
 
     const clientErrors = validateAddress(values)
     setErrors(clientErrors)
-    if (Object.keys(clientErrors).length) return
+    if (Object.keys(clientErrors).length) return null
 
     setSaving(true)
     try {
-      await onSubmit({ ...values, addressLine2: values.addressLine2.trim() || undefined })
+      return (await onSubmit({ ...values, addressLine2: values.addressLine2.trim() || undefined })) ?? true
     } catch (error) {
       setErrors(error.fieldErrors || {})
       if (!Object.keys(error.fieldErrors || {}).length) setFormError(error.message)
+      return null
     } finally {
       setSaving(false)
     }
+  }
+
+  useImperativeHandle(handle, () => ({ save }))
+
+  const submit = (event) => {
+    event.preventDefault()
+    save()
   }
 
   return (

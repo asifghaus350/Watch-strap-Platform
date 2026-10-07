@@ -5,6 +5,7 @@ const helmet = require("helmet");
 const uploadConfig = require("./config/uploads");
 const { globalLimiter } = require("./middleware/rateLimit");
 const { errorHandler, notFound } = require("./middleware/error");
+const { isAllowedOrigin } = require("./config/cors");
 
 const authRoutes = require("./modules/auth/auth.routes");
 const userRoutes = require("./modules/users/user.routes");
@@ -30,13 +31,16 @@ const paymentRoutes = require("./modules/payments/payment.routes");
 const inventoryRoutes = require("./modules/inventory/inventory.routes");
 const adminRoutes = require("./modules/admin/admin.routes");
 const reviewRoutes = require("./modules/reviews/review.routes");
+const settingsRoutes = require("./modules/settings/settings.routes");
+const promotionRoutes = require("./modules/promotions/promotion.routes");
+const activityLog = require("./middleware/activityLog");
 
 const app = express();
 
 app.use(helmet());
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:5173",
+    origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
     credentials: true,
   })
 );
@@ -69,6 +73,9 @@ app.use(
 
 app.use("/api", globalLimiter);
 
+// Records admin changes for the activity log (after the response is sent).
+app.use("/api", activityLog);
+
 // Auth & users
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
@@ -96,12 +103,14 @@ app.use("/api/wishlist", wishlistRoutes);
 
 // Checkout & orders
 app.use("/api/coupons", couponRoutes);
+app.use("/api/promotions", promotionRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/inventory", inventoryRoutes);
 app.use("/api/reviews", reviewRoutes);
 
-// Admin back office
+// Store settings and admin back office
+app.use("/api/settings", settingsRoutes);
 app.use("/api/admin", adminRoutes);
 
 // Uploads

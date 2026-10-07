@@ -3,13 +3,17 @@ import { Link } from 'react-router-dom'
 import { site } from '../../config/site'
 import { useAuth } from '../../context/AuthContext'
 import { useStrapTypes } from '../../hooks/queries'
+import { useSettings } from '../../hooks/useSettings'
 import Icon from '../common/Icon'
 
 const TRUST_ICONS = ['shield', 'truck', 'check']
 
-export function TrustBlocks() {
+export function TrustBlocks({ title = 'Why shop with us' }) {
   return (
-    <section className="bg-forest text-white">
+    <section className="bg-forest text-white" aria-labelledby="trust-heading">
+      <h2 id="trust-heading" className="sr-only">
+        {title}
+      </h2>
       <div className="container-page grid gap-8 py-12 sm:grid-cols-3">
         {site.trustBlocks.map((block, index) => (
           <div key={block.title} className="flex gap-4">
@@ -27,7 +31,15 @@ export function TrustBlocks() {
   )
 }
 
+const SOCIAL = [
+  ['instagram', 'Instagram'],
+  ['facebook', 'Facebook'],
+  ['youtube', 'YouTube'],
+]
+
 export default function Footer() {
+  const settings = useSettings()
+  const social = SOCIAL.filter(([key]) => settings.social[key])
   const { data: strapTypes = [] } = useStrapTypes()
   const { isAuthenticated } = useAuth()
 
@@ -69,14 +81,32 @@ export default function Footer() {
     <footer className="bg-ink text-sand">
       <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <p className="font-display text-2xl text-white">{site.name}</p>
-          <p className="mt-3 max-w-xs text-sm text-sand/70">{site.tagline}</p>
+          <p className="font-display text-2xl text-white">{settings.storeName}</p>
+          {settings.tagline ? <p className="mt-3 max-w-xs text-sm text-sand/70">{settings.tagline}</p> : null}
           <p className="mt-6 text-sm">
-            <a href={`mailto:${site.support.email}`} className="underline-offset-4 hover:underline">
-              {site.support.email}
+            <a href={`mailto:${settings.supportEmail}`} className="break-all underline-offset-4 hover:underline">
+              {settings.supportEmail}
             </a>
           </p>
-          <p className="mt-1 text-xs text-sand/60">{site.support.responseTime}</p>
+          {settings.supportPhone ? (
+            <p className="mt-1 text-sm">
+              <a href={`tel:${settings.supportPhone.replace(/[^+\d]/g, '')}`} className="underline-offset-4 hover:underline">
+                {settings.supportPhone}
+              </a>
+            </p>
+          ) : null}
+          {settings.supportHours ? <p className="mt-1 text-xs text-sand/60">{settings.supportHours}</p> : null}
+          {social.length ? (
+            <ul className="mt-5 flex gap-4 text-sm" aria-label="Follow us">
+              {social.map(([key, label]) => (
+                <li key={key}>
+                  <a href={settings.social[key]} target="_blank" rel="noreferrer" className="text-sand/75 hover:text-white">
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
 
         {columns.map((column) => (
@@ -97,7 +127,7 @@ export default function Footer() {
 
       <div className="border-t border-white/10">
         <p className="container-page py-5 text-xs text-sand/50">
-          © {new Date().getFullYear()} {site.name} · Prices in INR, inclusive of taxes
+          © {new Date().getFullYear()} {settings.storeName} · Prices in INR, inclusive of taxes
         </p>
       </div>
     </footer>
