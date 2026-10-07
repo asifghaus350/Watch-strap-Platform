@@ -27,6 +27,9 @@ const RESOURCES = {
   "/api/compatibility": { type: "compatibilityMapping", noun: "compatibility mapping" },
   "/api/coupons": { type: "coupon", noun: "coupon", skip: ["/validate"] },
   "/api/promotions": { type: "promotion", noun: "promotion" },
+  "/api/pages": { type: "page", noun: "page" },
+  "/api/blog": { type: "blogPost", noun: "blog post" },
+  "/api/faqs": { type: "faq", noun: "question" },
   "/api/orders": { type: "order", noun: "order", routes: ["/:id/status", "/:id/cancel"] },
   "/api/inventory": { type: "inventory", noun: "stock" },
   "/api/reviews": { type: "review", noun: "review", routes: ["/:id/status"] },
@@ -46,7 +49,7 @@ const REVIEW_VERBS = { approved: "Published", rejected: "Rejected", hidden: "Hid
 const recordOf = (data) => {
   const record = data?.user ?? data;
   if (!record || typeof record !== "object" || Array.isArray(record)) return { id: null, label: "" };
-  const label = record.orderNumber ?? record.sku ?? record.code ?? record.email ?? record.name ?? record.label ?? record.title ?? "";
+  const label = record.orderNumber ?? record.sku ?? record.code ?? record.email ?? record.name ?? record.label ?? record.title ?? record.question ?? "";
   return { id: record._id ?? null, label: String(label) };
 };
 
@@ -110,6 +113,10 @@ const describe = async (seen) => {
   } else if (type === "review") {
     action = `review.${sent.status}`;
     summary = `${REVIEW_VERBS[sent.status] ?? "Updated"} a review`;
+    details = { status: sent.status };
+  } else if (["draft", "published", "archived"].includes(sent.status)) {
+    action = `${type}.${sent.status}`;
+    summary = sent.status === "draft" ? `Moved ${name} to draft` : `${sent.status === "published" ? "Published" : "Archived"} ${name}`;
     details = { status: sent.status };
   } else if (typeof sent.isActive === "boolean") {
     action = `${type}.${sent.isActive ? "activate" : "deactivate"}`;

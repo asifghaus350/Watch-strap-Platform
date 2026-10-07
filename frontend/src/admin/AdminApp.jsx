@@ -4,6 +4,7 @@ import AdminLayout from './AdminLayout'
 import ActivityPage from './pages/ActivityPage'
 import CatalogSettingsPage from './pages/CatalogSettingsPage'
 import CompatibilityPage from './pages/CompatibilityPage'
+import { BlogAdminPage, FaqAdminPage, PagesAdminPage } from './pages/ContentAdminPages'
 import CouponsPage from './pages/CouponsPage'
 import CustomerDetailPage from './pages/CustomerDetailPage'
 import CustomersPage from './pages/CustomersPage'
@@ -54,6 +55,9 @@ export default function AdminApp() {
         <Route path="catalog" element={<CatalogSettingsPage />} />
         <Route path="watches" element={<WatchesPage />} />
         <Route path="compatibility" element={<CompatibilityPage />} />
+        <Route path="pages" element={<PagesAdminPage />} />
+        <Route path="blog" element={<BlogAdminPage />} />
+        <Route path="faq" element={<FaqAdminPage />} />
         <Route path="settings" element={<StoreSettingsPage />} />
         <Route path="homepage" element={<HomepagePage />} />
         <Route path="activity" element={<ActivityPage />} />

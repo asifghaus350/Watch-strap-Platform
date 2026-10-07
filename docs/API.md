@@ -2126,6 +2126,50 @@ Not recorded: reads, failed requests, and anything a customer does.
 
 ---
 
+## Content: pages, blog and FAQ
+
+Text fields (`body`, FAQ `answer`) use light formatting that the storefront renders without raw HTML: `## ` and `### ` headings, `- ` and `1. ` lists, `**bold**`, `*italic*`, `[text](/path)` links (internal paths, `https://` and `mailto:` only; anything else shows as plain text). `{freeShipping}` and `{shippingFee}` are filled in from store settings.
+
+Pages and posts have `status`: `draft` (admins only), `published` (live) or `archived` (taken down). `publishedAt` is set the first time something is published and kept after that.
+
+### Pages
+
+| Route | Access | Notes |
+|---|---|---|
+| `GET /pages` | Public (optional auth) | Published pages: `title, slug, summary, placement, sortOrder, status, publishedAt, updatedAt` (no body). Admins with `?includeDrafts=true` get every page, filtered by `status` and `search` (title or address) |
+| `GET /pages/slug/:slug` | Public (optional auth) | A published page with its body. Admins also get drafts and archived pages (preview). Otherwise 404 |
+| `GET /pages/:id` | Admin | |
+| `POST /pages` | Admin | `title` (1-120), `slug`, `summary` (up to 200), `body` (up to 20,000), `status` (default `draft`), `placement` (`help` \| `policy` \| `hidden`, default `hidden`), `sortOrder` (0-1000) |
+| `PUT /pages/:id` | Admin | Partial |
+| `PATCH /pages/:id/status` | Admin | `{ status }` |
+
+`placement` decides the footer link: `help` pages join the Help column, `policy` pages the bottom bar. A taken `slug` is a 409.
+
+### Blog
+
+| Route | Access | Notes |
+|---|---|---|
+| `GET /blog` | Public (optional auth) | Published posts, newest first: `title, slug, excerpt, coverImage, tags, status, publishedAt, authorName, readingMinutes`. `?tag=` (case-insensitive), `?search=` (title or excerpt), `page`, `limit` (default 9, up to 30). Admins with `?includeDrafts=true` get every post, newest change first |
+| `GET /blog/tags` | Public | `[{ tag, count }]` for published posts, most used first |
+| `GET /blog/slug/:slug` | Public (optional auth) | A published post with its body and `related`: up to 3 published posts, sharing a tag first. Admins also get drafts |
+| `GET /blog/:id` | Admin | |
+| `POST /blog` | Admin | `title` (1-140), `slug`, `excerpt` (up to 300), `body` (up to 30,000), `coverImage` (an `http(s)://` or `/uploads/` address, or null), `tags` (up to 8, 1-30 letters, numbers, spaces or hyphens; saved lowercased and unique), `authorName` (default: the admin's name), `status` |
+| `PUT /blog/:id` | Admin | Partial |
+| `PATCH /blog/:id/status` | Admin | `{ status }` |
+
+`readingMinutes` is the word count / 200, at least 1.
+
+### FAQ
+
+| Route | Access | Notes |
+|---|---|---|
+| `GET /faqs` | Public (optional auth) | Active questions, in category order then `sortOrder`. `?category=`, `?search=`. Admins with `?includeInactive=true` also get hidden ones |
+| `POST /faqs` | Admin | `question` (5-200), `answer` (2-3,000), `category` (one of `Orders & delivery`, `Fit & sizing`, `Payments`, `Returns & warranty`, `Strap care`, `Account`), `sortOrder`, `isActive` |
+| `PUT /faqs/:id` | Admin | Partial |
+| `PATCH /faqs/:id/status` | Admin | `{ isActive }` |
+
+---
+
 ## Promotions
 
 Automatic offers: no code to type. The cart, the guest preview, the checkout quote and order creation all run them, in the same pricing function.

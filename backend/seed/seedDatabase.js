@@ -27,6 +27,10 @@ const { nextOrderNumber } = require("../src/modules/orders/orderNumber");
 const reviewService = require("../src/modules/reviews/review.service");
 const Review = require("../src/models/Review");
 const Promotion = require("../src/models/Promotion");
+const CmsPage = require("../src/models/CmsPage");
+const BlogPost = require("../src/models/BlogPost");
+const Faq = require("../src/models/Faq");
+const content = require("./data/content");
 const { refreshDerivedPricing } = require("../src/modules/catalog/product.service");
 const { rupeesToPaise } = require("../src/utils/money");
 
@@ -328,6 +332,27 @@ const seedPromotions = async (ref) => {
   return promotions.length;
 };
 
+/** Published demo pages, blog posts (by the admin) and FAQs. */
+const seedContent = async (users) => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const admin = users.find((user) => user.role === "admin");
+  const now = Date.now();
+
+  await CmsPage.create(content.pages.map((page) => ({ ...page, status: "published", publishedAt: new Date(now - 30 * DAY_MS) })));
+  for (const { daysAgo, ...post } of content.posts) {
+    await BlogPost.create({
+      ...post,
+      status: "published",
+      publishedAt: new Date(now - daysAgo * DAY_MS),
+      authorId: admin._id,
+      authorName: "The Watch Strap Co. team",
+    });
+  }
+  await Faq.create(content.faqs);
+
+  return { pages: content.pages.length, posts: content.posts.length, faqs: content.faqs.length };
+};
+
 const seedDatabase = async () => {
   await clearDatabase();
   await Promise.all(Object.values(mongoose.models).map((model) => model.syncIndexes()));
@@ -457,6 +482,7 @@ const seedDatabase = async () => {
   const orderCount = await seedOrders(users);
   const reviewCount = await seedReviews(users);
   const promotionCount = await seedPromotions(ref);
+  const contentCounts = await seedContent(users);
 
   return {
     users: users.length,
@@ -465,6 +491,7 @@ const seedDatabase = async () => {
     orders: orderCount,
     reviews: reviewCount,
     promotions: promotionCount,
+    ...contentCounts,
     watchBrands: watch.brands.size,
     watchSizes: watch.sizes,
     products: productIds.length,

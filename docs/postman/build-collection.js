@@ -43,6 +43,9 @@ const VARIABLES = [
   ["couponId", ""],
   ["reviewId", ""],
   ["promotionId", ""],
+  ["pageId", ""],
+  ["postId", ""],
+  ["faqId", ""],
 ];
 
 const statusIs = (...codes) =>
@@ -754,6 +757,57 @@ const collection = {
         request("Turn promotion off", "PATCH", "/api/promotions/{{promotionId}}/status", { body: { isActive: false } }),
       ],
       "Automatic offers, applied before the coupon. The cart and checkout show them in summary.promotions."
+    ),
+
+    folder(
+      "Content (pages, blog, FAQ)",
+      [
+        request("Published pages", "GET", "/api/pages", { auth: "none" }),
+        request("Page by address", "GET", "/api/pages/slug/shipping", { auth: "none" }),
+        request("Create page (draft)", "POST", "/api/pages", {
+          body: {
+            title: "Gift wrapping {{$timestamp}}",
+            slug: "gift-wrapping-{{$timestamp}}",
+            summary: "How we wrap gifts",
+            body: "## Gift wrapping\n\nAdd a **note** at checkout and we wrap the strap for free.",
+            placement: "help",
+          },
+          tests: [save("pageId", "pm.response.json().data._id")],
+          description: "Body formatting: ## headings, - lists, 1. steps, **bold**, *italic*, [text](/path). status starts as draft.",
+        }),
+        request("Draft is hidden from the public", "GET", "/api/pages/slug/gift-wrapping-missing", { auth: "none", statusTest: statusIs(404) }),
+        request("Publish page", "PATCH", "/api/pages/{{pageId}}/status", { body: { status: "published" } }),
+        request("Update page (partial)", "PUT", "/api/pages/{{pageId}}", { body: { summary: "Free gift wrapping on request" } }),
+        request("Archive page", "PATCH", "/api/pages/{{pageId}}/status", { body: { status: "archived" } }),
+        request("Blog posts", "GET", "/api/blog", { auth: "none", query: [["limit", "9"]] }),
+        request("Blog tags", "GET", "/api/blog/tags", { auth: "none" }),
+        request("Blog post by address", "GET", "/api/blog/slug/find-your-lug-width", { auth: "none" }),
+        request("Create blog post", "POST", "/api/blog", {
+          body: {
+            title: "Postman post {{$timestamp}}",
+            slug: "postman-post-{{$timestamp}}",
+            excerpt: "Written from Postman.",
+            body: "A short post about straps.",
+            tags: ["news"],
+            status: "draft",
+          },
+          tests: [save("postId", "pm.response.json().data._id")],
+        }),
+        request("Update blog post", "PUT", "/api/blog/{{postId}}", { body: { excerpt: "Edited from Postman." } }),
+        request("Questions (FAQ)", "GET", "/api/faqs", { auth: "none" }),
+        request("Add question", "POST", "/api/faqs", {
+          body: { category: "Orders & delivery", question: "Do you gift wrap {{$timestamp}}?", answer: "Yes, on request.", isActive: false },
+          tests: [save("faqId", "pm.response.json().data._id")],
+          description: "category is one of: Orders & delivery, Fit & sizing, Payments, Returns & warranty, Strap care, Account.",
+        }),
+        request("Hide question", "PATCH", "/api/faqs/{{faqId}}/status", { body: { isActive: false } }),
+        request("Customer cannot write pages", "POST", "/api/pages", {
+          auth: "customer",
+          body: { title: "x", slug: "x", body: "x" },
+          statusTest: statusIs(403),
+        }),
+      ],
+      "CMS pages, the journal and the FAQ. Public reads show published content only; admins add ?includeDrafts=true (pages, blog) or ?includeInactive=true (FAQ)."
     ),
 
     folder(

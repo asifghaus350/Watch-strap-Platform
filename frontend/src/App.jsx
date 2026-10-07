@@ -15,6 +15,7 @@ import WishlistPage from './pages/customer/account/WishlistPage'
 import { LoginPage, RegisterPage } from './pages/customer/AuthPages'
 import CartPage from './pages/customer/CartPage'
 import CheckoutPage from './pages/customer/CheckoutPage'
+import { BlogListPage, BlogPostPage, CmsPage, FaqPage } from './pages/customer/ContentPages'
 import MockPaymentPage from './pages/customer/MockPaymentPage'
 import FindMyStrapPage from './pages/customer/FindMyStrapPage'
 import HomePage from './pages/customer/HomePage'
@@ -51,6 +52,10 @@ export default function App() {
         <Route path="shop" element={<ShopPage />} />
         <Route path="products/:slug" element={<ProductPage />} />
         <Route path="find-my-strap" element={<FindMyStrapPage />} />
+        <Route path="pages/:slug" element={<CmsPage />} />
+        <Route path="blog" element={<BlogListPage />} />
+        <Route path="blog/:slug" element={<BlogPostPage />} />
+        <Route path="faq" element={<FaqPage />} />
         <Route path="cart" element={<CartPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
