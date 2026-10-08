@@ -111,8 +111,12 @@ export function AuthProvider({ children }) {
       register,
       verifyOtp,
       logout,
+      // After a profile change: the server's copy of the user.
+      setUser,
+      // After a password change: the new token replaces the old one.
+      startSession,
     }),
-    [user, status, login, register, verifyOtp, logout]
+    [user, status, login, register, verifyOtp, logout, startSession]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

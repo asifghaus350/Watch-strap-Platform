@@ -690,6 +690,17 @@ const collection = {
           query: [["sort", "newest"]],
           description: "Approved reviews with the summary: average, count and how many of each star.",
         }),
+        request("Review highlights (homepage)", "GET", "/api/reviews/highlights", {
+          auth: "none",
+          query: [["limit", "3"]],
+          description: "Store-wide rating from approved reviews and the latest 4 and 5 star reviews.",
+        }),
+        request("Subscribe to the newsletter", "POST", "/api/newsletter/subscribe", {
+          auth: "none",
+          body: { email: "reader.{{$timestamp}}@example.com", source: "homepage" },
+          statusTest: statusIs(200, 201),
+          description: "201 for a new subscriber, 200 when already subscribed or signing up again.",
+        }),
         request("My reviews", "GET", "/api/reviews/mine", { auth: "customer" }),
         request("Edit my review", "PUT", "/api/reviews/{{reviewId}}", {
           auth: "customer",
@@ -840,7 +851,7 @@ const collection = {
       [
         request("Get store settings", "GET", "/api/settings", {
           auth: "none",
-          tests: ['pm.test("has nine homepage sections", () => pm.expect(pm.response.json().data.homepageSections).to.have.lengthOf(9));'],
+          tests: ['pm.test("has eleven homepage sections", () => pm.expect(pm.response.json().data.homepageSections).to.have.lengthOf(11));'],
         }),
         request("Update store settings (partial)", "PUT", "/api/settings", {
           body: { supportHours: "We reply within 1 business day", announcement: { isVisible: true } },

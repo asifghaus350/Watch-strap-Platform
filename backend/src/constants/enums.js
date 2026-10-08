@@ -104,8 +104,16 @@ const DISCOUNT_PROMOTION_TYPES = Object.freeze(["second_item_discount", "buy_x_g
  */
 const CMS_STATUSES = Object.freeze(["draft", "published", "archived"]);
 
-/** Where a CMS page is linked from the footer: help pages, legal policies, or nowhere. */
-const PAGE_PLACEMENTS = Object.freeze(["help", "policy", "hidden"]);
+/**
+ * Where a CMS page is linked: the footer's help column, the policies in the
+ * footer's bottom bar, the "Brand guides" list in the Watch brands menu, or
+ * nowhere.
+ */
+const PAGE_PLACEMENTS = Object.freeze(["help", "policy", "guide", "hidden"]);
+
+/** Newsletter subscribers. */
+const SUBSCRIBER_STATUSES = Object.freeze(["subscribed", "unsubscribed"]);
+const SUBSCRIBER_SOURCES = Object.freeze(["homepage", "footer", "other"]);
 
 /** FAQ groups, in the order the FAQ page shows them. */
 const FAQ_CATEGORIES = Object.freeze([
@@ -139,6 +147,8 @@ const HOMEPAGE_SECTION_TYPES = Object.freeze([
   "smartwatch_brands",
   "craft_story",
   "on_sale",
+  "reviews",
+  "newsletter",
   "trust",
 ]);
 
@@ -166,6 +176,8 @@ module.exports = {
   DISCOUNT_PROMOTION_TYPES,
   CMS_STATUSES,
   PAGE_PLACEMENTS,
+  SUBSCRIBER_STATUSES,
+  SUBSCRIBER_SOURCES,
   FAQ_CATEGORIES,
   REVIEW_STATUSES,
 };

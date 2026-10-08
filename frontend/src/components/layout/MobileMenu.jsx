@@ -70,6 +70,12 @@ export default function MobileMenu({ open, onClose, sections }) {
                   {expanded === section.key ? (
                     <div className="pb-3 pl-1">
                       <MenuLinks links={section.links} onNavigate={onClose} columns={false} />
+                      {section.extra ? (
+                        <>
+                          <p className="mb-1 mt-4 text-xs font-semibold uppercase tracking-[0.15em] text-muted">{section.extra.title}</p>
+                          <MenuLinks links={section.extra.links} onNavigate={onClose} columns={false} />
+                        </>
+                      ) : null}
                     </div>
                   ) : null}
                 </li>

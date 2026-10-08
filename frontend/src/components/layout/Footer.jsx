@@ -123,7 +123,8 @@ export default function Footer() {
           <LinkList
             links={[
               { label: 'Find my strap', to: '/find-my-strap' },
-              { label: 'Apple Watch straps', to: '/find-my-strap?brand=apple' },
+              { label: 'Straps by watch', to: '/watches' },
+              { label: 'Apple Watch straps', to: '/watches/apple' },
               { label: '20mm straps', to: '/shop?lugWidth=20mm' },
               { label: '22mm straps', to: '/shop?lugWidth=22mm' },
             ]}

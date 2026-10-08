@@ -1,0 +1,338 @@
+import { useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+
+import { authApi } from '../../../api/endpoints'
+import FormField from '../../../components/common/FormField'
+import Avatar from '../../../components/account/Avatar'
+import { Button } from '../../../components/common/ui'
+import { useAuth } from '../../../context/AuthContext'
+import { useToast } from '../../../context/ToastContext'
+import { useDocumentTitle } from '../../../hooks/useDocumentTitle'
+import { formatPhone } from '../../../utils/format'
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024
+
+function Section({ title, description, children }) {
+  return (
+    <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
+      <h3 className="font-sans text-base font-semibold">{title}</h3>
+      {description ? <p className="mt-1 text-sm text-muted">{description}</p> : null}
+      <div className="mt-5">{children}</div>
+    </section>
+  )
+}
+
+function FormError({ message }) {
+  if (!message) return null
+  return (
+    <p role="alert" className="rounded-lg bg-sale/10 px-4 py-3 text-sm text-sale">
+      {message}
+    </p>
+  )
+}
+
+/** Shows server field errors under their inputs, anything else above the form. */
+const splitError = (error) => {
+  const fieldErrors = error.fieldErrors || {}
+  return { fieldErrors, formError: Object.keys(fieldErrors).length ? '' : error.message }
+}
+
+function PhotoSection({ user, onSaved }) {
+  const toast = useToast()
+  const input = useRef(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const save = async (avatar) => {
+    const { data } = await authApi.updateProfile({ avatar })
+    onSaved(data.user)
+  }
+
+  const upload = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (!PHOTO_TYPES.includes(file.type)) return setError('Choose a JPG, PNG or WebP photo')
+    if (file.size > MAX_PHOTO_BYTES) return setError('The photo must be 5 MB or smaller')
+
+    setBusy(true)
+    setError('')
+    try {
+      const { data } = await authApi.uploadAvatar(file)
+      await save(data[0].url)
+      toast.show('Profile photo updated')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const remove = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      await save(null)
+      toast.show('Profile photo removed')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Section title="Profile photo">
+      <div className="flex flex-wrap items-center gap-5">
+        <Avatar user={user} />
+        <div className="flex flex-wrap gap-2">
+          <input
+            ref={input}
+            type="file"
+            accept={PHOTO_TYPES.join(',')}
+            className="sr-only"
+            onChange={upload}
+            aria-label="Choose a profile photo"
+            tabIndex={-1}
+          />
+          <Button type="button" variant="outline" loading={busy} onClick={() => input.current?.click()}>
+            {user.avatar ? 'Change photo' : 'Upload photo'}
+          </Button>
+          {user.avatar ? (
+            <Button type="button" variant="ghost" disabled={busy} onClick={remove}>
+              Remove
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      <p className="mt-3 text-xs text-muted">JPG, PNG or WebP, up to 5 MB.</p>
+      {error ? (
+        <p role="alert" className="mt-3 text-sm text-sale">
+          {error}
+        </p>
+      ) : null}
+    </Section>
+  )
+}
+
+function DetailsSection({ user, hasPassword, onSaved }) {
+  const toast = useToast()
+  const [values, setValues] = useState({ name: user.name, email: user.email || '', currentPassword: '' })
+  const [errors, setErrors] = useState({})
+  const [formError, setFormError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const emailChanged = values.email.trim().toLowerCase() !== (user.email || '')
+  const needsPassword = emailChanged && hasPassword
+
+  const field = (name) => ({
+    value: values[name],
+    error: errors[name],
+    onChange: (event) => {
+      setValues({ ...values, [name]: event.target.value })
+      if (errors[name]) setErrors({ ...errors, [name]: undefined })
+    },
+  })
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setFormError('')
+    const name = values.name.trim()
+    const email = values.email.trim()
+
+    const found = {}
+    if (name.length < 2) found.name = 'Enter your name (at least 2 characters)'
+    if (email ? !EMAIL.test(email) : user.email) found.email = 'Enter a valid email address'
+    if (needsPassword && !values.currentPassword) found.currentPassword = 'Enter your current password to change your email'
+    setErrors(found)
+    if (Object.keys(found).length) return
+
+    const body = {}
+    if (name !== user.name) body.name = name
+    if (emailChanged) {
+      body.email = email
+      if (needsPassword) body.currentPassword = values.currentPassword
+    }
+    if (!Object.keys(body).length) {
+      toast.show('Nothing to save')
+      return
+    }
+
+    setBusy(true)
+    try {
+      const { data } = await authApi.updateProfile(body)
+      onSaved(data.user)
+      setValues({ name: data.user.name, email: data.user.email || '', currentPassword: '' })
+      toast.show('Details saved')
+    } catch (error) {
+      const split = splitError(error)
+      setErrors(split.fieldErrors)
+      setFormError(split.formError)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Section title="Your details">
+      <form onSubmit={submit} noValidate className="space-y-5">
+        <FormError message={formError} />
+        <FormField id="profile-name" label="Full name" autoComplete="name" {...field('name')} />
+        <FormField
+          id="profile-email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          hint={user.email ? undefined : 'Add an email to get order updates and to sign in with a password'}
+          {...field('email')}
+        />
+        {needsPassword ? (
+          <FormField
+            id="profile-current-password"
+            label="Current password"
+            type="password"
+            autoComplete="current-password"
+            hint="Needed to change the email you sign in with"
+            {...field('currentPassword')}
+          />
+        ) : null}
+        <div>
+          <p className="block text-sm font-medium">Mobile number</p>
+          <p className="mt-1.5 text-sm text-ink-soft">
+            {user.phone ? (
+              <>
+                {formatPhone(user.phone)}
+                {user.phoneVerifiedAt ? <span className="ml-2 text-xs font-medium text-forest">Verified</span> : null}
+              </>
+            ) : (
+              'Not added. Sign in with your mobile number once to add it.'
+            )}
+          </p>
+        </div>
+        <Button type="submit" loading={busy}>
+          Save details
+        </Button>
+      </form>
+    </Section>
+  )
+}
+
+function PasswordSection({ hasPassword, onChanged }) {
+  const toast = useToast()
+  const [values, setValues] = useState({ currentPassword: '', newPassword: '', confirm: '' })
+  const [errors, setErrors] = useState({})
+  const [formError, setFormError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const field = (name) => ({
+    value: values[name],
+    error: errors[name],
+    onChange: (event) => {
+      setValues({ ...values, [name]: event.target.value })
+      if (errors[name]) setErrors({ ...errors, [name]: undefined })
+    },
+  })
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setFormError('')
+
+    const found = {}
+    if (hasPassword && !values.currentPassword) found.currentPassword = 'Enter your current password'
+    if (values.newPassword.length < 8) found.newPassword = 'Use at least 8 characters'
+    else if (hasPassword && values.newPassword === values.currentPassword)
+      found.newPassword = 'Choose a password different from the current one'
+    if (values.confirm !== values.newPassword) found.confirm = 'The passwords do not match'
+    setErrors(found)
+    if (Object.keys(found).length) return
+
+    setBusy(true)
+    try {
+      const body = hasPassword
+        ? { currentPassword: values.currentPassword, newPassword: values.newPassword }
+        : { newPassword: values.newPassword }
+      const { data } = await authApi.changePassword(body)
+      onChanged(data)
+      setValues({ currentPassword: '', newPassword: '', confirm: '' })
+      toast.show(hasPassword ? 'Password changed. Other devices are signed out.' : 'Password set')
+    } catch (error) {
+      const split = splitError(error)
+      setErrors(split.fieldErrors)
+      setFormError(split.formError)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Section
+      title={hasPassword ? 'Change password' : 'Set a password'}
+      description={
+        hasPassword
+          ? 'Changing it signs you out on every other device.'
+          : 'You sign in with a one-time code. Add a password to also sign in with your email.'
+      }
+    >
+      <form onSubmit={submit} noValidate className="space-y-5">
+        <FormError message={formError} />
+        {hasPassword ? (
+          <FormField
+            id="password-current"
+            label="Current password"
+            type="password"
+            autoComplete="current-password"
+            {...field('currentPassword')}
+          />
+        ) : null}
+        <FormField
+          id="password-new"
+          label="New password"
+          type="password"
+          autoComplete="new-password"
+          hint="At least 8 characters"
+          {...field('newPassword')}
+        />
+        <FormField
+          id="password-confirm"
+          label="Confirm new password"
+          type="password"
+          autoComplete="new-password"
+          {...field('confirm')}
+        />
+        <Button type="submit" loading={busy}>
+          {hasPassword ? 'Change password' : 'Set password'}
+        </Button>
+      </form>
+    </Section>
+  )
+}
+
+export default function ProfilePage() {
+  useDocumentTitle('Profile')
+  const { user, setUser, startSession } = useAuth()
+  // The fresh profile says whether the account has a password.
+  const profile = useQuery({ queryKey: ['me'], queryFn: () => authApi.profile().then((envelope) => envelope.data.user) })
+  const hasPassword = profile.data?.hasPassword ?? user.hasPassword ?? !user.phone
+
+  const saved = (next) => {
+    setUser(next)
+    profile.refetch()
+  }
+
+  return (
+    <div className="space-y-6">
+      <h2 className="text-2xl">Profile</h2>
+      <PhotoSection user={user} onSaved={saved} />
+      <DetailsSection key={`${user.name}|${user.email}`} user={user} hasPassword={hasPassword} onSaved={saved} />
+      <PasswordSection
+        hasPassword={hasPassword}
+        onChanged={(session) => {
+          startSession(session)
+          profile.refetch()
+        }}
+      />
+    </div>
+  )
+}

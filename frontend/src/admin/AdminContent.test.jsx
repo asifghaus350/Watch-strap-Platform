@@ -79,7 +79,7 @@ describe('PagesAdminPage', () => {
     expect(within(dialog).getByRole('heading', { name: 'Charges' })).toBeInTheDocument()
     expect(within(dialog).getByText('Free over ₹1,999.')).toBeInTheDocument()
 
-    await user.selectOptions(within(dialog).getByLabelText('Footer link'), 'policy')
+    await user.selectOptions(within(dialog).getByLabelText('Linked from'), 'policy')
     await user.selectOptions(within(dialog).getByLabelText('Status'), 'published')
     await user.click(within(dialog).getByRole('button', { name: 'Create page' }))
 

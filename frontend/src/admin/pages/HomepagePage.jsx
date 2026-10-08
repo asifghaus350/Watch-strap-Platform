@@ -19,6 +19,8 @@ const SECTION_INFO = {
   smartwatch_brands: ['Smartwatch brands', 'Apple, Garmin… smartwatch brands'],
   craft_story: ['Our story', 'A short paragraph about how the straps are made'],
   on_sale: ['On sale', 'Products with a sale price'],
+  reviews: ['Customer reviews', 'Store rating and the latest 4 and 5 star reviews'],
+  newsletter: ['Newsletter sign-up', 'An email box to join the newsletter'],
   trust: ['Trust promises', 'Warranty, delivery and fit promises'],
 }
 

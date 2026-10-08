@@ -131,6 +131,9 @@ UserSchema.methods.comparePassword = async function (candidatePassword) {
 UserSchema.methods.toJSON = function () {
   const user = this.toObject();
 
+  // Known only when the password was loaded: tells the profile page whether
+  // to ask for the current password or let a mobile-only account set one.
+  if (this.isSelected("password")) user.hasPassword = Boolean(this.password);
   delete user.password;
   delete user.tokenVersion;
   delete user.__v;

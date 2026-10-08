@@ -73,8 +73,8 @@ describe("store settings", () => {
 
     expect(res.status).toBe(200);
     const saved = res.body.data.homepageSections;
-    expect(saved.at(-1)).toMatchObject({ type: "strap_types", isVisible: false, title: "Shop by material", order: 8 });
-    expect(saved.map((section) => section.order)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(saved.at(-1)).toMatchObject({ type: "strap_types", isVisible: false, title: "Shop by material", order: 10 });
+    expect(saved.map((section) => section.order)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(saved.find((section) => section.type === "best_sellers").limit).toBe(4);
   });
 

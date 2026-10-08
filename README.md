@@ -33,7 +33,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Run the store without code changes.** Admins set the store name, contact details, delivery charges, the announcement bar and the new-arrival window, and choose the order, visibility and headings of the homepage sections. Checkout prices delivery from these settings.
 - **Activity log.** Every change an admin makes is recorded in plain words, for example "Moved order WS-261005-0001 to shipped" or "Changed stock of HFL-20-TAN by +25 (Supplier delivery)". The log stores the names of changed fields, never their values, so passwords cannot end up in it.
 - **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
-- **Tested.** 378 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 171 frontend tests; and a 164-request Postman collection covers the same API.
+- **Tested.** 396 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 183 frontend tests; and a 166-request Postman collection covers the same API.
 
 ## 📸 Screenshots
 
@@ -74,7 +74,7 @@ Extra milestones M8–M10 add account and shopping extras and the launch; see th
 | Backend | Node.js, Express 5, MongoDB, Mongoose 9 |
 | Auth & security | JWT, bcryptjs, Helmet, CORS, express-rate-limit |
 | Validation | express-validator |
-| Uploads | Multer (local disk storage) |
+| Uploads | Multer; local disk, or Cloudinary when `CLOUDINARY_URL` is set |
 | Frontend | React 19, Vite, Tailwind CSS 4, React Router, TanStack Query, Axios |
 | Testing | Jest, Supertest, mongodb-memory-server (backend); Vitest, Testing Library (frontend) |
 
@@ -235,7 +235,7 @@ Sign in as the admin and you land on **http://localhost:5173/admin** (staff also
 ### Postman
 
 Import the collection [`docs/postman/Watch-Strap-Platform.postman_collection.json`](docs/postman/Watch-Strap-Platform.postman_collection.json) and the environment [`Watch-Strap-Platform.postman_environment.json`](docs/postman/Watch-Strap-Platform.postman_environment.json), then pick the **Watch Strap Platform (local)** environment.
-- It has one folder per module (21 folders, 164 requests).
+- It has one folder per module (21 folders, 166 requests).
 - Every request has a saved example response.
 - Run **Auth → Login as admin** and **Login as customer** first. Tokens and ids are saved into collection variables automatically, so the folders can be run top to bottom.
 - The environment only sets `baseUrl`. Change it there if your API is not on port 5000.
@@ -264,6 +264,8 @@ After changing endpoints:
 | `CLIENT_URL` | `http://localhost:5173` (several allowed, comma-separated). In development any `http://localhost:<port>` is also allowed, so Vite moving to 5174 still works | no |
 | `UPLOAD_DIR` | folder for uploaded images (default `backend/uploads`) | no |
 | `PUBLIC_BASE_URL` | base of returned image URLs behind a proxy or CDN | no |
+| `CLOUDINARY_URL` | `cloudinary://<api_key>:<api_secret>@<cloud_name>` from the Cloudinary dashboard. When set, uploads go to Cloudinary instead of the disk | no |
+| `CLOUDINARY_FOLDER` | Cloudinary folder for uploads (default `watch-strap`) | no |
 | `SMS_PROVIDER` | not used yet. Sign-in by mobile number works in development (the code is printed in the API terminal and shown in the sign-in box) and is refused in production until an SMS provider is connected in `modules/auth/sms.js` | no |
 
 The server refuses to start when a required variable is missing.
@@ -298,7 +300,8 @@ Base URL: `/api`. Write routes marked **admin** need an admin JWT (`Authorizatio
 | Watches | `GET /watch-brands` · `GET /watch-brands/:id/series` · `GET /watch-series/:id/models` · `GET /watch-models?seriesId=` · `GET /watch-models/:id/sizes` · `GET /lug-widths`. Create with `POST /watch-brands`, `POST /watch-brands/:id/series`, `POST /watch-models`, `POST /watch-models/:id/sizes` and `POST /lug-widths`; each level also has `GET /:id`, `PUT /:id` and `PATCH /:id/status` (writes admin) |
 | Find My Strap | `GET /compatibility/search` |
 | Compatibility (admin) | `GET /compatibility/mappings` · `POST` · `POST /bulk` · `GET /:id` · `PUT /:id` · `DELETE /:id` (deactivates) |
-| Uploads (admin) | `POST /uploads` (multipart field `images`: 1–10 jpg/png/webp files, 5 MB each) |
+| Uploads | `POST /uploads` (admin; multipart field `images`: 1–10 jpg/png/webp files, 5 MB each) · `POST /uploads/avatar` (signed in, one photo) |
+| Newsletter | `POST /newsletter/subscribe` (public) |
 | Addresses (customer) | `GET /addresses` · `POST` · `GET /:id` · `PUT /:id` · `PATCH /:id/default` · `DELETE /:id` |
 | Cart | `POST /cart/preview` (guest, public) · `GET /cart` · `POST /cart/items` · `PUT /cart/items/:variantId` · `DELETE /cart/items/:variantId` · `DELETE /cart` · `POST /cart/merge` |
 | Wishlist (customer) | `GET /wishlist` · `POST /wishlist/:productId` · `DELETE /wishlist/:productId` |
@@ -307,7 +310,7 @@ Base URL: `/api`. Write routes marked **admin** need an admin JWT (`Authorizatio
 | Orders | `POST /orders/quote` · `POST /orders` (`Idempotency-Key` header) · `GET /orders` (own; admins see all, with `status`, `paymentStatus`, `paymentMethod`, `search` by order number or customer, `from`/`to`, `sort`, and per-status counts) · `GET /orders/:id` · `PATCH /orders/:id/cancel` · `PATCH /orders/:id/status` (admin) |
 | Payments (customer) | `POST /payments/create` · `POST /payments/verify` · `GET /payments/:id` |
 | Inventory (admin) | `GET /inventory?lowStock=true&search=` · `POST /inventory/adjust` · `GET /inventory/:variantId/history` |
-| Reviews | `GET /products/:id/reviews?sort=newest\|highest\|lowest&rating=` (public, approved only, with the stars breakdown) · `POST /reviews` · `GET /reviews/mine` · `PUT /reviews/:id` (customer) · `POST /uploads/reviews` (customer, up to 3 photos) · `GET /reviews?status=pending` · `PATCH /reviews/:id/status` (admin) |
+| Reviews | `GET /products/:id/reviews?sort=newest\|highest\|lowest&rating=` (public, approved only, with the stars breakdown) · `POST /reviews` · `GET /reviews/highlights` (public, homepage) · `GET /reviews/mine` · `PUT /reviews/:id` (customer) · `POST /uploads/reviews` (customer, up to 3 photos) · `GET /reviews?status=pending` · `PATCH /reviews/:id/status` (admin) |
 | Content | `GET /pages` · `GET /pages/slug/:slug` · `GET /blog?tag=&search=` · `GET /blog/tags` · `GET /blog/slug/:slug` · `GET /faqs` (public; admins add `?includeDrafts=true` or `?includeInactive=true`) · `POST`, `PUT /:id`, `PATCH /:id/status` on `/pages`, `/blog` and `/faqs` (admin) |
 | Store settings | `GET /settings` (public) · `PUT /settings` (admin, partial; `homepageSections` is the full list in order) |
 | Activity log (admin) | `GET /admin/activity?entityType=&entityId=&actorId=&search=&from=&to=` |
@@ -355,7 +358,7 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 - **Signing out does not revoke the token on the server.** JWTs are stateless, so a copied token stays valid until it expires (7 days by default). Changing the password or deactivating the account does revoke every token. "Log out everywhere" is planned for M8.
 - **No emails or SMS.** Order updates appear in My orders only. There is no password reset by email yet (M8).
 - **Mobile number sign-in needs an SMS provider before launch.** The account menu's "Login / Sign up" sends a 6-digit code to a mobile number. No SMS is sent yet: in development the code is printed in the API terminal and shown under the code box, and production refuses mobile sign-in (503) until a provider such as MSG91 is connected. In India this also needs a DLT-registered sender ID and message template. Accounts made by mobile number have no email or password; email sign-in keeps working for everyone else.
-- **Images are stored on the server's disk** (`backend/uploads`), not in a CDN such as Cloudinary. A deployment needs a persistent disk, or `UPLOAD_DIR` pointed at one.
+- **Images are stored on the server's disk by default** (`backend/uploads`). Set `CLOUDINARY_URL` to store new uploads on Cloudinary instead (tested with a mocked Cloudinary; try one real upload after adding the key). Images already on disk are not moved.
 - **No guest checkout.** Guests can fill a cart, but must sign in to check out. Their cart moves into their account when they sign in.
 - **India only.** Prices are in INR, addresses must be Indian (6-digit PIN code, 10-digit mobile), and GST is included in prices with no separate tax line.
 - **Shipping is a flat rule:** free above a threshold, otherwise one fee (both set in Store settings, ₹1,999 and ₹99 by default). There is no courier integration; the admin types tracking notes by hand.
@@ -387,7 +390,7 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 | [API reference](docs/API.md) | Every endpoint with its access, parameters, limits and errors |
 | [Database notes](docs/DATABASE.md) | Collections, fields, relationships and indexes |
 | [QA report](docs/QA_REPORT.md) | The acceptance checklist, how each item was tested, and bugs fixed |
-| [Postman collection](docs/postman/) | 164 requests in 21 folders, with an environment and example responses |
+| [Postman collection](docs/postman/) | 166 requests in 21 folders, with an environment and example responses |
 
 ## 👤 Author
 

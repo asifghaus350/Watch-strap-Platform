@@ -288,18 +288,23 @@ Returns `data: { user }` for the caller.
 
 **Access:** Signed in.
 
-Updates the caller's own name and/or avatar. Email and role cannot be changed here.
+Updates the caller's own name, email and/or avatar. The role cannot be changed here. `GET /auth/profile` and this route return `user.hasPassword`, so the profile page knows whether to ask for the current password.
 
 | Name | In | Type | Required | Notes |
 |---|---|---|---|---|
 | name | body | string | no | 2 to 100 characters |
-| avatar | body | string or null | no | Image URL. `null` clears it |
+| email | body | string | no | Lowercased. An account with a password must also send `currentPassword`; a mobile-only account can add an email without one |
+| currentPassword | body | string | with a new email | Only when the account has a password |
+| avatar | body | string or null | no | Image URL (up to 500 characters), for example from `POST /uploads/avatar`. `null` clears it |
 
 **Response:** `data: { user }`.
 
 | Error | Status |
 |---|---|
 | `At least one profile field must be provided` | 400 |
+| `Enter your current password to change your email` | 400 |
+| `Current password is incorrect` | 401 |
+| `An account with this email already exists` | 409 |
 
 ### PUT /auth/change-password
 
@@ -309,7 +314,7 @@ Changes the password. This logs out every other session because `tokenVersion` i
 
 | Name | In | Type | Required | Notes |
 |---|---|---|---|---|
-| currentPassword | body | string | yes | |
+| currentPassword | body | string | when the account has a password | A mobile-only account sets its first password without it |
 | newPassword | body | string | yes | At least 8 characters. Must differ from `currentPassword` |
 
 **Response:** `data: { user, token }`. Store the new token, because the old one stops working.
@@ -317,8 +322,8 @@ Changes the password. This logs out every other session because `tokenVersion` i
 | Error | Status |
 |---|---|
 | Validation, including `New password must be different from current password` | 400 |
+| `Current password is required` | 400 |
 | `Current password is incorrect` | 401 |
-| `This account signs in with a mobile number and has no password to change` | 400 |
 
 ---
 
@@ -1307,6 +1312,16 @@ Uploads product or variant images.
 
 Uploads review photos. It works the same way as `POST /uploads`, but takes **at most 3 files**. More files, or a wrong field name, give `400 Add up to 3 photos to a review`. Put the returned `url` values in the review's `images`.
 
+### POST /uploads/avatar
+
+**Access:** Signed in.
+
+Uploads one profile photo, checked the same way. More than one file gives `400 Choose one photo for your profile`. Save the returned `url` with `PUT /auth/profile` `{ avatar }`.
+
+### Where images are stored
+
+On the server's disk (`UPLOAD_DIR`, served under `/uploads`) by default. When `CLOUDINARY_URL` (`cloudinary://<api_key>:<api_secret>@<cloud_name>`) is set, every upload goes to Cloudinary instead, in the folder `CLOUDINARY_FOLDER/YYYY/MM` (default `watch-strap`); `url` is then Cloudinary's https address and `path` its public id. A malformed `CLOUDINARY_URL` stops the server at start. If Cloudinary refuses or cannot be reached, the upload answers `502`.
+
 ---
 
 ## Cart
@@ -1943,6 +1958,12 @@ Errors: `400 Invalid variantId`, `404 Variant not found`.
 - A product's `ratingAvg` (rounded to 1 decimal) and `ratingCount` come from approved reviews only. They are recalculated on every moderation change, and when an approved review is edited.
 - Public reviews show the author as first name plus initial (for example `Asha R.`) and `verified: true`.
 
+### GET /reviews/highlights
+
+**Access:** Public. For the homepage "What customers say" section.
+
+`?limit=` 1 to 6 (default 3). Returns `data: { summary: { count, average }, items }`: the store-wide count and average of **approved** reviews, and the latest approved 4 and 5 star reviews of active products, each with `rating, title, content, createdAt, author, product: { name, slug }, verified`.
+
 Review statuses:
 
 | Status | Meaning |
@@ -2194,7 +2215,7 @@ Pages and posts have `status`: `draft` (admins only), `published` (live) or `arc
 | `GET /pages` | Public (optional auth) | Published pages: `title, slug, summary, placement, sortOrder, status, publishedAt, updatedAt` (no body). Admins with `?includeDrafts=true` get every page, filtered by `status` and `search` (title or address) |
 | `GET /pages/slug/:slug` | Public (optional auth) | A published page with its body. Admins also get drafts and archived pages (preview). Otherwise 404 |
 | `GET /pages/:id` | Admin | |
-| `POST /pages` | Admin | `title` (1-120), `slug`, `summary` (up to 200), `body` (up to 20,000), `status` (default `draft`), `placement` (`help` \| `policy` \| `hidden`, default `hidden`), `sortOrder` (0-1000) |
+| `POST /pages` | Admin | `title` (1-120), `slug`, `summary` (up to 200), `body` (up to 20,000), `status` (default `draft`), `placement` (`help` \| `policy` \| `guide` \| `hidden`, default `hidden`; `guide` pages are listed as "Brand guides" in the Watch brands menu), `sortOrder` (0-1000) |
 | `PUT /pages/:id` | Admin | Partial |
 | `PATCH /pages/:id/status` | Admin | `{ status }` |
 
@@ -2343,6 +2364,27 @@ The store's own settings live in one document. Anything an admin has not saved y
 |---|---|
 | Any rule above, with `errors` naming the field (for example `homepageSections[0].limit`) | 400 |
 | No token / customer token | 401 / 403 |
+
+---
+
+## Newsletter
+
+### POST /newsletter/subscribe
+
+**Access:** Public. Form rate limit (20 requests / 15 min per IP, ten times more in development).
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| email | body | string | yes | Lowercased |
+| source | body | string | no | `homepage` (default), `footer` or `other` |
+
+| Result | Status | Message | `data.status` |
+|---|---|---|---|
+| New subscriber | 201 | `Thanks for subscribing` | `subscribed` |
+| Already subscribed | 200 | `You are already subscribed` | `already_subscribed` |
+| Had unsubscribed | 200 | `Welcome back, you are subscribed again` | `resubscribed` |
+
+The admin subscriber list and unsubscribe links come with the newsletter feature (backlog B7).
 
 ---
 

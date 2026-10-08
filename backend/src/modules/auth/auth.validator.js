@@ -60,14 +60,26 @@ const updateProfileRules = [
     .optional({ values: "null" })
     .isString()
     .withMessage("Avatar must be a string")
-    .trim(),
+    .trim()
+    .isLength({ max: 500 })
+    .withMessage("Avatar URL is too long"),
+  body("email")
+    .optional()
+    .isString()
+    .withMessage("Email must be a string")
+    .bail()
+    .trim()
+    .toLowerCase()
+    .isEmail()
+    .withMessage("Please provide a valid email address"),
+  // Needed to change the email of an account that has a password.
+  body("currentPassword").optional().isString().withMessage("Current password must be a string"),
 ];
 
 const changePasswordRules = [
+  // Not needed when the account has no password yet (made by mobile number).
   body("currentPassword")
-    .exists()
-    .withMessage("Current password is required")
-    .bail()
+    .optional()
     .isString()
     .withMessage("Current password must be a string"),
   passwordRule("newPassword", "New password").custom((value, { req }) => {

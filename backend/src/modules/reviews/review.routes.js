@@ -71,6 +71,16 @@ router.post("/", authenticate, validate(createRules), async (req, res) => {
 });
 
 // GET /api/reviews/mine — the customer's own reviews and their status
+// GET /api/reviews/highlights?limit= — store rating and the latest good reviews (public)
+router.get(
+  "/highlights",
+  validate([query("limit").optional().isInt({ min: 1, max: 6 }).withMessage("limit must be between 1 and 6").toInt()]),
+  async (req, res) => {
+    const data = await reviewService.storeHighlights({ limit: req.query.limit || 3 });
+    sendSuccess(res, { message: "Review highlights retrieved successfully", data });
+  }
+);
+
 router.get("/mine", authenticate, async (req, res) => {
   const data = await reviewService.listMyReviews(req.user.userId);
   sendSuccess(res, { message: "Your reviews", data });

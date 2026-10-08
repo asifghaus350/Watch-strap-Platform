@@ -36,7 +36,18 @@ const authLimiter = rateLimit({
   ),
 });
 
+/** Applied to public forms such as the newsletter sign-up. */
+const formLimiter = rateLimit({
+  windowMs: FIFTEEN_MINUTES,
+  limit: 20 * multiplier,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  skip: () => isTest,
+  message: limitResponse("Too many requests, please try again in 15 minutes"),
+});
+
 module.exports = {
   globalLimiter,
   authLimiter,
+  formLimiter,
 };

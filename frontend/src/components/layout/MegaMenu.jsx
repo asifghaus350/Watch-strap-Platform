@@ -99,8 +99,18 @@ export default function MegaMenu({ sections }) {
           className="absolute inset-x-0 top-full z-40 border-y border-line bg-surface shadow-lg shadow-ink/5"
         >
           <div className="container-page py-8">
-            <p className="mb-4 font-display text-lg">{open.label}</p>
-            <MenuLinks links={open.links} onNavigate={() => setOpenKey(null)} />
+            <div className={open.extra ? 'grid gap-10 lg:grid-cols-[1fr_16rem]' : ''}>
+              <div>
+                <p className="mb-4 font-display text-lg">{open.label}</p>
+                <MenuLinks links={open.links} onNavigate={() => setOpenKey(null)} />
+              </div>
+              {open.extra ? (
+                <div className="border-l border-line pl-8">
+                  <p className="mb-4 font-display text-lg">{open.extra.title}</p>
+                  <MenuLinks links={open.extra.links} onNavigate={() => setOpenKey(null)} columns={false} />
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
       ) : null}

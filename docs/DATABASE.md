@@ -124,7 +124,7 @@ A customer or admin account.
 
 - `pre("save")` hashes `password` with bcrypt at cost 12, but only when the password was modified, so a hash is never hashed again.
 - `comparePassword(candidate)` uses `bcrypt.compare`, and returns `false` for an account without a password (mobile-only accounts cannot use email sign-in, and `change-password` answers 400 for them).
-- `toJSON()` removes `password`, `tokenVersion` and `__v`.
+- `toJSON()` removes `password`, `tokenVersion` and `__v`. When the password was loaded (`select("+password")`), it adds `hasPassword: true | false` instead, which the profile page uses.
 - `tokenVersion` goes up when the password changes (`auth.service.js` `changePassword`) and when an admin deactivates the account (`user.service.js` `updateUserStatus`). `middleware/auth.js` rejects a token whose `tv` no longer matches, and also rejects inactive users.
 - Registration always sets `role: "customer"`. An admin cannot remove their own admin role or deactivate their own account.
 
@@ -747,6 +747,23 @@ The schema sets `versionKey: false` and has no timestamps.
 
 ---
 
+## Subscriber
+
+A newsletter subscriber (`modules/newsletter`).
+
+| Field | Type | Notes |
+|---|---|---|
+| `email` | String | Required, unique, lowercase, trimmed. |
+| `status` | String | `subscribed` (default) or `unsubscribed`. Signing up again reuses the document. |
+| `source` | String | `homepage` (default), `footer` or `other`: which form was used. |
+| `subscribedAt` | Date | Set on each sign-up. |
+| `unsubscribedAt` | Date | Default `null`. |
+| `createdAt`, `updatedAt` | Date | From `timestamps`. |
+
+**Indexes:** `{ email: 1 }` unique; `{ status: 1, subscribedAt: -1 }` for the admin list (B7).
+
+---
+
 ## OtpCode
 
 A one-time sign-in code sent to a mobile number (`modules/auth/otp.service.js`).
@@ -783,7 +800,7 @@ A content page: About us, a guide or a policy.
 | `summary` | String | Up to 200. |
 | `body` | String | Required, up to 20,000. Light formatting (see the API reference). |
 | `status` | String | `draft` (default), `published`, `archived`. |
-| `placement` | String | `help`, `policy`, `hidden` (default). The footer link. |
+| `placement` | String | `help`, `policy`, `guide`, `hidden` (default). Where it is linked: the footer's help column, the footer's policies, the "Brand guides" list in the Watch brands menu, or nowhere. |
 | `sortOrder` | Number | 0 to 1000. |
 | `publishedAt` | Date | Set on the first publish. |
 | `updatedBy` | ObjectId -> `User` | |

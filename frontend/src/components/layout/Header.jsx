@@ -70,6 +70,7 @@ const ACCOUNT_LINKS = [
   ['My orders', '/account/orders'],
   ['Wishlist', '/account/wishlist'],
   ['Addresses', '/account/addresses'],
+  ['Profile', '/account/profile'],
 ]
 
 /** The account menu: sign-in for guests, account links once signed in. */

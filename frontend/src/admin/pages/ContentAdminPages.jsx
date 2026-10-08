@@ -202,16 +202,17 @@ function PageForm({ page, onSaved, onCancel }) {
       <div className="grid gap-4 sm:grid-cols-3">
         <SelectField
           id="pagePlacement"
-          label="Footer link"
+          label="Linked from"
           value={values.placement}
           onChange={(event) => set('placement', event.target.value)}
           options={[
             { value: 'help', label: 'Help column' },
             { value: 'policy', label: 'Policies (bottom bar)' },
+            { value: 'guide', label: 'Brand guides (Watch brands menu)' },
             { value: 'hidden', label: 'Not linked' },
           ]}
         />
-        <TextField id="pageOrder" label="Order in footer" inputMode="numeric" {...text('sortOrder')} />
+        <TextField id="pageOrder" label="Order in its list" inputMode="numeric" {...text('sortOrder')} />
         <SelectField id="pageStatus" label="Status" value={values.status} onChange={(event) => set('status', event.target.value)} options={STATUS_OPTIONS} />
       </div>
       <FormButtons onCancel={onCancel} saving={form.saving} label={page ? 'Save page' : 'Create page'} />
@@ -255,7 +256,7 @@ export function PagesAdminPage() {
     {
       key: 'placement',
       header: 'Footer',
-      render: (row) => <span className="text-sm text-ink-soft">{{ help: 'Help', policy: 'Policies', hidden: '—' }[row.placement]}</span>,
+      render: (row) => <span className="text-sm text-ink-soft">{{ help: 'Help', policy: 'Policies', guide: 'Brand guides', hidden: '—' }[row.placement]}</span>,
     },
     { key: 'status', header: 'Status', render: (row) => <StatusBadge status={row.status} /> },
     { key: 'updated', header: 'Updated', render: (row) => <span className="text-xs text-muted">{formatDateTime(row.updatedAt)}</span> },

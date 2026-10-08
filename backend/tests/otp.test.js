@@ -173,17 +173,16 @@ describe("accounts with a mobile number", () => {
     expect(res.status).toBe(401);
   });
 
-  it("explains that a phone-only account has no password to change", async () => {
+  it("lets a phone-only account set a first password without a current one", async () => {
     const user = await User.create({ name: "Phone Only", phone: "9000000004" });
     const { generateToken } = require("../src/utils/jwt");
 
     const res = await api()
       .put("/api/auth/change-password")
       .set(bearer(generateToken(user)))
-      .send({ currentPassword: "Whatever123", newPassword: "NewPassword123" });
+      .send({ newPassword: "NewPassword123" });
 
-    expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/signs in with a mobile number/);
+    expect(res.status).toBe(200);
   });
 
   it("can be found by mobile number in the admin customer search", async () => {
