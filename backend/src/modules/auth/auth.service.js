@@ -103,6 +103,9 @@ const updateProfile = async (userId, { name, avatar }) => {
 const changePassword = async (userId, { currentPassword, newPassword }) => {
   const user = await getActiveUser(userId, { withPassword: true });
 
+  if (!user.password) {
+    throw new AppError("This account signs in with a mobile number and has no password to change", 400);
+  }
   if (!(await user.comparePassword(currentPassword))) {
     throw new AppError("Current password is incorrect", 401);
   }

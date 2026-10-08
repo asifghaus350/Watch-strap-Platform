@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 
 import { useAuth } from '../context/AuthContext'
+import { accountContact } from '../utils/format'
 
 const LINKS = [
   { to: '/account', label: 'Overview', end: true },
@@ -15,7 +16,7 @@ export default function AccountLayout() {
 
   return (
     <div className="container-page py-10">
-      <p className="text-sm text-muted">Signed in as {user.email}</p>
+      <p className="text-sm text-muted">Signed in as {accountContact(user)}</p>
       <h1 className="mt-1 text-3xl sm:text-4xl">My account</h1>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[14rem_1fr]">

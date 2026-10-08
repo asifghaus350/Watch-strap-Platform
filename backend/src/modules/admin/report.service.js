@@ -108,6 +108,7 @@ const CSV_COLUMNS = [
   ["Order number", (order) => order.orderNumber],
   ["Customer", (order) => order.userId?.name],
   ["Email", (order) => order.userId?.email],
+  ["Mobile", (order) => order.userId?.phone],
   ["Status", (order) => order.orderStatus],
   ["Payment method", (order) => order.paymentMethod],
   ["Payment status", (order) => order.paymentStatus],
@@ -136,7 +137,7 @@ const getSalesCsv = async (query, now) => {
   const orders = await Order.find({ createdAt: { $gte: range.start, $lt: range.end } })
     .sort({ createdAt: 1, _id: 1 })
     .select("orderNumber createdAt orderStatus paymentMethod paymentStatus items.quantity items.isGift subtotal promotionDiscount discount couponCode shippingFee total userId")
-    .populate({ path: "userId", select: "name email" })
+    .populate({ path: "userId", select: "name email phone" })
     .lean();
 
   const lines = [CSV_COLUMNS.map(([header]) => csvCell(header)).join(",")];

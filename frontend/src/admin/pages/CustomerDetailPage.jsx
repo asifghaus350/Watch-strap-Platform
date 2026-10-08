@@ -7,7 +7,7 @@ import { Badge, Button, ErrorState, Skeleton } from '../../components/common/ui'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
-import { formatPrice } from '../../utils/format'
+import { formatPhone, formatPrice } from '../../utils/format'
 import { ORDER_STATUS, PAYMENT_METHOD, formatDate, formatDateTime } from '../../utils/orders'
 import DataTable from '../components/DataTable'
 import { ConfirmDialog, Modal } from '../components/Modal'
@@ -78,7 +78,7 @@ export default function CustomerDetailPage() {
   }
 
   const user = account.data
-  const isSelf = me?._id === user._id || me?.email === user.email
+  const isSelf = me?._id === user._id
 
   const refresh = (next) => {
     queryClient.setQueryData(['admin', 'user', id], next)
@@ -104,10 +104,23 @@ export default function CustomerDetailPage() {
         }
         description={
           <>
-            <a href={`mailto:${user.email}`} className="underline-offset-2 hover:underline">
-              {user.email}
-            </a>{' '}
-            · Joined {formatDate(user.createdAt)}
+            {user.email ? (
+              <>
+                <a href={`mailto:${user.email}`} className="underline-offset-2 hover:underline">
+                  {user.email}
+                </a>{' '}
+                ·{' '}
+              </>
+            ) : null}
+            {user.phone ? (
+              <>
+                <a href={`tel:+91${user.phone}`} className="underline-offset-2 hover:underline">
+                  {formatPhone(user.phone)}
+                </a>{' '}
+                ·{' '}
+              </>
+            ) : null}
+            Joined {formatDate(user.createdAt)}
             {user.lastLoginAt ? ` · Last signed in ${formatDateTime(user.lastLoginAt)}` : ''}
           </>
         }

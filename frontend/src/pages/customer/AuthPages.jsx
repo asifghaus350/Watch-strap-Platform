@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 
+import PhoneLogin from '../../components/auth/PhoneLogin'
 import FormField from '../../components/common/FormField'
 import { Button } from '../../components/common/ui'
 import { useSettings } from '../../hooks/useSettings'
@@ -76,6 +77,7 @@ export function LoginPage() {
   const { login, isAuthenticated, user } = useAuth()
   const navigate = useNavigate()
   const redirectTo = useRedirectTarget()
+  const [method, setMethod] = useState('email')
 
   const form = useAuthForm({ email: '', password: '' }, validateLogin, async (values) => {
     const signedIn = await login({ email: values.email.trim(), password: values.password })
@@ -98,18 +100,38 @@ export function LoginPage() {
         </>
       }
     >
-      <form onSubmit={form.onSubmit} noValidate className="space-y-5">
-        {form.formError ? (
-          <p role="alert" className="rounded-lg bg-sale/10 px-4 py-3 text-sm text-sale">
-            {form.formError}
-          </p>
-        ) : null}
-        <FormField id="email" label="Email" type="email" autoComplete="email" {...form.field('email')} />
-        <FormField id="password" label="Password" type="password" autoComplete="current-password" {...form.field('password')} />
-        <Button type="submit" size="lg" className="w-full" loading={form.submitting}>
-          Sign in
-        </Button>
-      </form>
+      <div role="group" aria-label="Sign in with" className="mb-6 grid grid-cols-2 gap-1 rounded-full bg-sand p-1 text-sm">
+        {[
+          ['email', 'Email'],
+          ['phone', 'Mobile number'],
+        ].map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={method === value}
+            onClick={() => setMethod(value)}
+            className={`rounded-full px-3 py-2 font-medium ${method === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft hover:text-ink'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {method === 'phone' ? (
+        <PhoneLogin idPrefix="login-otp" onSignedIn={(signedIn) => navigate(homeFor(signedIn, redirectTo), { replace: true })} />
+      ) : (
+        <form onSubmit={form.onSubmit} noValidate className="space-y-5">
+          {form.formError ? (
+            <p role="alert" className="rounded-lg bg-sale/10 px-4 py-3 text-sm text-sale">
+              {form.formError}
+            </p>
+          ) : null}
+          <FormField id="email" label="Email" type="email" autoComplete="email" {...form.field('email')} />
+          <FormField id="password" label="Password" type="password" autoComplete="current-password" {...form.field('password')} />
+          <Button type="submit" size="lg" className="w-full" loading={form.submitting}>
+            Sign in
+          </Button>
+        </form>
+      )}
     </AuthCard>
   )
 }

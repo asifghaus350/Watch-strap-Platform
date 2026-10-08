@@ -105,7 +105,7 @@ Limits are counted per client IP over a fixed 15-minute window. They are switche
 | Limiter | Applies to | Production | Development | 429 message |
 |---|---|---|---|---|
 | Global | Every `/api/*` route except `GET /api/health` (registered before the limiter) | 300 requests / 15 min | 3000 | `Too many requests, please try again later` |
-| Auth | `POST /auth/register` and `POST /auth/login`, with one shared counter | 10 requests / 15 min | 100 | `Too many authentication attempts, please try again in 15 minutes` |
+| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/otp/request` and `POST /auth/otp/verify`, with one shared counter | 10 requests / 15 min | 100 | `Too many authentication attempts, please try again in 15 minutes` |
 
 ### Deactivation instead of deletion and `includeInactive`
 
@@ -218,6 +218,60 @@ Signs in with email and password and records `lastLoginAt`.
 | `Invalid email or password` (same message for an unknown email) | 401 |
 | `Your account is inactive` | 401 |
 
+### POST /auth/otp/request
+
+**Access:** Public. Auth rate limit.
+
+Sends a 6-digit sign-in code to a mobile number. The reply is the same whether or not an account uses the number. No SMS provider is connected yet: in development the code is printed in the API terminal and returned as `devCode` (also in tests); in production the endpoint answers 503 until a provider is added in `modules/auth/sms.js`.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| phone | body | string | yes | 10-digit Indian mobile. `+91`, `91`, a leading `0`, spaces and hyphens are removed first |
+
+```json
+{ "phone": "98450 12345" }
+```
+
+```json
+{
+  "success": true,
+  "message": "We sent a 6-digit code to +91 9845012345",
+  "data": { "phone": "9845012345", "expiresIn": 300, "resendIn": 30, "devCode": "482913" }
+}
+```
+
+| Error | Status |
+|---|---|
+| Validation (`Enter a valid 10-digit mobile number`) | 400 |
+| `Please wait N seconds before asking for a new code` (30 seconds between codes) | 429 |
+| `Too many codes asked for this number. Please try again in an hour.` (5 an hour) | 429 |
+| `Sign-in by mobile number is not available yet. Please use your email.` (production without SMS) | 503 |
+
+### POST /auth/otp/verify
+
+**Access:** Public. Auth rate limit.
+
+Checks the latest code sent to the number. An existing account is signed in. A new number needs a `name`: without one the reply is `200` with `data: { needsName: true }` and the code stays valid, so the app asks for the name and sends the same code again. With a name, a customer account is created (no email, no password).
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| phone | body | string | yes | As above |
+| code | body | string | yes | 6 digits |
+| name | body | string | no | 2 to 100 characters. Needed only for a new number; ignored otherwise |
+
+```json
+{ "phone": "9845012345", "code": "482913", "name": "Meera Iyer" }
+```
+
+**Response 200** (`Login successful`) or **201** (`Account created successfully`): `data: { user, token, created }`. **Response 200** `Tell us your name to create your account`: `data: { needsName: true }`.
+
+| Error | Status |
+|---|---|
+| `This code has expired. Ask for a new one.` (also for a used or missing code) | 400 |
+| `That code is not right. N tries left.` | 400 |
+| `Too many wrong tries. Ask for a new code.` (after 5) | 429 |
+| `Your account is inactive` | 401 |
+
 ### POST /auth/logout
 
 **Access:** Signed in.
@@ -264,6 +318,7 @@ Changes the password. This logs out every other session because `tokenVersion` i
 |---|---|
 | Validation, including `New password must be different from current password` | 400 |
 | `Current password is incorrect` | 401 |
+| `This account signs in with a mobile number and has no password to change` | 400 |
 
 ---
 

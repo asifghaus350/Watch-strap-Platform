@@ -2,6 +2,8 @@ const express = require("express");
 
 const authController = require("./auth.controller");
 const {
+  requestOtpRules,
+  verifyOtpRules,
   registerRules,
   loginRules,
   updateProfileRules,
@@ -18,6 +20,13 @@ router.post("/register", authLimiter, validate(registerRules), authController.re
 
 // POST /api/auth/login — public
 router.post("/login", authLimiter, validate(loginRules), authController.login);
+
+// POST /api/auth/otp/request — { phone }: sends a 6-digit sign-in code
+router.post("/otp/request", authLimiter, validate(requestOtpRules), authController.requestOtp);
+
+// POST /api/auth/otp/verify — { phone, code, name? }: signs in, or creates
+// a customer account for a new number (name required then)
+router.post("/otp/verify", authLimiter, validate(verifyOtpRules), authController.verifyOtp);
 
 // POST /api/auth/logout — client discards its token
 router.post("/logout", authenticate, authController.logout);

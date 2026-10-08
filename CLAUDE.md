@@ -27,7 +27,7 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
     - `admin/components/` DataTable, fields, PageHeader and StatusPill.
     - `admin/hooks/useListParams` (filters kept in the URL).
   - Watch phone width (390px): content inside a `sr-only` element must not widen the page.
-- Tests: `cd backend && npm test` (359 tests) · `cd frontend && npm test && npm run lint` (166 tests). The Postman collection is built by `docs/postman/build-collection.js` (162 requests, run with newman; refresh its examples with `record-examples.js`).
+- Tests: `cd backend && npm test` (378 tests) · `cd frontend && npm test && npm run lint` (171 tests). The Postman collection is built by `docs/postman/build-collection.js` (164 requests, run with newman; refresh its examples with `record-examples.js`).
 - Demo logins after seeding: `admin@watchstrap.local / Admin@12345`, `asha@example.com / Customer@123`, `rahul@example.com / Customer@123`.
 
 ## Where the project is (2026-10-07)
@@ -57,5 +57,6 @@ Everything still to build, fix or decide is listed in `docs/BACKLOG.md` (tick it
 - The seed wipes every model in `src/models`, including settings and the activity log.
 - Promotions: the rules live in the pure `modules/promotions/promotion.engine.js` (unit-tested); `cart/pricing.js` runs it for every cart, quote and order. Order `discount` is the coupon's part only; `promotionDiscount` is separate, and gift items have `isGift: true` (excluded from sold counts and reports' units).
 - Content text (pages, posts, FAQ answers) is rendered by `components/content/RichText.jsx` as React elements, never raw HTML; only internal paths, https and mailto links are allowed.
+- Mobile OTP sign-in: `modules/auth/otp.service.js` (codes hashed, 30 s resend, 5 an hour, 5 tries) and `sms.js` (no provider yet; development returns `devCode`, production answers 503). Users may have only a phone: email and password are required only without one, and both unique indexes are partial, so an old database needs `npm run db:sync-indexes` once. Show an account with `accountContact(user)` from `utils/format.js`, never `user.email` alone.
 - Activity-log tests wait and clear the log first, because entries are written after the response.
 - In bash heredocs, avoid apostrophes in the text (the tool breaks on them); write a small Python script with the Write tool instead.

@@ -78,7 +78,45 @@ const changePasswordRules = [
   }),
 ];
 
+/** "+91 98450-12345" or "09845012345" -> "9845012345", then checked. */
+const phoneRule = () =>
+  body("phone")
+    .exists({ values: "falsy" })
+    .withMessage("Enter your mobile number")
+    .bail()
+    .isString()
+    .withMessage("Mobile number must be text")
+    .bail()
+    .customSanitizer((value) => value.replace(/[\s()-]/g, "").replace(/^(\+91|91|0)(?=\d{10}$)/, ""))
+    .matches(/^[6-9]\d{9}$/)
+    .withMessage("Enter a valid 10-digit mobile number");
+
+const requestOtpRules = [phoneRule()];
+
+const verifyOtpRules = [
+  phoneRule(),
+  body("code")
+    .exists({ values: "falsy" })
+    .withMessage("Enter the code we sent")
+    .bail()
+    .isString()
+    .bail()
+    .trim()
+    .matches(/^\d{6}$/)
+    .withMessage("The code has 6 digits"),
+  // Only for a new account; ignored when the number already has one.
+  body("name")
+    .optional()
+    .isString()
+    .bail()
+    .trim()
+    .isLength({ min: 2, max: 100 })
+    .withMessage("Name must be between 2 and 100 characters"),
+];
+
 module.exports = {
+  requestOtpRules,
+  verifyOtpRules,
   nameRule,
   emailRule,
   passwordRule,

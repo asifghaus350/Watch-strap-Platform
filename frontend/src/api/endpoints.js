@@ -10,6 +10,8 @@ export const authApi = {
   register: (body) => request({ method: 'post', url: '/auth/register', data: body }),
   logout: () => request({ method: 'post', url: '/auth/logout' }),
   profile: () => request({ url: '/auth/profile' }),
+  requestOtp: (phone) => request({ method: 'post', url: '/auth/otp/request', data: { phone } }),
+  verifyOtp: (body) => request({ method: 'post', url: '/auth/otp/verify', data: body }),
 }
 
 export const catalogApi = {

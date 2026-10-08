@@ -164,7 +164,7 @@ const listReviews = async ({ status, rating, search, page = 1, limit = 20 }) => 
       .limit(limit)
       .populate([
         { path: "productId", select: "name slug" },
-        { path: "userId", select: "name email" },
+        { path: "userId", select: "name email phone" },
         { path: "orderId", select: "orderNumber" },
         { path: "moderatedBy", select: "name" },
       ])

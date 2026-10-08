@@ -7,7 +7,7 @@ import Icon from '../../components/common/Icon'
 import { Badge, Button } from '../../components/common/ui'
 import { useToast } from '../../context/ToastContext'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
-import { formatPrice } from '../../utils/format'
+import { accountContact, formatPrice } from '../../utils/format'
 import { formatDate } from '../../utils/orders'
 import DataTable from '../components/DataTable'
 import { FilterSelect, SearchInput } from '../components/fields'
@@ -25,7 +25,7 @@ const COLUMNS = [
         <Link to={`/admin/customers/${user._id}`} className="font-medium hover:underline">
           {user.name}
         </Link>
-        <span className="block text-xs text-muted">{user.email}</span>
+        <span className="block text-xs text-muted">{accountContact(user)}</span>
       </>
     ),
   },
@@ -78,7 +78,7 @@ export default function CustomersPage() {
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <SearchInput value={params.search} onChange={(value) => list.setFilter('search', value)} label="Search customers" placeholder="Name or email" />
+        <SearchInput value={params.search} onChange={(value) => list.setFilter('search', value)} label="Search customers" placeholder="Name, email or mobile" />
         <FilterSelect
           label="Role"
           value={params.role}
@@ -110,7 +110,7 @@ export default function CustomersPage() {
         meta={users.data?.meta}
         onPageChange={list.setPage}
         onRowClick={(user) => navigate(`/admin/customers/${user._id}`)}
-        empty={{ title: 'No accounts match', text: 'Try another name, email or filter.' }}
+        empty={{ title: 'No accounts match', text: 'Try another name, email, mobile or filter.' }}
       />
 
       <Modal open={adding} title="Add an account" onClose={() => setAdding(false)}>
