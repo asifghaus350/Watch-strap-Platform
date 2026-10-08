@@ -170,6 +170,48 @@ Prices are in Indian rupees and include GST. Offers and coupons apply as describ
 
 Reviews must be about the strap and written by the person who bought it. We remove reviews that advertise, insult or share personal details.`,
   },
+  {
+    title: "Apple Watch band guide",
+    slug: "apple-watch-band-guide",
+    placement: "guide",
+    sortOrder: 1,
+    summary: "Which band fits which Apple Watch case size.",
+    body: `Apple Watch bands fit by case size, not by lug width. The connector slides into the case, so a band made for one size group will not lock into the other.
+
+## The two size groups
+
+- **Smaller cases** (40mm, 41mm and 42mm Series 10) share one band size.
+- **Larger cases** (44mm, 45mm, 46mm and the 49mm Ultra) share the other.
+
+## Finding yours
+
+The case size is engraved on the back of the watch, next to the sensors. You can also check it in the Watch app on your iPhone.
+
+Then open [Find My Strap](/watches/apple), pick your model and size, and we show only the bands that lock into it.`,
+  },
+  {
+    title: "Seiko strap guide",
+    slug: "seiko-strap-guide",
+    placement: "guide",
+    sortOrder: 2,
+    summary: "Lug widths of popular Seiko models, and what to check before you order.",
+    body: `Most Seiko watches take a standard strap with spring bars, so any strap with the right lug width fits.
+
+## Common lug widths
+
+- **Presage Cocktail Time (40.5mm):** 20mm.
+- **Seiko 5 Sports (42.5mm):** 22mm.
+- **Prospex Turtle (45mm):** 22mm.
+
+These are the widths in our demo catalogue. Always measure your own watch: the gap between the lugs, in millimetres.
+
+## Before you order
+
+- Curved end links on a bracelet do not move to a strap; the strap uses the watch's spring bars instead.
+- Thick dive watches look best with a sturdy rubber or leather strap.
+
+See every strap that fits on the [Seiko page](/watches/seiko), or read [how to find your lug width](/blog/find-your-lug-width).`,
+  },
 ];
 
 const posts = [

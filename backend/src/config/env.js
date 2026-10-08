@@ -13,6 +13,9 @@ const validateEnv = () => {
         "Copy backend/.env.example to backend/.env and fill them in."
     );
   }
+
+  // Optional, but a typo should stop the server rather than break uploads later.
+  require("../modules/uploads/cloudinaryStorage").parseCloudinaryUrl();
 };
 
 module.exports = validateEnv;

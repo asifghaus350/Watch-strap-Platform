@@ -44,6 +44,8 @@ const storeDefaults = Object.freeze({
     { type: "smartwatch_brands", title: "Made for your smartwatch", eyebrow: "Smartwatch straps" },
     { type: "craft_story", title: "Straps built around the watch, not the other way round.", eyebrow: "" },
     { type: "on_sale", title: "On sale", eyebrow: "Limited time", limit: 4 },
+    { type: "reviews", title: "What customers say", eyebrow: "Verified reviews" },
+    { type: "newsletter", title: "New straps and offers, once a month", eyebrow: "Newsletter" },
     { type: "trust", title: "Why shop with us", eyebrow: "" },
   ].map((section, order) => ({ ...section, order, isVisible: true })),
 });

@@ -167,7 +167,7 @@ describe("GET /api/admin/reports/sales", () => {
     expect(res.headers["content-disposition"]).toBe('attachment; filename="sales-2026-09-01-to-2026-09-30.csv"');
     const lines = res.text.replace(/^﻿/, "").trim().split("\r\n");
     expect(lines[0]).toBe(
-      "Date (IST),Order number,Customer,Email,Status,Payment method,Payment status,Items,Subtotal (INR),Promotion discount (INR),Coupon discount (INR),Coupon,Shipping (INR),Total (INR),Counted in revenue"
+      "Date (IST),Order number,Customer,Email,Mobile,Status,Payment method,Payment status,Items,Subtotal (INR),Promotion discount (INR),Coupon discount (INR),Coupon,Shipping (INR),Total (INR),Counted in revenue"
     );
     expect(lines).toHaveLength(3);
     expect(lines[1]).toMatch(/^2026-09-10,WS-\d{6}-\d{4},"Rao, ""Asha""",/);

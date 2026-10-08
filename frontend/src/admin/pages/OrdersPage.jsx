@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { orderApi } from '../../api/endpoints'
 import { Badge } from '../../components/common/ui'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
-import { formatPrice } from '../../utils/format'
+import { accountContact, formatPrice } from '../../utils/format'
 import { ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS, formatDateTime } from '../../utils/orders'
 import DataTable from '../components/DataTable'
 import { FilterSelect, SearchInput } from '../components/fields'
@@ -40,7 +40,7 @@ const COLUMNS = [
     render: (order) => (
       <>
         <span className="block">{order.customer?.name ?? '—'}</span>
-        <span className="block text-xs text-muted">{order.customer?.email}</span>
+        <span className="block text-xs text-muted">{accountContact(order.customer)}</span>
       </>
     ),
   },
@@ -139,7 +139,7 @@ export default function OrdersPage() {
           value={params.search}
           onChange={(value) => list.setFilter('search', value)}
           label="Search orders"
-          placeholder="Order number, name or email"
+          placeholder="Order number, name, email or mobile"
         />
         <FilterSelect
           label="Payment"

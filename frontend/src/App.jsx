@@ -8,6 +8,7 @@ import AccountLayout from './layouts/AccountLayout'
 import StoreLayout from './layouts/StoreLayout'
 import AccountOverviewPage from './pages/customer/account/AccountOverviewPage'
 import AddressesPage from './pages/customer/account/AddressesPage'
+import ProfilePage from './pages/customer/account/ProfilePage'
 import OrderDetailPage from './pages/customer/account/OrderDetailPage'
 import OrdersPage from './pages/customer/account/OrdersPage'
 import MyReviewsPage from './pages/customer/account/MyReviewsPage'
@@ -18,6 +19,7 @@ import CheckoutPage from './pages/customer/CheckoutPage'
 import { BlogListPage, BlogPostPage, CmsPage, FaqPage } from './pages/customer/ContentPages'
 import MockPaymentPage from './pages/customer/MockPaymentPage'
 import FindMyStrapPage from './pages/customer/FindMyStrapPage'
+import { WatchesIndexPage, WatchPage } from './pages/customer/WatchPages'
 import HomePage from './pages/customer/HomePage'
 import NotFoundPage from './pages/customer/NotFoundPage'
 import ProductPage from './pages/customer/ProductPage'
@@ -52,6 +54,10 @@ export default function App() {
         <Route path="shop" element={<ShopPage />} />
         <Route path="products/:slug" element={<ProductPage />} />
         <Route path="find-my-strap" element={<FindMyStrapPage />} />
+        <Route path="watches" element={<WatchesIndexPage />} />
+        <Route path="watches/:brand" element={<WatchPage />} />
+        <Route path="watches/:brand/:series" element={<WatchPage />} />
+        <Route path="watches/:brand/:series/:model" element={<WatchPage />} />
         <Route path="pages/:slug" element={<CmsPage />} />
         <Route path="blog" element={<BlogListPage />} />
         <Route path="blog/:slug" element={<BlogPostPage />} />
@@ -70,6 +76,7 @@ export default function App() {
             <Route path="reviews" element={<MyReviewsPage />} />
             <Route path="wishlist" element={<WishlistPage />} />
             <Route path="addresses" element={<AddressesPage />} />
+            <Route path="profile" element={<ProfilePage />} />
           </Route>
         </Route>
 

@@ -7,7 +7,7 @@ import OrderStatusTimeline from '../../components/account/OrderStatusTimeline'
 import { Badge, Button, ErrorState, Skeleton } from '../../components/common/ui'
 import { useToast } from '../../context/ToastContext'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
-import { formatPrice, pluralize } from '../../utils/format'
+import { formatPhone, formatPrice, pluralize } from '../../utils/format'
 import { ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS, formatDateTime } from '../../utils/orders'
 import { TextAreaField } from '../components/fields'
 import { ConfirmDialog } from '../components/Modal'
@@ -279,6 +279,11 @@ export default function OrderDetailPage() {
             {customer?.email ? (
               <a href={`mailto:${customer.email}`} className="text-sm text-ink-soft underline-offset-2 hover:underline">
                 {customer.email}
+              </a>
+            ) : null}
+            {customer?.phone ? (
+              <a href={`tel:+91${customer.phone}`} className="block text-sm text-ink-soft underline-offset-2 hover:underline">
+                {formatPhone(customer.phone)}
               </a>
             ) : null}
             <p className="mt-1 text-xs text-muted">{pluralize(order.customerOrderCount ?? 1, 'order')} in total</p>

@@ -1,10 +1,13 @@
+import { useQuery } from '@tanstack/react-query'
+
+import { contentApi } from '../api/endpoints'
 import { useColors, useLugWidths, useMaterials, useStrapTypes, useWatchBrands } from './queries'
 
 /**
  * Navigation built from live catalog data, so new categories, brands or
  * widths appear in the menu without code changes.
  *
- * Each section: { key, label, to?, links?: [{ label, to, swatch? }] }
+ * Each section: { key, label, to?, links?: [{ label, to, swatch? }], extra?: { title, links } }
  */
 export function useMenu() {
   const strapTypes = useStrapTypes()
@@ -12,11 +15,20 @@ export function useMenu() {
   const lugWidths = useLugWidths()
   const materials = useMaterials()
   const colors = useColors()
+  // Published pages (shared with the footer); "guide" pages list under Watch brands.
+  const pages = useQuery({
+    queryKey: ['pages'],
+    queryFn: () => contentApi.pages().then((envelope) => envelope.data),
+    staleTime: 5 * 60 * 1000,
+  })
+  const guides = (pages.data || [])
+    .filter((page) => page.placement === 'guide')
+    .map((page) => ({ label: page.title, to: `/pages/${page.slug}` }))
 
   const brandLinks = (type) =>
     (brands.data || [])
       .filter((brand) => brand.type === type)
-      .map((brand) => ({ label: brand.name, to: `/find-my-strap?brand=${brand.slug}` }))
+      .map((brand) => ({ label: brand.name, to: `/watches/${brand.slug}` }))
 
   return [
     {
@@ -31,7 +43,12 @@ export function useMenu() {
       ],
     },
     { key: 'smartwatch', label: 'Smartwatch', links: brandLinks('smart') },
-    { key: 'brands', label: 'Watch brands', links: brandLinks('traditional') },
+    {
+      key: 'brands',
+      label: 'Watch brands',
+      links: [...brandLinks('traditional'), { label: 'All watch brands', to: '/watches' }],
+      extra: guides.length ? { title: 'Brand guides', links: guides } : undefined,
+    },
     {
       key: 'lug-width',
       label: 'Lug width',

@@ -69,19 +69,19 @@ const loginUser = async ({ email, password }) => {
 };
 
 const getProfile = async (userId) => {
-  const user = await getActiveUser(userId);
+  const user = await getActiveUser(userId, { withPassword: true });
   return user.toJSON();
 };
 
 /**
  * Update basic profile fields. Email and role are not editable here.
  */
-const updateProfile = async (userId, { name, avatar }) => {
-  if (name === undefined && avatar === undefined) {
+const updateProfile = async (userId, { name, avatar, email, currentPassword }) => {
+  if (name === undefined && avatar === undefined && email === undefined) {
     throw new AppError("At least one profile field must be provided", 400);
   }
 
-  const user = await getActiveUser(userId);
+  const user = await getActiveUser(userId, { withPassword: true });
 
   if (name !== undefined) {
     user.name = name;
@@ -89,6 +89,18 @@ const updateProfile = async (userId, { name, avatar }) => {
 
   if (avatar !== undefined) {
     user.avatar = avatar;
+  }
+
+  if (email !== undefined && email !== user.email) {
+    // The email signs in to the account, so changing it needs the password.
+    if (user.password) {
+      if (!currentPassword) throw new AppError("Enter your current password to change your email", 400);
+      if (!(await user.comparePassword(currentPassword))) throw new AppError("Current password is incorrect", 401);
+    }
+    if (await User.exists({ email, _id: { $ne: user._id } })) {
+      throw new AppError("An account with this email already exists", 409);
+    }
+    user.email = email;
   }
 
   await user.save();
@@ -103,8 +115,12 @@ const updateProfile = async (userId, { name, avatar }) => {
 const changePassword = async (userId, { currentPassword, newPassword }) => {
   const user = await getActiveUser(userId, { withPassword: true });
 
-  if (!(await user.comparePassword(currentPassword))) {
-    throw new AppError("Current password is incorrect", 401);
+  // An account made by mobile number sets its first password without one.
+  if (user.password) {
+    if (!currentPassword) throw new AppError("Current password is required", 400);
+    if (!(await user.comparePassword(currentPassword))) {
+      throw new AppError("Current password is incorrect", 401);
+    }
   }
 
   user.password = newPassword;

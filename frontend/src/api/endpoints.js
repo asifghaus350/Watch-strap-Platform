@@ -10,6 +10,21 @@ export const authApi = {
   register: (body) => request({ method: 'post', url: '/auth/register', data: body }),
   logout: () => request({ method: 'post', url: '/auth/logout' }),
   profile: () => request({ url: '/auth/profile' }),
+  requestOtp: (phone) => request({ method: 'post', url: '/auth/otp/request', data: { phone } }),
+  verifyOtp: (body) => request({ method: 'post', url: '/auth/otp/verify', data: body }),
+  /** { name?, email?, currentPassword?, avatar? } */
+  updateProfile: (body) => request({ method: 'put', url: '/auth/profile', data: body }),
+  /** { currentPassword?, newPassword }: returns a fresh { user, token }. */
+  changePassword: (body) => request({ method: 'put', url: '/auth/change-password', data: body }),
+  uploadAvatar: (file) => {
+    const form = new FormData()
+    form.append('images', file)
+    return request({ method: 'post', url: '/uploads/avatar', data: form })
+  },
+}
+
+export const newsletterApi = {
+  subscribe: (email, source) => request({ method: 'post', url: '/newsletter/subscribe', data: { email, source } }),
 }
 
 export const catalogApi = {
@@ -161,6 +176,8 @@ export const reviewApi = {
   /** Approved reviews of a product, with { summary, items } and meta. */
   forProduct: (productId, params) => request({ url: `/products/${productId}/reviews`, params: cleanParams(params) }),
   mine: () => request({ url: '/reviews/mine' }),
+  /** Store rating and the latest good reviews, for the homepage. */
+  highlights: (limit) => request({ url: '/reviews/highlights', params: cleanParams({ limit }) }),
   create: (body) => request({ method: 'post', url: '/reviews', data: body }),
   update: (id, body) => request({ method: 'put', url: `/reviews/${id}`, data: body }),
   uploadPhotos: (files) => {

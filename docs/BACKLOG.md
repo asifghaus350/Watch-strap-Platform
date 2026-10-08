@@ -4,11 +4,11 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 
 ## A. Gaps against the specification (Tier 1/2)
 
-- [ ] **A1. Profile page.** Change name, email and avatar, and change the password. The API exists (`PUT /auth/profile`, `PUT /auth/change-password`); only the account screen is missing.
-- [ ] **A2. Watch pages.** Brand → series → model pages (for example `/watches/seiko/presage`), each listing the straps that fit. Also good for search engines.
-- [ ] **A3. Homepage sections.** "Reviews summary" (what customers say) and "Newsletter signup", from the specification's homepage order.
-- [ ] **A4. "Brand guides" in the mega menu**, linking to CMS pages.
-- [ ] **A5. Images on Cloudinary** instead of the server's disk (`CLOUDINARY_URL` in the specification).
+- [x] **A1. Profile page.** Done 2026-10-09: /account/profile with photo upload, name, email (needs the current password), password change, and "Set a password" for mobile-only accounts. Change name, email and avatar, and change the password. The API exists (`PUT /auth/profile`, `PUT /auth/change-password`); only the account screen is missing.
+- [x] **A2. Watch pages.** Done 2026-10-09: /watches, /watches/:brand, /:series and /:model with the straps that fit; the menus link here. Brand → series → model pages (for example `/watches/seiko/presage`), each listing the straps that fit. Also good for search engines.
+- [x] **A3. Homepage sections.** Done 2026-10-09: "What customers say" and "Newsletter" sections (admin can reorder or hide them). The newsletter admin list and unsubscribe stay in B7. "Reviews summary" (what customers say) and "Newsletter signup", from the specification's homepage order.
+- [x] **A4. "Brand guides" in the mega menu** Done 2026-10-09: pages with placement "Brand guides" show in the Watch brands menu; two sample guides in the seed., linking to CMS pages.
+- [x] **A5. Images on Cloudinary** Done 2026-10-09: set CLOUDINARY_URL; disk stays the default. Needs one real upload test with a real key. instead of the server's disk (`CLOUDINARY_URL` in the specification).
 
 ## B. New features (roadmap)
 
@@ -26,7 +26,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 - [ ] B12. Email verification.
 - [ ] B13. Log out everywhere (sign-out also revokes the token on the server).
 - [ ] B14. Google sign-in.
-- [ ] B15. Mobile OTP sign-in.
+- [x] B15. Mobile OTP sign-in. Done 2026-10-08 (account menu, sign-in box, mobile tab on /login). Still needed before launch: an SMS provider and DLT registration (see D items).
 
 ### M9: Shopping
 - [ ] B16. My Watches: customers save their watches; Find My Strap in one click.
@@ -77,6 +77,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
   - move the browser (Playwright) journeys into the repo and run them in GitHub CI;
   - run an accessibility audit (axe) and a performance check (Lighthouse).
 - [ ] **C39. Search:** regex today; Atlas Search or proper ranking for a large catalogue.
+- [ ] **C40. Header shortcuts with labels** (Account, Wishlist, Cart, Track order under the icons). Built on 2026-10-08, then removed from the working copy; decide whether to bring it back.
 
 ## D. Before going live (mostly not code)
 
@@ -86,5 +87,6 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 - [ ] D43. Courier integration (Shiprocket) and order emails and SMS.
 - [ ] D44. Guest checkout (today a customer must sign in).
 - [ ] D45. Staff roles (Support, Operations); today there is only "admin".
+- [ ] D46. SMS provider for mobile OTP sign-in (Twilio Verify to test, MSG91 or similar with DLT registration for launch). Today the code is only shown on screen in development.
 
 Suggested order: A1 and C28 first (small and quick), then M7 Part 4.

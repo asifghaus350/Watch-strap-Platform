@@ -103,7 +103,7 @@ const recentOrders = async () => {
     .sort({ createdAt: -1, _id: -1 })
     .limit(6)
     .select("orderNumber createdAt orderStatus paymentStatus paymentMethod total userId")
-    .populate({ path: "userId", select: "name email" })
+    .populate({ path: "userId", select: "name email phone" })
     .lean();
 
   return orders.map((order) => ({
@@ -114,7 +114,7 @@ const recentOrders = async () => {
     paymentStatus: order.paymentStatus,
     paymentMethod: order.paymentMethod,
     total: order.total,
-    customer: order.userId ? { name: order.userId.name, email: order.userId.email } : null,
+    customer: order.userId ? { name: order.userId.name, email: order.userId.email, phone: order.userId.phone } : null,
   }));
 };
 

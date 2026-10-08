@@ -31,6 +31,7 @@ const paymentRoutes = require("./modules/payments/payment.routes");
 const inventoryRoutes = require("./modules/inventory/inventory.routes");
 const adminRoutes = require("./modules/admin/admin.routes");
 const reviewRoutes = require("./modules/reviews/review.routes");
+const newsletterRoutes = require("./modules/newsletter/newsletter.routes");
 const settingsRoutes = require("./modules/settings/settings.routes");
 const promotionRoutes = require("./modules/promotions/promotion.routes");
 const contentRoutes = require("./modules/content/content.routes");
@@ -109,6 +110,7 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/inventory", inventoryRoutes);
 app.use("/api/reviews", reviewRoutes);
+app.use("/api/newsletter", newsletterRoutes);
 
 // Content: pages, blog and FAQ
 app.use("/api/pages", contentRoutes.pages);

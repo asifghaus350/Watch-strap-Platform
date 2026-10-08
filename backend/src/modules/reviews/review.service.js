@@ -145,6 +145,43 @@ const listProductReviews = async (productId, { sort = "newest", rating, page = 1
   };
 };
 
+/**
+ * The homepage "What customers say" section: the store-wide rating from
+ * approved reviews, and the latest good ones (4 or 5 stars) on live products.
+ */
+const storeHighlights = async ({ limit = 3 } = {}) => {
+  const [stats] = await Review.aggregate([
+    { $match: { status: "approved" } },
+    { $group: { _id: null, count: { $sum: 1 }, stars: { $sum: "$rating" } } },
+  ]);
+
+  const recent = await Review.find({ status: "approved", rating: { $gte: 4 } })
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(limit * 3)
+    .select("rating title content createdAt userId productId")
+    .populate([
+      { path: "userId", select: "name" },
+      { path: "productId", select: "name slug isActive" },
+    ])
+    .lean();
+
+  return {
+    summary: {
+      count: stats?.count ?? 0,
+      average: stats ? Math.round((stats.stars / stats.count) * 10) / 10 : 0,
+    },
+    items: recent
+      .filter((review) => review.productId?.isActive)
+      .slice(0, limit)
+      .map(({ userId: author, productId: product, ...review }) => ({
+        ...review,
+        author: publicName(author?.name),
+        product: { name: product.name, slug: product.slug },
+        verified: true,
+      })),
+  };
+};
+
 /* ---------- Admin ---------- */
 
 /** The moderation queue: oldest pending first, or any status for review. */
@@ -164,7 +201,7 @@ const listReviews = async ({ status, rating, search, page = 1, limit = 20 }) => 
       .limit(limit)
       .populate([
         { path: "productId", select: "name slug" },
-        { path: "userId", select: "name email" },
+        { path: "userId", select: "name email phone" },
         { path: "orderId", select: "orderNumber" },
         { path: "moderatedBy", select: "name" },
       ])
@@ -198,6 +235,7 @@ module.exports = {
   updateReview,
   listMyReviews,
   listProductReviews,
+  storeHighlights,
   listReviews,
   setReviewStatus,
 };

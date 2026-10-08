@@ -52,7 +52,7 @@ const toDetail = async (order, user) => {
 
   if (user.role === "admin") {
     await Order.populate(detail, [
-      { path: "userId", select: "name email" },
+      { path: "userId", select: "name email phone" },
       // Who made each status change (null = the system, e.g. a verified payment).
       { path: "statusHistory.by", select: "name role" },
     ]);
@@ -72,7 +72,9 @@ const toListItem = (order) => ({
   total: order.total,
   itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
   preview: order.items.slice(0, 3).map((item) => ({ productName: item.productName, image: item.image })),
-  customer: order.userId?.email ? { _id: order.userId._id, name: order.userId.name, email: order.userId.email } : undefined,
+  customer: order.userId?.name
+    ? { _id: order.userId._id, name: order.userId.name, email: order.userId.email, phone: order.userId.phone }
+    : undefined,
 });
 
 const SORTS = {
@@ -88,7 +90,7 @@ const SORTS = {
  */
 const searchFilter = async (search) => {
   const pattern = new RegExp(escapeRegex(search.trim()), "i");
-  const userIds = await User.find({ $or: [{ name: pattern }, { email: pattern }] }).distinct("_id");
+  const userIds = await User.find({ $or: [{ name: pattern }, { email: pattern }, { phone: pattern }] }).distinct("_id");
   return { $or: [{ orderNumber: pattern }, { userId: { $in: userIds } }] };
 };
 
@@ -131,7 +133,7 @@ const listOrders = async (
     .select("orderNumber createdAt orderStatus paymentStatus paymentMethod total items userId")
     .lean();
 
-  if (isAdmin) query.populate({ path: "userId", select: "name email" });
+  if (isAdmin) query.populate({ path: "userId", select: "name email phone" });
 
   const [orders, total, statusCounts] = await Promise.all([
     query,

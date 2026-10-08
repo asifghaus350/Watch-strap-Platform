@@ -35,13 +35,29 @@ export function TrustBlocks({ title = 'Why shop with us' }) {
 }
 
 const SOCIAL = [
-  ['instagram', 'Instagram'],
   ['facebook', 'Facebook'],
+  ['instagram', 'Instagram'],
   ['x', 'X'],
   ['youtube', 'YouTube'],
 ]
 
 const linkClass = 'text-sm text-sand/75 hover:text-white'
+
+/**
+ * An email address that, when the column is too narrow, wraps after the
+ * "@" ("name@" / "domain.com") instead of splitting a word.
+ */
+function EmailText({ email }) {
+  const at = email.indexOf('@')
+  if (at < 0) return email
+  return (
+    <span>
+      {email.slice(0, at + 1)}
+      <wbr />
+      {email.slice(at + 1)}
+    </span>
+  )
+}
 
 function Column({ title, children }) {
   return (
@@ -87,7 +103,7 @@ export default function Footer() {
 
   return (
     <footer className="bg-ink text-sand">
-      <div className="container-page grid gap-10 py-14 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-[1.25fr_0.85fr_1fr_1.3fr_1fr_1.3fr] lg:gap-8">
+      <div className="container-page grid gap-10 py-14 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-[1.2fr_0.85fr_1fr_1.6fr_1fr_1fr] lg:gap-8">
         <div className="sm:col-span-2 md:col-span-3 lg:col-span-1">
           <p className="font-display text-2xl text-white">{settings.storeName}</p>
           {settings.tagline ? <p className="mt-3 max-w-xs text-sm text-sand/70">{settings.tagline}</p> : null}
@@ -107,7 +123,8 @@ export default function Footer() {
           <LinkList
             links={[
               { label: 'Find my strap', to: '/find-my-strap' },
-              { label: 'Apple Watch straps', to: '/find-my-strap?brand=apple' },
+              { label: 'Straps by watch', to: '/watches' },
+              { label: 'Apple Watch straps', to: '/watches/apple' },
               { label: '20mm straps', to: '/shop?lugWidth=20mm' },
               { label: '22mm straps', to: '/shop?lugWidth=22mm' },
             ]}
@@ -125,9 +142,12 @@ export default function Footer() {
               </li>
             ) : null}
             <li>
-              <a href={`mailto:${settings.supportEmail}`} className="inline-flex items-center gap-2 [overflow-wrap:anywhere] text-sand/75 hover:text-white">
-                <Icon name="mail" className="size-4 shrink-0" />
-                {settings.supportEmail}
+              <a
+                href={`mailto:${settings.supportEmail}`}
+                className="inline-flex items-start gap-2 [overflow-wrap:anywhere] text-sand/75 hover:text-white"
+              >
+                <Icon name="mail" className="mt-0.5 size-4 shrink-0" />
+                <EmailText email={settings.supportEmail} />
               </a>
             </li>
             <li>
@@ -152,48 +172,40 @@ export default function Footer() {
           <LinkList links={[{ label: 'Journal', to: '/blog' }, ...pageLinks('help')]} />
         </Column>
 
-        <Column title="Follow us">
-          {social.length ? (
-            <ul className="flex flex-wrap gap-2" aria-label="Follow us">
-              {social.map(([key, label]) => (
-                <li key={key}>
-                  <a
-                    href={settings.social[key]}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={`${settings.storeName} on ${label}`}
-                    className="flex size-10 items-center justify-center rounded-full bg-white/10 text-sand transition hover:bg-white hover:text-ink"
-                  >
-                    <Icon name={key} className="size-[18px]" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {whatsappHref ? (
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noreferrer"
-              className={`${social.length ? 'mt-5' : ''} inline-flex items-center gap-2 text-sm font-medium text-white hover:underline`}
-            >
-              <span className="flex size-8 items-center justify-center rounded-full bg-[#25D366] text-white">
-                <Icon name="whatsapp" className="size-[18px]" />
-              </span>
-              Chat with us on WhatsApp
-            </a>
-          ) : null}
-          {settings.businessHours ? (
-            <div className={`${social.length || whatsappHref ? 'mt-5' : ''} text-sm`}>
-              <p className="flex items-center gap-2 font-medium text-white">
-                <Icon name="clock" className="size-4" />
-                Opening hours
-              </p>
-              <p className="mt-1 text-sand/75">{settings.businessHours}</p>
-              {settings.supportHours ? <p className="mt-1 text-xs text-sand/60">{settings.supportHours}</p> : null}
-            </div>
-          ) : null}
-        </Column>
+        {social.length || whatsappHref ? (
+          <Column title="Follow us">
+            {social.length ? (
+              <ul className="flex flex-wrap gap-2" aria-label="Follow us">
+                {social.map(([key, label]) => (
+                  <li key={key}>
+                    <a
+                      href={settings.social[key]}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`${settings.storeName} on ${label}`}
+                      className="flex size-10 items-center justify-center rounded-full bg-white/10 text-sand transition hover:bg-white hover:text-ink"
+                    >
+                      <Icon name={key} className="size-[18px]" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {whatsappHref ? (
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noreferrer"
+                className={`${social.length ? 'mt-5' : ''} inline-flex items-center gap-2 text-sm font-medium text-white hover:underline`}
+              >
+                <span className="flex size-8 items-center justify-center rounded-full bg-[#25D366] text-white">
+                  <Icon name="whatsapp" className="size-[18px]" />
+                </span>
+                Chat with us on WhatsApp
+              </a>
+            ) : null}
+          </Column>
+        ) : null}
       </div>
 
       <div className="border-t border-white/10">

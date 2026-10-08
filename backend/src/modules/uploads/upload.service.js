@@ -1,6 +1,14 @@
 const AppError = require("../../errors/AppError");
 const { detectImageType, SUPPORTED_IMAGE_TYPES } = require("../../utils/imageType");
-const storage = require("./localStorage");
+const localStorage = require("./localStorage");
+const cloudinaryStorage = require("./cloudinaryStorage");
+
+/** Cloudinary when CLOUDINARY_URL is set, otherwise the server's disk. */
+const saveFile = async (buffer, type, baseUrl) => {
+  if (cloudinaryStorage.isEnabled()) return cloudinaryStorage.save(buffer, type);
+  const path = await localStorage.save(buffer, type.ext);
+  return { url: `${baseUrl}${path}`, path };
+};
 
 /**
  * Checks every file before saving any, so a batch with one bad file
@@ -29,10 +37,10 @@ const saveImages = async (files, baseUrl) => {
 
   return Promise.all(
     checked.map(async ({ file, type }) => {
-      const path = await storage.save(file.buffer, type.ext);
+      const { url, path } = await saveFile(file.buffer, type, baseUrl);
 
       return {
-        url: `${baseUrl}${path}`,
+        url,
         path,
         mimeType: type.mime,
         size: file.size,

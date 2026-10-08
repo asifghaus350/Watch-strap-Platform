@@ -104,8 +104,10 @@ A customer or admin account.
 | Field | Type | Notes |
 |---|---|---|
 | `name` | String | Required, trimmed, 2 to 100 characters. |
-| `email` | String | Required, unique, lowercase, trimmed, must match `^[^\s@]+@[^\s@]+\.[^\s@]+$`. |
-| `password` | String | Required, at least 8 characters, `select: false`. Stored as a bcrypt hash. |
+| `email` | String | Required unless the account has a `phone`. Unique, lowercase, trimmed, must match `^[^\s@]+@[^\s@]+\.[^\s@]+$`. |
+| `phone` | String | Optional 10-digit Indian mobile number (`^[6-9]\d{9}$`), unique. Set when an account is created by mobile sign-in. |
+| `phoneVerifiedAt` | Date | Default `null`. Set when a code sent to `phone` is verified. |
+| `password` | String | Required unless the account has a `phone`. At least 8 characters, `select: false`. Stored as a bcrypt hash. |
 | `role` | String | Enum `customer`, `admin` (`USER_ROLES`). Default `customer`. |
 | `isActive` | Boolean | Default `true`. |
 | `avatar` | String | Trimmed. Default `null`. |
@@ -114,13 +116,15 @@ A customer or admin account.
 
 **Indexes**
 
-- `{ email: 1 }` unique. Makes an email belong to only one account. It also serves login (`User.findOne({ email })`) and the duplicate checks in registration and admin user creation, which return 409 before the index would reject the insert.
+- `{ email: 1 }` unique, partial (`email` is a string). Makes an email belong to only one account while letting many mobile-only accounts have none. It also serves login (`User.findOne({ email })`) and the duplicate checks in registration and admin user creation, which return 409 before the index would reject the insert.
+- `{ phone: 1 }` unique, partial (`phone` is a string). One account per mobile number; serves mobile sign-in (`User.findOne({ phone })`).
+- A database created before mobile sign-in still has the old non-partial `email_1` index. Run `npm run db:sync-indexes` once, otherwise only one mobile-only account can be created.
 
 **Hooks and rules**
 
 - `pre("save")` hashes `password` with bcrypt at cost 12, but only when the password was modified, so a hash is never hashed again.
-- `comparePassword(candidate)` uses `bcrypt.compare`.
-- `toJSON()` removes `password`, `tokenVersion` and `__v`.
+- `comparePassword(candidate)` uses `bcrypt.compare`, and returns `false` for an account without a password (mobile-only accounts cannot use email sign-in, and `change-password` answers 400 for them).
+- `toJSON()` removes `password`, `tokenVersion` and `__v`. When the password was loaded (`select("+password")`), it adds `hasPassword: true | false` instead, which the profile page uses.
 - `tokenVersion` goes up when the password changes (`auth.service.js` `changePassword`) and when an admin deactivates the account (`user.service.js` `updateUserStatus`). `middleware/auth.js` rejects a token whose `tv` no longer matches, and also rejects inactive users.
 - Registration always sets `role: "customer"`. An admin cannot remove their own admin role or deactivate their own account.
 
@@ -743,6 +747,48 @@ The schema sets `versionKey: false` and has no timestamps.
 
 ---
 
+## Subscriber
+
+A newsletter subscriber (`modules/newsletter`).
+
+| Field | Type | Notes |
+|---|---|---|
+| `email` | String | Required, unique, lowercase, trimmed. |
+| `status` | String | `subscribed` (default) or `unsubscribed`. Signing up again reuses the document. |
+| `source` | String | `homepage` (default), `footer` or `other`: which form was used. |
+| `subscribedAt` | Date | Set on each sign-up. |
+| `unsubscribedAt` | Date | Default `null`. |
+| `createdAt`, `updatedAt` | Date | From `timestamps`. |
+
+**Indexes:** `{ email: 1 }` unique; `{ status: 1, subscribedAt: -1 }` for the admin list (B7).
+
+---
+
+## OtpCode
+
+A one-time sign-in code sent to a mobile number (`modules/auth/otp.service.js`).
+
+| Field | Type | Notes |
+|---|---|---|
+| `phone` | String | Required, `^[6-9]\d{9}$`. |
+| `codeHash` | String | Required. HMAC-SHA256 of `phone:code` keyed with `JWT_SECRET`; the code itself is never stored. |
+| `attempts` | Number | Default `0`. Wrong guesses; the code stops working after 5. |
+| `expiresAt` | Date | Required. 5 minutes after sending. |
+| `consumedAt` | Date | Default `null`. Set when the code signs someone in, so it works only once. |
+| `createdAt` | Date | From `timestamps` (no `updatedAt`). |
+
+**Indexes**
+
+- `{ phone: 1, createdAt: -1 }`: the latest code for a number, and how many were sent in the last hour (30 seconds between codes, 5 an hour).
+- `{ expiresAt: 1 }` with `expireAfterSeconds: 0`: a TTL index, so MongoDB deletes each code soon after it expires.
+
+**Rules**
+
+- Only the latest unused code for a number is checked.
+- A new number must send a name; without one the reply is `{ needsName: true }` and the code stays valid for the second try.
+
+---
+
 ## CmsPage
 
 A content page: About us, a guide or a policy.
@@ -754,7 +800,7 @@ A content page: About us, a guide or a policy.
 | `summary` | String | Up to 200. |
 | `body` | String | Required, up to 20,000. Light formatting (see the API reference). |
 | `status` | String | `draft` (default), `published`, `archived`. |
-| `placement` | String | `help`, `policy`, `hidden` (default). The footer link. |
+| `placement` | String | `help`, `policy`, `guide`, `hidden` (default). Where it is linked: the footer's help column, the footer's policies, the "Brand guides" list in the Watch brands menu, or nowhere. |
 | `sortOrder` | Number | 0 to 1000. |
 | `publishedAt` | Date | Set on the first publish. |
 | `updatedBy` | ObjectId -> `User` | |

@@ -10,5 +10,11 @@ export const formatPrice = (paise) => {
   return (paise % 100 === 0 ? wholeRupees : withPaise).format(paise / 100)
 }
 
+/** "9845012345" → "+91 98450 12345" */
+export const formatPhone = (phone) => (phone ? `+91 ${phone.slice(0, 5)} ${phone.slice(5)}` : '')
+
+/** How an account is shown when a name is not enough: its email, else its mobile number. */
+export const accountContact = (user) => user?.email || formatPhone(user?.phone)
+
 /** 12 → "12 reviews", 1 → "1 review" */
 export const pluralize = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`

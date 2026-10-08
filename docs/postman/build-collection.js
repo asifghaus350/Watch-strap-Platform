@@ -23,6 +23,8 @@ const VARIABLES = [
   ["adminToken", ""],
   ["customerToken", ""],
   ["customerId", ""],
+  ["otpPhone", ""],
+  ["otpCode", ""],
   ["categoryId", ""],
   ["productId", ""],
   ["productSlug", ""],
@@ -67,6 +69,7 @@ const request = (name, method, urlPath, options = {}) => {
     formData,
     headers = [],
     statusTest = okTest,
+    prerequest = [],
   } = options;
 
   const url = {
@@ -93,7 +96,10 @@ const request = (name, method, urlPath, options = {}) => {
       header: headers.map(([key, value]) => ({ key, value })),
       ...(description ? { description } : {}),
     },
-    event: [{ listen: "test", script: { type: "text/javascript", exec: [statusTest, ...tests] } }],
+    event: [
+      ...(prerequest.length ? [{ listen: "prerequest", script: { type: "text/javascript", exec: prerequest } }] : []),
+      { listen: "test", script: { type: "text/javascript", exec: [statusTest, ...tests] } },
+    ],
   };
 
   if (body) {
@@ -146,6 +152,25 @@ const collection = {
           email: "new.customer.{{$timestamp}}@example.com",
           password: "Password123",
         },
+      }),
+      request("Ask for a mobile sign-in code", "POST", "/api/auth/otp/request", {
+        auth: "none",
+        body: { phone: "{{otpPhone}}" },
+        description:
+          "Sends a 6-digit code to a 10-digit Indian mobile number (+91, spaces and a leading 0 are accepted). " +
+          "No SMS provider is connected yet: in development the code is printed in the API terminal and returned as devCode. " +
+          "One code per number every 30 seconds, five an hour. A fresh number is picked on every run.",
+        prerequest: ['pm.collectionVariables.set("otpPhone", "9" + String(Date.now()).slice(-9));'],
+        tests: [save("otpCode", "pm.response.json().data.devCode")],
+      }),
+      request("Sign in with the mobile code", "POST", "/api/auth/otp/verify", {
+        auth: "none",
+        body: { phone: "{{otpPhone}}", code: "{{otpCode}}", name: "Mobile Customer" },
+        description:
+          "Signs in the account with this number, or creates a customer account for a new number (201). " +
+          "Without a name, a new number gets 200 with { needsName: true } and the code stays valid. " +
+          "Five wrong codes lock the code.",
+        statusTest: statusIs(201),
       }),
       request("Get profile", "GET", "/api/auth/profile", { auth: "customer" }),
       request("Update profile", "PUT", "/api/auth/profile", {
@@ -665,6 +690,17 @@ const collection = {
           query: [["sort", "newest"]],
           description: "Approved reviews with the summary: average, count and how many of each star.",
         }),
+        request("Review highlights (homepage)", "GET", "/api/reviews/highlights", {
+          auth: "none",
+          query: [["limit", "3"]],
+          description: "Store-wide rating from approved reviews and the latest 4 and 5 star reviews.",
+        }),
+        request("Subscribe to the newsletter", "POST", "/api/newsletter/subscribe", {
+          auth: "none",
+          body: { email: "reader.{{$timestamp}}@example.com", source: "homepage" },
+          statusTest: statusIs(200, 201),
+          description: "201 for a new subscriber, 200 when already subscribed or signing up again.",
+        }),
         request("My reviews", "GET", "/api/reviews/mine", { auth: "customer" }),
         request("Edit my review", "PUT", "/api/reviews/{{reviewId}}", {
           auth: "customer",
@@ -815,7 +851,7 @@ const collection = {
       [
         request("Get store settings", "GET", "/api/settings", {
           auth: "none",
-          tests: ['pm.test("has nine homepage sections", () => pm.expect(pm.response.json().data.homepageSections).to.have.lengthOf(9));'],
+          tests: ['pm.test("has eleven homepage sections", () => pm.expect(pm.response.json().data.homepageSections).to.have.lengthOf(11));'],
         }),
         request("Update store settings (partial)", "PUT", "/api/settings", {
           body: { supportHours: "We reply within 1 business day", announcement: { isVisible: true } },

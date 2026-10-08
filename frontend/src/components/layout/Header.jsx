@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { fillAnnouncement, useSettings } from '../../hooks/useSettings'
 import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
 import { useMenu } from '../../hooks/useMenu'
+import { accountContact } from '../../utils/format'
+import AuthModal from '../auth/AuthModal'
 import Icon from '../common/Icon'
 import MegaMenu from './MegaMenu'
 import MobileMenu from './MobileMenu'
@@ -56,20 +58,49 @@ function SearchForm({ id, className = '' }) {
   )
 }
 
+const GUEST_LINKS = [
+  ['Track my order', '/account/orders'],
+  ['Wishlist', '/account/wishlist'],
+  ['Find My Strap', '/find-my-strap'],
+  ['Help & FAQs', '/faq'],
+]
+
+const ACCOUNT_LINKS = [
+  ['My account', '/account'],
+  ['My orders', '/account/orders'],
+  ['Wishlist', '/account/wishlist'],
+  ['Addresses', '/account/addresses'],
+  ['Profile', '/account/profile'],
+]
+
+/** The account menu: sign-in for guests, account links once signed in. */
 function AccountLink() {
   const { user, isAuthenticated, isAdmin, logout } = useAuth()
   const [open, setOpen] = useState(false)
+  const [signingIn, setSigningIn] = useState(false)
+  const menu = useRef(null)
 
-  if (!isAuthenticated) {
-    return (
-      <Link to="/login" className="rounded-full p-2.5 hover:bg-sand" aria-label="Sign in">
-        <Icon name="user" />
-      </Link>
-    )
-  }
+  // A click outside the menu or Escape closes it.
+  useEffect(() => {
+    if (!open) return undefined
+    const onPointer = (event) => {
+      if (!menu.current?.contains(event.target)) setOpen(false)
+    }
+    const onKey = (event) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const links = isAuthenticated ? ACCOUNT_LINKS : GUEST_LINKS
 
   return (
-    <div className="relative">
+    <div className="relative" ref={menu}>
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -78,11 +109,31 @@ function AccountLink() {
         aria-label="Account"
       >
         <Icon name="user" />
-        <span className="hidden max-w-28 truncate text-sm font-medium xl:inline">{user.name}</span>
+        {isAuthenticated ? <span className="hidden max-w-28 truncate text-sm font-medium xl:inline">{user.name}</span> : null}
       </button>
       {open ? (
-        <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-card border border-line bg-surface p-2 shadow-lg">
-          <p className="truncate px-3 py-2 text-xs text-muted">{user.email}</p>
+        <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-card border border-line bg-surface p-2 shadow-lg">
+          {isAuthenticated ? (
+            <div className="px-3 py-2">
+              <p className="truncate text-sm font-medium">{user.name}</p>
+              <p className="truncate text-xs text-muted">{accountContact(user)}</p>
+            </div>
+          ) : (
+            <div className="px-3 pb-3 pt-2">
+              <p className="font-display text-lg">Welcome</p>
+              <p className="mt-0.5 text-xs text-muted">Sign in to see your orders, wishlist and saved addresses.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  setSigningIn(true)
+                }}
+                className="mt-3 w-full rounded-full bg-ink px-4 py-2.5 text-sm font-medium text-paper hover:bg-ink/90"
+              >
+                Login / Sign up
+              </button>
+            </div>
+          )}
           {isAdmin ? (
             <Link
               to="/admin"
@@ -92,34 +143,36 @@ function AccountLink() {
               Admin panel
             </Link>
           ) : null}
-          {[
-            ['My account', '/account'],
-            ['My orders', '/account/orders'],
-            ['Wishlist', '/account/wishlist'],
-            ['Addresses', '/account/addresses'],
-          ].map(([label, to]) => (
-            <Link
-              key={to}
-              to={to}
-              onClick={() => setOpen(false)}
-              className="block rounded-md px-3 py-2 text-sm hover:bg-sand"
-            >
-              {label}
-            </Link>
-          ))}
-          <div className="my-1 border-t border-line" />
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false)
-              logout()
-            }}
-            className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-sand"
-          >
-            Sign out
-          </button>
+          <div className="border-t border-line pt-1">
+            {links.map(([label, to]) => (
+              <Link
+                key={to}
+                to={to}
+                onClick={() => setOpen(false)}
+                className="block rounded-md px-3 py-2 text-sm hover:bg-sand"
+              >
+                {label}
+              </Link>
+            ))}
+          </div>
+          {isAuthenticated ? (
+            <>
+              <div className="my-1 border-t border-line" />
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  logout()
+                }}
+                className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-sand"
+              >
+                Sign out
+              </button>
+            </>
+          ) : null}
         </div>
       ) : null}
+      <AuthModal open={signingIn} onClose={() => setSigningIn(false)} />
     </div>
   )
 }

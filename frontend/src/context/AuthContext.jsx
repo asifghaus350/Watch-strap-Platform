@@ -78,6 +78,20 @@ export function AuthProvider({ children }) {
     [startSession]
   )
 
+  /**
+   * Signs in with a one-time code. A new number needs a name first: the
+   * reply is then { needsName: true } and nobody is signed in yet.
+   */
+  const verifyOtp = useCallback(
+    async (details) => {
+      const { data } = await authApi.verifyOtp(details)
+      if (data.needsName) return { needsName: true }
+      startSession(data)
+      return { user: data.user, created: data.created }
+    },
+    [startSession]
+  )
+
   const logout = useCallback(async () => {
     try {
       await authApi.logout()
@@ -95,9 +109,14 @@ export function AuthProvider({ children }) {
       isAdmin: user?.role === 'admin',
       login,
       register,
+      verifyOtp,
       logout,
+      // After a profile change: the server's copy of the user.
+      setUser,
+      // After a password change: the new token replaces the old one.
+      startSession,
     }),
-    [user, status, login, register, logout]
+    [user, status, login, register, verifyOtp, logout, startSession]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

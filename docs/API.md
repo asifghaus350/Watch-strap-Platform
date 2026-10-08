@@ -105,7 +105,7 @@ Limits are counted per client IP over a fixed 15-minute window. They are switche
 | Limiter | Applies to | Production | Development | 429 message |
 |---|---|---|---|---|
 | Global | Every `/api/*` route except `GET /api/health` (registered before the limiter) | 300 requests / 15 min | 3000 | `Too many requests, please try again later` |
-| Auth | `POST /auth/register` and `POST /auth/login`, with one shared counter | 10 requests / 15 min | 100 | `Too many authentication attempts, please try again in 15 minutes` |
+| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/otp/request` and `POST /auth/otp/verify`, with one shared counter | 10 requests / 15 min | 100 | `Too many authentication attempts, please try again in 15 minutes` |
 
 ### Deactivation instead of deletion and `includeInactive`
 
@@ -218,6 +218,60 @@ Signs in with email and password and records `lastLoginAt`.
 | `Invalid email or password` (same message for an unknown email) | 401 |
 | `Your account is inactive` | 401 |
 
+### POST /auth/otp/request
+
+**Access:** Public. Auth rate limit.
+
+Sends a 6-digit sign-in code to a mobile number. The reply is the same whether or not an account uses the number. No SMS provider is connected yet: in development the code is printed in the API terminal and returned as `devCode` (also in tests); in production the endpoint answers 503 until a provider is added in `modules/auth/sms.js`.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| phone | body | string | yes | 10-digit Indian mobile. `+91`, `91`, a leading `0`, spaces and hyphens are removed first |
+
+```json
+{ "phone": "98450 12345" }
+```
+
+```json
+{
+  "success": true,
+  "message": "We sent a 6-digit code to +91 9845012345",
+  "data": { "phone": "9845012345", "expiresIn": 300, "resendIn": 30, "devCode": "482913" }
+}
+```
+
+| Error | Status |
+|---|---|
+| Validation (`Enter a valid 10-digit mobile number`) | 400 |
+| `Please wait N seconds before asking for a new code` (30 seconds between codes) | 429 |
+| `Too many codes asked for this number. Please try again in an hour.` (5 an hour) | 429 |
+| `Sign-in by mobile number is not available yet. Please use your email.` (production without SMS) | 503 |
+
+### POST /auth/otp/verify
+
+**Access:** Public. Auth rate limit.
+
+Checks the latest code sent to the number. An existing account is signed in. A new number needs a `name`: without one the reply is `200` with `data: { needsName: true }` and the code stays valid, so the app asks for the name and sends the same code again. With a name, a customer account is created (no email, no password).
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| phone | body | string | yes | As above |
+| code | body | string | yes | 6 digits |
+| name | body | string | no | 2 to 100 characters. Needed only for a new number; ignored otherwise |
+
+```json
+{ "phone": "9845012345", "code": "482913", "name": "Meera Iyer" }
+```
+
+**Response 200** (`Login successful`) or **201** (`Account created successfully`): `data: { user, token, created }`. **Response 200** `Tell us your name to create your account`: `data: { needsName: true }`.
+
+| Error | Status |
+|---|---|
+| `This code has expired. Ask for a new one.` (also for a used or missing code) | 400 |
+| `That code is not right. N tries left.` | 400 |
+| `Too many wrong tries. Ask for a new code.` (after 5) | 429 |
+| `Your account is inactive` | 401 |
+
 ### POST /auth/logout
 
 **Access:** Signed in.
@@ -234,18 +288,23 @@ Returns `data: { user }` for the caller.
 
 **Access:** Signed in.
 
-Updates the caller's own name and/or avatar. Email and role cannot be changed here.
+Updates the caller's own name, email and/or avatar. The role cannot be changed here. `GET /auth/profile` and this route return `user.hasPassword`, so the profile page knows whether to ask for the current password.
 
 | Name | In | Type | Required | Notes |
 |---|---|---|---|---|
 | name | body | string | no | 2 to 100 characters |
-| avatar | body | string or null | no | Image URL. `null` clears it |
+| email | body | string | no | Lowercased. An account with a password must also send `currentPassword`; a mobile-only account can add an email without one |
+| currentPassword | body | string | with a new email | Only when the account has a password |
+| avatar | body | string or null | no | Image URL (up to 500 characters), for example from `POST /uploads/avatar`. `null` clears it |
 
 **Response:** `data: { user }`.
 
 | Error | Status |
 |---|---|
 | `At least one profile field must be provided` | 400 |
+| `Enter your current password to change your email` | 400 |
+| `Current password is incorrect` | 401 |
+| `An account with this email already exists` | 409 |
 
 ### PUT /auth/change-password
 
@@ -255,7 +314,7 @@ Changes the password. This logs out every other session because `tokenVersion` i
 
 | Name | In | Type | Required | Notes |
 |---|---|---|---|---|
-| currentPassword | body | string | yes | |
+| currentPassword | body | string | when the account has a password | A mobile-only account sets its first password without it |
 | newPassword | body | string | yes | At least 8 characters. Must differ from `currentPassword` |
 
 **Response:** `data: { user, token }`. Store the new token, because the old one stops working.
@@ -263,6 +322,7 @@ Changes the password. This logs out every other session because `tokenVersion` i
 | Error | Status |
 |---|---|
 | Validation, including `New password must be different from current password` | 400 |
+| `Current password is required` | 400 |
 | `Current password is incorrect` | 401 |
 
 ---
@@ -1252,6 +1312,16 @@ Uploads product or variant images.
 
 Uploads review photos. It works the same way as `POST /uploads`, but takes **at most 3 files**. More files, or a wrong field name, give `400 Add up to 3 photos to a review`. Put the returned `url` values in the review's `images`.
 
+### POST /uploads/avatar
+
+**Access:** Signed in.
+
+Uploads one profile photo, checked the same way. More than one file gives `400 Choose one photo for your profile`. Save the returned `url` with `PUT /auth/profile` `{ avatar }`.
+
+### Where images are stored
+
+On the server's disk (`UPLOAD_DIR`, served under `/uploads`) by default. When `CLOUDINARY_URL` (`cloudinary://<api_key>:<api_secret>@<cloud_name>`) is set, every upload goes to Cloudinary instead, in the folder `CLOUDINARY_FOLDER/YYYY/MM` (default `watch-strap`); `url` is then Cloudinary's https address and `path` its public id. A malformed `CLOUDINARY_URL` stops the server at start. If Cloudinary refuses or cannot be reached, the upload answers `502`.
+
 ---
 
 ## Cart
@@ -1888,6 +1958,12 @@ Errors: `400 Invalid variantId`, `404 Variant not found`.
 - A product's `ratingAvg` (rounded to 1 decimal) and `ratingCount` come from approved reviews only. They are recalculated on every moderation change, and when an approved review is edited.
 - Public reviews show the author as first name plus initial (for example `Asha R.`) and `verified: true`.
 
+### GET /reviews/highlights
+
+**Access:** Public. For the homepage "What customers say" section.
+
+`?limit=` 1 to 6 (default 3). Returns `data: { summary: { count, average }, items }`: the store-wide count and average of **approved** reviews, and the latest approved 4 and 5 star reviews of active products, each with `rating, title, content, createdAt, author, product: { name, slug }, verified`.
+
 Review statuses:
 
 | Status | Meaning |
@@ -2139,7 +2215,7 @@ Pages and posts have `status`: `draft` (admins only), `published` (live) or `arc
 | `GET /pages` | Public (optional auth) | Published pages: `title, slug, summary, placement, sortOrder, status, publishedAt, updatedAt` (no body). Admins with `?includeDrafts=true` get every page, filtered by `status` and `search` (title or address) |
 | `GET /pages/slug/:slug` | Public (optional auth) | A published page with its body. Admins also get drafts and archived pages (preview). Otherwise 404 |
 | `GET /pages/:id` | Admin | |
-| `POST /pages` | Admin | `title` (1-120), `slug`, `summary` (up to 200), `body` (up to 20,000), `status` (default `draft`), `placement` (`help` \| `policy` \| `hidden`, default `hidden`), `sortOrder` (0-1000) |
+| `POST /pages` | Admin | `title` (1-120), `slug`, `summary` (up to 200), `body` (up to 20,000), `status` (default `draft`), `placement` (`help` \| `policy` \| `guide` \| `hidden`, default `hidden`; `guide` pages are listed as "Brand guides" in the Watch brands menu), `sortOrder` (0-1000) |
 | `PUT /pages/:id` | Admin | Partial |
 | `PATCH /pages/:id/status` | Admin | `{ status }` |
 
@@ -2288,6 +2364,27 @@ The store's own settings live in one document. Anything an admin has not saved y
 |---|---|
 | Any rule above, with `errors` naming the field (for example `homepageSections[0].limit`) | 400 |
 | No token / customer token | 401 / 403 |
+
+---
+
+## Newsletter
+
+### POST /newsletter/subscribe
+
+**Access:** Public. Form rate limit (20 requests / 15 min per IP, ten times more in development).
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| email | body | string | yes | Lowercased |
+| source | body | string | no | `homepage` (default), `footer` or `other` |
+
+| Result | Status | Message | `data.status` |
+|---|---|---|---|
+| New subscriber | 201 | `Thanks for subscribing` | `subscribed` |
+| Already subscribed | 200 | `You are already subscribed` | `already_subscribed` |
+| Had unsubscribed | 200 | `Welcome back, you are subscribed again` | `resubscribed` |
+
+The admin subscriber list and unsubscribe links come with the newsletter feature (backlog B7).
 
 ---
 

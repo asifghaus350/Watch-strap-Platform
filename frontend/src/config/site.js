@@ -42,6 +42,8 @@ export const DEFAULT_SETTINGS = {
     section('smartwatch_brands', 'Made for your smartwatch', 'Smartwatch straps'),
     section('craft_story', 'Straps built around the watch, not the other way round.', ''),
     section('on_sale', 'On sale', 'Limited time', { limit: 4 }),
+    section('reviews', 'What customers say', 'Verified reviews'),
+    section('newsletter', 'New straps and offers, once a month', 'Newsletter'),
     section('trust', 'Why shop with us', ''),
   ].map((item, order) => ({ ...item, order })),
 }

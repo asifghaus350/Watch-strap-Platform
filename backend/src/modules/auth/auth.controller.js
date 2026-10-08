@@ -1,4 +1,5 @@
 const authService = require("./auth.service");
+const otpService = require("./otp.service");
 const { sendSuccess } = require("../../utils/response");
 
 const register = async (req, res) => {
@@ -44,7 +45,24 @@ const changePassword = async (req, res) => {
   sendSuccess(res, { message: "Password changed successfully", data });
 };
 
+const requestOtp = async (req, res) => {
+  const data = await otpService.requestCode(req.body.phone);
+  sendSuccess(res, { message: `We sent a 6-digit code to +91 ${data.phone}`, data });
+};
+
+const verifyOtp = async (req, res) => {
+  const data = await otpService.verifyCode(req.body);
+  if (data.needsName) return sendSuccess(res, { message: "Tell us your name to create your account", data });
+  return sendSuccess(res, {
+    status: data.created ? 201 : 200,
+    message: data.created ? "Account created successfully" : "Login successful",
+    data,
+  });
+};
+
 module.exports = {
+  requestOtp,
+  verifyOtp,
   register,
   login,
   logout,

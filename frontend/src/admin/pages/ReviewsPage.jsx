@@ -9,6 +9,7 @@ import ReviewStatus from '../../components/reviews/ReviewStatus'
 import { useToast } from '../../context/ToastContext'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { formatDateTime } from '../../utils/orders'
+import { accountContact } from '../../utils/format'
 import { FilterSelect, SearchInput, TextAreaField } from '../components/fields'
 import { ConfirmDialog } from '../components/Modal'
 import PageHeader from '../components/PageHeader'
@@ -61,7 +62,7 @@ function ReviewCard({ review, onAction }) {
 
       <div className="mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-line pt-3">
         <p className="text-xs text-muted">
-          <span className="font-medium text-ink">{review.userId?.name}</span> ({review.userId?.email}) ·{' '}
+          <span className="font-medium text-ink">{review.userId?.name}</span> ({accountContact(review.userId)}) ·{' '}
           {review.orderId ? (
             <Link to={`/admin/orders/${review.orderId._id}`} className="underline underline-offset-2">
               {review.orderId.orderNumber}

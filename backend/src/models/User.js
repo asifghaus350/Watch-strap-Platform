@@ -12,10 +12,15 @@ const UserSchema = new mongoose.Schema(
       maxlength: [100, "Name cannot exceed 100 characters"],
     },
 
+    // Optional for accounts created by mobile number (OTP), required otherwise.
     email: {
       type: String,
-      required: [true, "Email is required"],
-      unique: true,
+      required: [
+        function emailNeeded() {
+          return !this.phone;
+        },
+        "Email is required",
+      ],
       lowercase: true,
       trim: true,
       match: [
@@ -24,9 +29,25 @@ const UserSchema = new mongoose.Schema(
       ],
     },
 
+    // A 10-digit Indian mobile number, used to sign in with a one-time code.
+    phone: {
+      type: String,
+      trim: true,
+      match: [/^[6-9]\d{9}$/, "Enter a valid 10-digit mobile number"],
+    },
+    phoneVerifiedAt: {
+      type: Date,
+      default: null,
+    },
+    // Accounts created by mobile number have no password until they set one.
     password: {
       type: String,
-      required: [true, "Password is required"],
+      required: [
+        function passwordNeeded() {
+          return !this.phone;
+        },
+        "Password is required",
+      ],
       minlength: [8, "Password must be at least 8 characters long"],
       select: false,
     },
@@ -70,6 +91,10 @@ const UserSchema = new mongoose.Schema(
   }
 );
 
+// Unique only when present: an account can have an email, a phone or both.
+UserSchema.index({ email: 1 }, { unique: true, partialFilterExpression: { email: { $type: "string" } } });
+UserSchema.index({ phone: 1 }, { unique: true, partialFilterExpression: { phone: { $type: "string" } } });
+
 /**
  * Hash password before saving.
  *
@@ -81,7 +106,7 @@ const UserSchema = new mongoose.Schema(
  * during unrelated user updates.
  */
 UserSchema.pre("save", async function () {
-  if (!this.isModified("password")) {
+  if (!this.isModified("password") || !this.password) {
     return;
   }
 
@@ -95,6 +120,7 @@ UserSchema.pre("save", async function () {
  * password comparison is behavior directly related to the model.
  */
 UserSchema.methods.comparePassword = async function (candidatePassword) {
+  if (!this.password) return false;
   return bcrypt.compare(candidatePassword, this.password);
 };
 
@@ -105,6 +131,9 @@ UserSchema.methods.comparePassword = async function (candidatePassword) {
 UserSchema.methods.toJSON = function () {
   const user = this.toObject();
 
+  // Known only when the password was loaded: tells the profile page whether
+  // to ask for the current password or let a mobile-only account set one.
+  if (this.isSelected("password")) user.hasPassword = Boolean(this.password);
   delete user.password;
   delete user.tokenVersion;
   delete user.__v;

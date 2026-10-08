@@ -58,14 +58,14 @@ const withStats = (user, stats) => {
   };
 };
 
-/** Admin list: newest first, searchable by name or email, with order stats. */
+/** Admin list: newest first, searchable by name, email or mobile, with order stats. */
 const listUsers = async ({ search, role, isActive, page = 1, limit = 20 }) => {
   const filter = {};
   if (role) filter.role = role;
   if (isActive !== undefined) filter.isActive = isActive;
   if (search) {
     const pattern = new RegExp(escapeRegex(search.trim()), "i");
-    filter.$or = [{ name: pattern }, { email: pattern }];
+    filter.$or = [{ name: pattern }, { email: pattern }, { phone: pattern }];
   }
 
   const [users, total] = await Promise.all([
@@ -73,7 +73,7 @@ const listUsers = async ({ search, role, isActive, page = 1, limit = 20 }) => {
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
-      .select("name email role isActive lastLoginAt createdAt")
+      .select("name email phone role isActive lastLoginAt createdAt")
       .lean(),
     User.countDocuments(filter),
   ]);

@@ -116,6 +116,8 @@ describe('HomepagePage', () => {
       'Smartwatch brands',
       'Our story',
       'On sale',
+      'Customer reviews',
+      'Newsletter sign-up',
       'Trust promises',
     ])
     expect(screen.getByRole('button', { name: 'Move Hero banner up' })).toBeDisabled()
@@ -143,6 +145,8 @@ describe('HomepagePage', () => {
       'smartwatch_brands',
       'on_sale',
       'craft_story',
+      'reviews',
+      'newsletter',
       'trust',
     ])
     expect(sections[2]).toEqual({ type: 'best_sellers', title: 'Most loved', eyebrow: 'Customer favourites', isVisible: true, limit: 8 })
