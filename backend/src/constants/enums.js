@@ -115,6 +115,18 @@ const PAGE_PLACEMENTS = Object.freeze(["help", "policy", "guide", "hidden"]);
 const SUBSCRIBER_STATUSES = Object.freeze(["subscribed", "unsubscribed"]);
 const SUBSCRIBER_SOURCES = Object.freeze(["homepage", "footer", "other"]);
 
+/** Customer gallery photos: shown only once an admin approves them. */
+const GALLERY_STATUSES = Object.freeze(["pending", "approved", "rejected"]);
+
+/**
+ * Support requests:
+ * - open:        new, or the customer wrote again
+ * - in_progress: staff are on it
+ * - resolved:    answered; a new customer message opens it again
+ */
+const SUPPORT_STATUSES = Object.freeze(["open", "in_progress", "resolved"]);
+const SUPPORT_TOPICS = Object.freeze(["order", "product", "fit", "return", "payment", "account", "other"]);
+
 /** FAQ groups, in the order the FAQ page shows them. */
 const FAQ_CATEGORIES = Object.freeze([
   "Orders & delivery",
@@ -178,6 +190,9 @@ module.exports = {
   PAGE_PLACEMENTS,
   SUBSCRIBER_STATUSES,
   SUBSCRIBER_SOURCES,
+  GALLERY_STATUSES,
+  SUPPORT_STATUSES,
+  SUPPORT_TOPICS,
   FAQ_CATEGORIES,
   REVIEW_STATUSES,
 };

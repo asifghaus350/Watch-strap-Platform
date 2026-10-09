@@ -70,6 +70,7 @@ const ACCOUNT_LINKS = [
   ['My orders', '/account/orders'],
   ['Wishlist', '/account/wishlist'],
   ['Addresses', '/account/addresses'],
+  ['My requests', '/account/support'],
   ['Profile', '/account/profile'],
 ]
 

@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useStrapTypes } from '../../hooks/queries'
 import { useSettings } from '../../hooks/useSettings'
 import Icon from '../common/Icon'
+import NewsletterForm from '../common/NewsletterForm'
 
 const TRUST_ICONS = ['shield', 'truck', 'check']
 
@@ -161,6 +162,11 @@ export default function Footer() {
               </Link>
             </li>
             <li>
+              <Link to="/contact" className={linkClass}>
+                Send us a message
+              </Link>
+            </li>
+            <li>
               <Link to={isAuthenticated ? '/account' : '/login'} className={linkClass}>
                 {isAuthenticated ? 'My account' : 'Sign in'}
               </Link>
@@ -169,7 +175,7 @@ export default function Footer() {
         </Column>
 
         <Column title="About">
-          <LinkList links={[{ label: 'Journal', to: '/blog' }, ...pageLinks('help')]} />
+          <LinkList links={[{ label: 'Journal', to: '/blog' }, { label: 'Customer gallery', to: '/gallery' }, ...pageLinks('help')]} />
         </Column>
 
         {social.length || whatsappHref ? (
@@ -206,6 +212,16 @@ export default function Footer() {
             ) : null}
           </Column>
         ) : null}
+      </div>
+
+      <div className="border-t border-white/10">
+        <div className="container-page grid gap-4 py-8 md:grid-cols-[1fr_minmax(0,26rem)] md:items-center">
+          <div>
+            <p className="font-medium text-white">Get new straps and offers, once a month</p>
+            <p className="mt-1 text-sm text-sand/60">No spam. Leave any time with the link in every email.</p>
+          </div>
+          <NewsletterForm id="footer-newsletter-email" source="footer" compact />
+        </div>
       </div>
 
       <div className="border-t border-white/10">

@@ -3,6 +3,24 @@ const { body, param } = require("express-validator");
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**
+ * True for an image uploaded to this store: served from /uploads/ on our
+ * own server, or from our Cloudinary account when that is turned on.
+ * Customers can attach only these, never links to other sites.
+ */
+const isUploadedImage = (value) => {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (!["http:", "https:"].includes(url.protocol)) return false;
+  // Required here, not at the top: the uploads module loads this file too.
+  const { isCloudinaryImage } = require("../modules/uploads/cloudinaryStorage");
+  return url.pathname.startsWith("/uploads/") || isCloudinaryImage(url);
+};
+
+/**
  * Starts a body chain that is required on create and optional on update.
  * `partial` is true for update (PUT with a partial body).
  */
@@ -87,6 +105,7 @@ const statusRules = [
 ];
 
 module.exports = {
+  isUploadedImage,
   SLUG_PATTERN,
   field,
   idParam,

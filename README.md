@@ -33,7 +33,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Run the store without code changes.** Admins set the store name, contact details, delivery charges, the announcement bar and the new-arrival window, and choose the order, visibility and headings of the homepage sections. Checkout prices delivery from these settings.
 - **Activity log.** Every change an admin makes is recorded in plain words, for example "Moved order WS-261005-0001 to shipped" or "Changed stock of HFL-20-TAN by +25 (Supplier delivery)". The log stores the names of changed fields, never their values, so passwords cannot end up in it.
 - **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
-- **Tested.** 396 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 183 frontend tests; and a 166-request Postman collection covers the same API.
+- **Tested.** 416 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 193 frontend tests; and a 186-request Postman collection covers the same API.
 
 ## 📸 Screenshots
 
@@ -62,7 +62,7 @@ The [specification](docs/Watch_Strap_Master_Specification.pdf) splits the produc
 | Tier | What it covers | Status |
 |---|---|---|
 | **Tier 1: Core** | Accounts and roles, addresses, catalog (categories, collections, materials, colours, products, variants), watch hierarchy, compatibility and Find My Strap, search, filters, sorting and pagination, cart, wishlist, checkout (COD and mock online), orders and payment state, inventory with a stock ledger, verified reviews, coupons, admin dashboard and every admin screen, image upload | **Done** (M0–M6) |
-| **Tier 2: Advanced** | Promotions (second-item discount, buy X get Y, free gift), customer photo gallery, CMS pages, blog, FAQ, newsletter, support requests, store settings, configurable homepage, activity log | In progress (M7): store settings, configurable homepage, activity log, promotions and content (pages, blog, FAQ) are done |
+| **Tier 2: Advanced** | Promotions (second-item discount, buy X get Y, free gift), customer photo gallery, CMS pages, blog, FAQ, newsletter, support requests, store settings, configurable homepage, activity log | In progress (M7): store settings, configurable homepage, activity log, promotions, content (pages, blog, FAQ), customer gallery, newsletter and support requests are done |
 | **Tier 3: Future** | Designed for, not built: real payment gateway (Razorpay), shipping provider (Shiprocket), email notifications, guest checkout, multi-currency, recommendations, abandoned-cart recovery, Docker, CI/CD | Not started |
 
 Extra milestones M8–M10 add account and shopping extras and the launch; see the roadmap below.
@@ -213,13 +213,16 @@ Sign in as the admin and you land on **http://localhost:5173/admin** (staff also
 
 | Screen | What you can do |
 |---|---|
-| Dashboard | Today's and the last 30 days' sales, revenue per day, best sellers, low stock, and orders waiting to be confirmed, packed or shipped, and reviews waiting for moderation |
+| Dashboard | Today's and the last 30 days' sales, revenue per day, best sellers, low stock, and orders waiting to be confirmed, packed or shipped, reviews and gallery photos waiting for moderation, and support requests waiting for a reply |
 | Reports | Sales for any period (Indian days): totals, revenue per day, COD vs online, best sellers, cancellations and refunds; download every order as CSV |
 | Orders | Filter by status, payment, date or customer; confirm → pack → ship → deliver with notes the customer sees; cancel or mark returned (stock comes back, paid orders are refunded) |
 | Customers | Search accounts with their orders and spend; create customer or staff accounts; change names and roles; deactivate an account (signs it out everywhere). Admins cannot deactivate or demote themselves |
 | Coupons | Percentage or fixed codes with a cap, minimum order, total and per-customer limits and dates; see each code's status and use |
 | Promotions | Automatic offers (second strap off, buy X get Y, bundle price, first order, free delivery, free gift), limited to strap types or collections, with a minimum spend, dates and priority. See each offer's state and how many orders used it |
 | Reviews | Publish, reject or hide customer reviews, with a reason the customer sees; filter by status, stars or product |
+| Support requests | The contact form inbox: requests that need a reply first, filter by topic or search; reply in the conversation and mark in progress or resolved |
+| Customer gallery | Approve or reject customer photos (with a reason the customer sees) before they appear on /gallery |
+| Newsletter | Subscribers from the homepage and footer forms; search, and unsubscribe or re-subscribe someone |
 | Products | Create and edit products, upload photos, and manage each variant's SKU, prices, sale price, stock and fit |
 | Inventory | Stock lowest first, receive stock or correct a count with a reason, and see each variant's full history |
 | Catalog settings | Categories, collections, materials, colours and lug widths |
@@ -235,7 +238,7 @@ Sign in as the admin and you land on **http://localhost:5173/admin** (staff also
 ### Postman
 
 Import the collection [`docs/postman/Watch-Strap-Platform.postman_collection.json`](docs/postman/Watch-Strap-Platform.postman_collection.json) and the environment [`Watch-Strap-Platform.postman_environment.json`](docs/postman/Watch-Strap-Platform.postman_environment.json), then pick the **Watch Strap Platform (local)** environment.
-- It has one folder per module (21 folders, 166 requests).
+- It has one folder per module (22 folders, 186 requests).
 - Every request has a saved example response.
 - Run **Auth → Login as admin** and **Login as customer** first. Tokens and ids are saved into collection variables automatically, so the folders can be run top to bottom.
 - The environment only sets `baseUrl`. Change it there if your API is not on port 5000.
@@ -301,7 +304,9 @@ Base URL: `/api`. Write routes marked **admin** need an admin JWT (`Authorizatio
 | Find My Strap | `GET /compatibility/search` |
 | Compatibility (admin) | `GET /compatibility/mappings` · `POST` · `POST /bulk` · `GET /:id` · `PUT /:id` · `DELETE /:id` (deactivates) |
 | Uploads | `POST /uploads` (admin; multipart field `images`: 1–10 jpg/png/webp files, 5 MB each) · `POST /uploads/avatar` (signed in, one photo) |
-| Newsletter | `POST /newsletter/subscribe` (public) |
+| Newsletter | `POST /newsletter/subscribe` · `POST /newsletter/unsubscribe` (public) · `GET /newsletter/subscribers` · `PATCH /newsletter/subscribers/:id/status` (admin) |
+| Gallery | `GET /gallery` (public, approved) · `POST /uploads/gallery` · `POST /gallery` · `GET /gallery/mine` · `GET /gallery/my-straps` · `DELETE /gallery/:id` (customer) · `GET /gallery/manage` · `PATCH /gallery/:id/status` (admin) |
+| Support | `POST /support` (contact form, guests too) · `GET /support/mine` · `GET /support/mine/:id` · `POST /support/mine/:id/replies` (customer) · `GET /support` · `GET /support/:id` · `POST /support/:id/replies` · `PATCH /support/:id/status` (admin) |
 | Addresses (customer) | `GET /addresses` · `POST` · `GET /:id` · `PUT /:id` · `PATCH /:id/default` · `DELETE /:id` |
 | Cart | `POST /cart/preview` (guest, public) · `GET /cart` · `POST /cart/items` · `PUT /cart/items/:variantId` · `DELETE /cart/items/:variantId` · `DELETE /cart` · `POST /cart/merge` |
 | Wishlist (customer) | `GET /wishlist` · `POST /wishlist/:productId` · `DELETE /wishlist/:productId` |
@@ -356,7 +361,7 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 
 - **Online payment is simulated.** The mock gateway follows a real gateway's create → pay → verify steps, but takes no money and checks no signature. Razorpay is planned for Tier 3.
 - **Signing out does not revoke the token on the server.** JWTs are stateless, so a copied token stays valid until it expires (7 days by default). Changing the password or deactivating the account does revoke every token. "Log out everywhere" is planned for M8.
-- **No emails or SMS.** Order updates appear in My orders only. There is no password reset by email yet (M8).
+- **No emails or SMS.** Order updates appear in My orders only. There is no password reset by email yet (M8). Newsletter subscribers are collected but no newsletter is sent, and a guest who uses the contact form cannot read staff replies on the site: staff must also answer by email or phone.
 - **Mobile number sign-in needs an SMS provider before launch.** The account menu's "Login / Sign up" sends a 6-digit code to a mobile number. No SMS is sent yet: in development the code is printed in the API terminal and shown under the code box, and production refuses mobile sign-in (503) until a provider such as MSG91 is connected. In India this also needs a DLT-registered sender ID and message template. Accounts made by mobile number have no email or password; email sign-in keeps working for everyone else.
 - **Images are stored on the server's disk by default** (`backend/uploads`). Set `CLOUDINARY_URL` to store new uploads on Cloudinary instead (tested with a mocked Cloudinary; try one real upload after adding the key). Images already on disk are not moved.
 - **No guest checkout.** Guests can fill a cart, but must sign in to check out. Their cart moves into their account when they sign in.
@@ -377,7 +382,7 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 | M4 | Checkout, orders, coupons, COD + mock online payment, inventory, order tracking | Done |
 | M5 | Admin back office: dashboard, reports, orders, customers, coupons, products, inventory, catalog, watches, compatibility | Done |
 | M6 | Verified reviews with photos, QA, documentation | Done |
-| M7 | Tier 2: store settings, homepage sections, activity log, promotions, CMS pages, blog and FAQ (done); customer gallery, newsletter, support, CSV exports | In progress |
+| M7 | Tier 2: store settings, homepage sections, activity log, promotions, CMS pages, blog and FAQ, customer gallery, newsletter and support requests (done); CSV exports, M7 QA | In progress |
 | M8 | Account extras: forgot password, email verification, profile edit, log out everywhere, Google sign-in, mobile OTP | Planned |
 | M9 | Shopping extras: My Watches, lug width guide, recently viewed, back-in-stock alerts, compare, search suggestions, bundles | Planned |
 | M10 | Launch: live deploy, PWA, dark mode, WhatsApp updates, strap-on-watch preview | Planned |
@@ -390,7 +395,7 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 | [API reference](docs/API.md) | Every endpoint with its access, parameters, limits and errors |
 | [Database notes](docs/DATABASE.md) | Collections, fields, relationships and indexes |
 | [QA report](docs/QA_REPORT.md) | The acceptance checklist, how each item was tested, and bugs fixed |
-| [Postman collection](docs/postman/) | 166 requests in 21 folders, with an environment and example responses |
+| [Postman collection](docs/postman/) | 186 requests in 22 folders, with an environment and example responses |
 
 ## 👤 Author
 

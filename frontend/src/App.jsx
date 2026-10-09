@@ -9,6 +9,8 @@ import StoreLayout from './layouts/StoreLayout'
 import AccountOverviewPage from './pages/customer/account/AccountOverviewPage'
 import AddressesPage from './pages/customer/account/AddressesPage'
 import ProfilePage from './pages/customer/account/ProfilePage'
+import { MyRequestPage, MyRequestsPage } from './pages/customer/account/SupportPages'
+import { ContactPage, GalleryPage, UnsubscribePage } from './pages/customer/CommunityPages'
 import OrderDetailPage from './pages/customer/account/OrderDetailPage'
 import OrdersPage from './pages/customer/account/OrdersPage'
 import MyReviewsPage from './pages/customer/account/MyReviewsPage'
@@ -62,6 +64,9 @@ export default function App() {
         <Route path="blog" element={<BlogListPage />} />
         <Route path="blog/:slug" element={<BlogPostPage />} />
         <Route path="faq" element={<FaqPage />} />
+        <Route path="gallery" element={<GalleryPage />} />
+        <Route path="contact" element={<ContactPage />} />
+        <Route path="newsletter/unsubscribe" element={<UnsubscribePage />} />
         <Route path="cart" element={<CartPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
@@ -77,6 +82,8 @@ export default function App() {
             <Route path="wishlist" element={<WishlistPage />} />
             <Route path="addresses" element={<AddressesPage />} />
             <Route path="profile" element={<ProfilePage />} />
+            <Route path="support" element={<MyRequestsPage />} />
+            <Route path="support/:id" element={<MyRequestPage />} />
           </Route>
         </Route>
 

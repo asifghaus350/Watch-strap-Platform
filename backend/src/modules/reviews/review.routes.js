@@ -5,7 +5,7 @@ const reviewService = require("./review.service");
 const validate = require("../../middleware/validate");
 const { authenticate, adminOnly } = require("../../middleware/auth");
 const { sendSuccess } = require("../../utils/response");
-const { idParam } = require("../../utils/validators");
+const { idParam, isUploadedImage } = require("../../utils/validators");
 const { REVIEW_STATUSES } = require("../../constants/enums");
 const { maxReviewImages } = require("../../config/commerce");
 
@@ -32,12 +32,7 @@ const textRules = (partial) => [
     .isArray({ max: maxReviewImages })
     .withMessage(`Add up to ${maxReviewImages} photos`),
   // Only photos uploaded to this store, never links to other sites.
-  body("images.*")
-    .isURL({ require_protocol: true, require_tld: false })
-    .withMessage("Each photo must be an uploaded image")
-    .bail()
-    .custom((url) => new URL(url).pathname.startsWith("/uploads/"))
-    .withMessage("Each photo must be an uploaded image"),
+  body("images.*").custom(isUploadedImage).withMessage("Each photo must be an uploaded image"),
 ];
 
 const createRules = [

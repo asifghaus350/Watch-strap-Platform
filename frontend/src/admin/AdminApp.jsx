@@ -3,6 +3,7 @@ import { Link, Route, Routes } from 'react-router-dom'
 import AdminLayout from './AdminLayout'
 import ActivityPage from './pages/ActivityPage'
 import CatalogSettingsPage from './pages/CatalogSettingsPage'
+import { GalleryAdminPage, SubscribersPage, SupportInboxPage, SupportRequestAdminPage } from './pages/CommunityAdminPages'
 import CompatibilityPage from './pages/CompatibilityPage'
 import { BlogAdminPage, FaqAdminPage, PagesAdminPage } from './pages/ContentAdminPages'
 import CouponsPage from './pages/CouponsPage'
@@ -49,6 +50,10 @@ export default function AdminApp() {
         <Route path="coupons" element={<CouponsPage />} />
         <Route path="promotions" element={<PromotionsPage />} />
         <Route path="reviews" element={<ReviewsPage />} />
+        <Route path="support" element={<SupportInboxPage />} />
+        <Route path="support/:id" element={<SupportRequestAdminPage />} />
+        <Route path="gallery" element={<GalleryAdminPage />} />
+        <Route path="newsletter" element={<SubscribersPage />} />
         <Route path="products" element={<ProductsPage />} />
         <Route path="products/:id" element={<ProductEditorPage />} />
         <Route path="inventory" element={<InventoryPage />} />

@@ -29,6 +29,17 @@ const migrations = [
       return `${result.modifiedCount} user(s) updated`;
     },
   },
+  {
+    name: "Give every newsletter subscriber an unsubscribe token",
+    async up(db) {
+      const crypto = require("crypto");
+      const missing = await db.collection("subscribers").find({ unsubscribeToken: { $exists: false } }).project({ _id: 1 }).toArray();
+      for (const { _id } of missing) {
+        await db.collection("subscribers").updateOne({ _id }, { $set: { unsubscribeToken: crypto.randomBytes(24).toString("hex") } });
+      }
+      return `${missing.length} subscriber(s) updated`;
+    },
+  },
 ];
 
 const migrate = async () => {

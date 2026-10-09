@@ -30,6 +30,10 @@ const Promotion = require("../src/models/Promotion");
 const CmsPage = require("../src/models/CmsPage");
 const BlogPost = require("../src/models/BlogPost");
 const Faq = require("../src/models/Faq");
+const GalleryPhoto = require("../src/models/GalleryPhoto");
+const SupportRequest = require("../src/models/SupportRequest");
+const Subscriber = require("../src/models/Subscriber");
+const supportService = require("../src/modules/support/support.service");
 const content = require("./data/content");
 const { refreshDerivedPricing } = require("../src/modules/catalog/product.service");
 const { rupeesToPaise } = require("../src/utils/money");
@@ -240,6 +244,89 @@ const seedOrders = async (users) => {
  * few days after delivery, then moderated through the real service so the
  * products' ratings are calculated, not typed in.
  */
+/**
+ * Community demo data: gallery photos (two approved, one waiting), support
+ * requests (one answered, one new from a guest) and newsletter subscribers.
+ */
+const seedCommunity = async (users) => {
+  const admin = users.find((user) => user.role === "admin");
+  const [asha, rahul] = users.filter((user) => user.role === "customer");
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const day = (daysAgo) => new Date(Date.now() - daysAgo * DAY_MS);
+
+  const boughtBy = async (user) => {
+    const ids = await Order.distinct("items.productId", { userId: user._id, orderStatus: "delivered" });
+    return Product.find({ _id: { $in: ids } }).select("name").sort({ name: 1 }).lean();
+  };
+  const [ashaStraps, rahulStraps] = await Promise.all([boughtBy(asha), boughtBy(rahul)]);
+
+  const photos = await GalleryPhoto.create([
+    {
+      userId: asha._id,
+      productId: ashaStraps[0]?._id ?? null,
+      image: placeholderImage("Customer photo: on a field watch", "#5B3A29"),
+      caption: "Swapped the metal bracelet for this and never looked back.",
+      watchName: "Titan Neo Classic",
+      status: "approved",
+      moderatedBy: admin._id,
+      moderatedAt: day(6),
+      createdAt: day(7),
+    },
+    {
+      userId: rahul._id,
+      productId: rahulStraps[0]?._id ?? null,
+      image: placeholderImage("Customer photo: on a dive watch", "#1F2A44"),
+      caption: "Monsoon tested. Still looks new.",
+      watchName: "Casio Edifice",
+      status: "approved",
+      moderatedBy: admin._id,
+      moderatedAt: day(3),
+      createdAt: day(4),
+    },
+    {
+      userId: rahul._id,
+      image: placeholderImage("Customer photo: weekend look", "#3E5641"),
+      caption: "Weekend look.",
+      watchName: "Seiko 5 Sports",
+      createdAt: day(1),
+    },
+  ]);
+
+  const answered = await SupportRequest.create({
+    requestNumber: await supportService.nextRequestNumber(day(5)),
+    userId: asha._id,
+    name: asha.name,
+    email: asha.email,
+    topic: "fit",
+    subject: "Will a 20mm strap fit my Titan?",
+    status: "in_progress",
+    messages: [
+      { from: "customer", authorId: asha._id, body: "My watch says 20mm between the lugs. Is the Heritage strap a good fit?", createdAt: day(5) },
+      { from: "staff", authorId: admin._id, body: "Yes, any 20mm strap fits. The Heritage comes with quick-release pins, so no tools are needed.", createdAt: day(4) },
+    ],
+    lastMessageAt: day(4),
+    lastMessageFrom: "staff",
+    createdAt: day(5),
+  });
+  const guest = await SupportRequest.create({
+    requestNumber: await supportService.nextRequestNumber(day(0)),
+    name: "Kavya Menon",
+    email: "kavya@example.com",
+    topic: "product",
+    subject: "Do you make 19mm straps?",
+    messages: [{ from: "customer", body: "I have an older watch with 19mm lugs. Do you have anything that fits?", createdAt: day(0) }],
+    lastMessageAt: day(0),
+  });
+
+  const subscribers = await Subscriber.create([
+    { email: asha.email, source: "homepage", subscribedAt: day(20) },
+    { email: "kavya@example.com", source: "footer", subscribedAt: day(2) },
+    { email: "old.reader@example.com", source: "homepage", status: "unsubscribed", subscribedAt: day(60), unsubscribedAt: day(10) },
+  ]);
+
+  return { galleryPhotos: photos.length, supportRequests: [answered, guest].length, subscribers: subscribers.length };
+};
+
 const seedReviews = async (users) => {
   const admin = users.find((user) => user.role === "admin");
   const delivered = await Order.find({ orderStatus: "delivered" }).sort({ createdAt: 1 }).lean();
@@ -483,6 +570,7 @@ const seedDatabase = async () => {
   const reviewCount = await seedReviews(users);
   const promotionCount = await seedPromotions(ref);
   const contentCounts = await seedContent(users);
+  const communityCounts = await seedCommunity(users);
 
   return {
     users: users.length,
@@ -492,6 +580,7 @@ const seedDatabase = async () => {
     reviews: reviewCount,
     promotions: promotionCount,
     ...contentCounts,
+    ...communityCounts,
     watchBrands: watch.brands.size,
     watchSizes: watch.sizes,
     products: productIds.length,

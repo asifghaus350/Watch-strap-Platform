@@ -25,6 +25,31 @@ export const authApi = {
 
 export const newsletterApi = {
   subscribe: (email, source) => request({ method: 'post', url: '/newsletter/subscribe', data: { email, source } }),
+  unsubscribe: (token) => request({ method: 'post', url: '/newsletter/unsubscribe', data: { token } }),
+}
+
+export const galleryApi = {
+  /** Approved photos, with meta. */
+  list: (params) => request({ url: '/gallery', params: cleanParams(params) }),
+  mine: () => request({ url: '/gallery/mine' }),
+  /** Straps from delivered orders, to tag a photo with. */
+  myStraps: () => request({ url: '/gallery/my-straps' }),
+  upload: (file) => {
+    const form = new FormData()
+    form.append('images', file)
+    return request({ method: 'post', url: '/uploads/gallery', data: form })
+  },
+  /** { image, caption?, watchName?, productId? } */
+  submit: (body) => request({ method: 'post', url: '/gallery', data: body }),
+  remove: (id) => request({ method: 'delete', url: `/gallery/${id}` }),
+}
+
+export const supportApi = {
+  /** The contact form: { name?, email?, phone?, topic, orderId?, subject, message } */
+  create: (body) => request({ method: 'post', url: '/support', data: body }),
+  mine: () => request({ url: '/support/mine' }),
+  get: (id) => request({ url: `/support/mine/${id}` }),
+  reply: (id, message) => request({ method: 'post', url: `/support/mine/${id}/replies`, data: { message } }),
 }
 
 export const catalogApi = {
@@ -241,6 +266,23 @@ export const adminActivityApi = {
 export const adminReviewApi = {
   list: (params) => request({ url: '/reviews', params: cleanParams(params) }),
   setStatus: (id, status, note) => request({ method: 'patch', url: `/reviews/${id}/status`, data: note ? { status, note } : { status } }),
+}
+
+export const adminGalleryApi = {
+  list: (params) => request({ url: '/gallery/manage', params: cleanParams(params) }),
+  setStatus: (id, status, note) => request({ method: 'patch', url: `/gallery/${id}/status`, data: note ? { status, note } : { status } }),
+}
+
+export const adminSupportApi = {
+  list: (params) => request({ url: '/support', params: cleanParams(params) }),
+  get: (id) => request({ url: `/support/${id}` }),
+  reply: (id, body) => request({ method: 'post', url: `/support/${id}/replies`, data: body }),
+  setStatus: (id, status) => request({ method: 'patch', url: `/support/${id}/status`, data: { status } }),
+}
+
+export const adminNewsletterApi = {
+  list: (params) => request({ url: '/newsletter/subscribers', params: cleanParams(params) }),
+  setStatus: (id, status) => request({ method: 'patch', url: `/newsletter/subscribers/${id}/status`, data: { status } }),
 }
 
 export const addressApi = {

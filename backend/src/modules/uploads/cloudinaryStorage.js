@@ -64,4 +64,11 @@ const save = async (buffer, type) => {
   return { url: result.secure_url, path: result.public_id };
 };
 
-module.exports = { isEnabled, parseCloudinaryUrl, sign, save };
+/** True for an image this store's Cloudinary account holds. */
+const isCloudinaryImage = (url) => {
+  const config = isEnabled() ? parseCloudinaryUrl() : null;
+  if (!config) return false;
+  return url.hostname === "res.cloudinary.com" && url.pathname.startsWith(`/${config.cloudName}/image/upload/`);
+};
+
+module.exports = { isEnabled, parseCloudinaryUrl, sign, save, isCloudinaryImage };

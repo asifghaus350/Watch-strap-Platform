@@ -34,7 +34,8 @@ const run = async () => {
         `${summary.watchSizes} watch sizes, ${summary.products} products, ` +
         `${summary.variants} variants, ${summary.mappings} compatibility mappings, ` +
         `${summary.coupons} coupons, ${summary.promotions} promotions, ${summary.orders} orders, ${summary.reviews} reviews, ` +
-        `${summary.pages} pages, ${summary.posts} blog posts and ${summary.faqs} FAQs.`
+        `${summary.pages} pages, ${summary.posts} blog posts, ${summary.faqs} FAQs, ` +
+        `${summary.galleryPhotos} gallery photos, ${summary.supportRequests} support requests and ${summary.subscribers} subscribers.`
     );
     console.log(`Coupons to try at checkout: ${summary.couponCodes.join(", ")}`);
     console.log("\nDemo logins (local development only):");

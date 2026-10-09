@@ -45,6 +45,9 @@ const VARIABLES = [
   ["couponId", ""],
   ["reviewId", ""],
   ["promotionId", ""],
+  ["galleryPhotoId", ""],
+  ["supportRequestId", ""],
+  ["subscriberId", ""],
   ["pageId", ""],
   ["postId", ""],
   ["faqId", ""],
@@ -695,12 +698,6 @@ const collection = {
           query: [["limit", "3"]],
           description: "Store-wide rating from approved reviews and the latest 4 and 5 star reviews.",
         }),
-        request("Subscribe to the newsletter", "POST", "/api/newsletter/subscribe", {
-          auth: "none",
-          body: { email: "reader.{{$timestamp}}@example.com", source: "homepage" },
-          statusTest: statusIs(200, 201),
-          description: "201 for a new subscriber, 200 when already subscribed or signing up again.",
-        }),
         request("My reviews", "GET", "/api/reviews/mine", { auth: "customer" }),
         request("Edit my review", "PUT", "/api/reviews/{{reviewId}}", {
           auth: "customer",
@@ -884,6 +881,66 @@ const collection = {
       ],
       "Run after the other folders: these change store settings, which feed checkout prices."
     ),
+
+    folder("Community: gallery, support, newsletter", [
+      request("Gallery (public)", "GET", "/api/gallery", { auth: "none", query: [["limit", "12"]], description: "Approved customer photos, newest first." }),
+      request("Straps I can tag", "GET", "/api/gallery/my-straps", { auth: "customer", description: "Straps from the customer's delivered orders." }),
+      request("Share a gallery photo", "POST", "/api/gallery", {
+        auth: "customer",
+        body: { image: "{{baseUrl}}/uploads/2026/10/demo.png", caption: "Looks great on my Seiko", watchName: "Seiko Presage" },
+        description: "image must be an uploaded image (POST /api/uploads/gallery returns its url). Waits for approval; at most 5 waiting per customer.",
+        tests: [save("galleryPhotoId", "pm.response.json().data._id")],
+      }),
+      request("My gallery photos", "GET", "/api/gallery/mine", { auth: "customer" }),
+      request("Gallery moderation queue", "GET", "/api/gallery/manage", { query: [["status", "pending"]] }),
+      request("Approve a gallery photo", "PATCH", "/api/gallery/{{galleryPhotoId}}/status", { body: { status: "approved" } }),
+      request("Remove my gallery photo", "DELETE", "/api/gallery/{{galleryPhotoId}}", { auth: "customer" }),
+      request("Contact form (guest)", "POST", "/api/support", {
+        auth: "none",
+        body: { name: "Kavya Menon", email: "kavya@example.com", topic: "product", subject: "Do you make 19mm straps?", message: "I have an older watch with 19mm lugs." },
+        description: "A guest must leave an email or a mobile number. Returns the request number (SR-YYMMDD-NNNN).",
+      }),
+      request("Contact form (customer)", "POST", "/api/support", {
+        auth: "customer",
+        body: { topic: "fit", subject: "Will a 20mm strap fit?", message: "My watch has 20mm lugs. Which straps fit it?" },
+        description: "Name, email and phone come from the account. orderId may name one of the customer's own orders.",
+        tests: [save("supportRequestId", "pm.response.json().data._id")],
+      }),
+      request("My requests", "GET", "/api/support/mine", { auth: "customer" }),
+      request("Support inbox (admin)", "GET", "/api/support", {
+        query: [["waiting", "true"]],
+        description: "waiting=true: the customer wrote last and it is not resolved. meta.waiting counts them.",
+      }),
+      request("Support request (admin)", "GET", "/api/support/{{supportRequestId}}"),
+      request("Reply as staff", "POST", "/api/support/{{supportRequestId}}/replies", {
+        body: { message: "Yes, every 20mm strap in the shop fits it.", status: "resolved" },
+        description: "Without status, an open request moves to in_progress.",
+      }),
+      request("My request with the reply", "GET", "/api/support/mine/{{supportRequestId}}", { auth: "customer" }),
+      request("Write again (reopens)", "POST", "/api/support/mine/{{supportRequestId}}/replies", {
+        auth: "customer",
+        body: { message: "Thanks! I will order the Heritage strap." },
+      }),
+      request("Set request status (admin)", "PATCH", "/api/support/{{supportRequestId}}/status", { body: { status: "resolved" } }),
+      request("Subscribe to the newsletter", "POST", "/api/newsletter/subscribe", {
+        auth: "none",
+        body: { email: "reader.{{$timestamp}}@example.com", source: "footer" },
+        statusTest: statusIs(200, 201),
+        description: "201 for a new subscriber, 200 when already subscribed or signing up again.",
+      }),
+      request("Subscribers (admin)", "GET", "/api/newsletter/subscribers", {
+        query: [["status", "subscribed"]],
+        tests: [save("subscriberId", "pm.response.json().data[0]._id")],
+      }),
+      request("Unsubscribe a subscriber (admin)", "PATCH", "/api/newsletter/subscribers/{{subscriberId}}/status", { body: { status: "unsubscribed" } }),
+      request("Subscribe again (admin)", "PATCH", "/api/newsletter/subscribers/{{subscriberId}}/status", { body: { status: "subscribed" } }),
+      request("Unsubscribe link with an unknown token", "POST", "/api/newsletter/unsubscribe", {
+        auth: "none",
+        body: { token: "000000000000000000000000000000000000000000000000" },
+        statusTest: statusIs(404),
+        description: "The real token is only in the email link; it is never listed by the API.",
+      }),
+    ]),
 
     folder("Uploads (admin)", [
       request("Upload images", "POST", "/api/uploads", {
