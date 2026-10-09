@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 
 import { authApi } from '../../../api/endpoints'
 import FormField from '../../../components/common/FormField'
+import { ConfirmDialog } from '../../../components/common/Modal'
 import Avatar from '../../../components/account/Avatar'
 import { Button } from '../../../components/common/ui'
 import { useAuth } from '../../../context/AuthContext'
@@ -217,6 +219,7 @@ function DetailsSection({ user, hasPassword, onSaved }) {
             )}
           </p>
         </div>
+        {user.googleId ? <p className="text-sm text-ink-soft">Connected to Google: you can sign in with the Google account for this email.</p> : null}
         <Button type="submit" loading={busy}>
           Save details
         </Button>
@@ -315,6 +318,31 @@ function PasswordSection({ hasPassword, onChanged }) {
   )
 }
 
+function SessionsSection() {
+  const { logoutEverywhere } = useAuth()
+  const navigate = useNavigate()
+  const [asking, setAsking] = useState(false)
+
+  return (
+    <Section title="Signed-in devices" description="Lost a phone, or signed in on a shared computer? End every session, including this one.">
+      <Button type="button" variant="outline" onClick={() => setAsking(true)}>
+        Sign out of all devices
+      </Button>
+      <ConfirmDialog
+        open={asking}
+        title="Sign out of all devices?"
+        message="You will be signed out here too, and need to sign in again on each device."
+        confirmLabel="Sign out everywhere"
+        onConfirm={async () => {
+          await logoutEverywhere()
+          navigate('/login', { replace: true })
+        }}
+        onClose={() => setAsking(false)}
+      />
+    </Section>
+  )
+}
+
 export default function ProfilePage() {
   useDocumentTitle('Profile')
   const { user, setUser, startSession } = useAuth()
@@ -339,6 +367,7 @@ export default function ProfilePage() {
           profile.refetch()
         }}
       />
+      <SessionsSection />
     </div>
   )
 }

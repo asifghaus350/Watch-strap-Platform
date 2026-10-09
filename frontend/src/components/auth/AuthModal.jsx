@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useToast } from '../../context/ToastContext'
 import { useSettings } from '../../hooks/useSettings'
 import { Modal } from '../common/Modal'
+import GoogleSignIn from './GoogleSignIn'
 import PhoneLogin from './PhoneLogin'
 
 /** The quick sign-in dialog opened from the header's account menu. */
@@ -21,6 +22,7 @@ export default function AuthModal({ open, onClose }) {
     <Modal open={open} onClose={onClose} title="Login or sign up" size="sm">
       <p className="mb-5 text-sm text-ink-soft">Use your mobile number. We will send you a one-time code, no password needed.</p>
       <PhoneLogin idPrefix="modal-otp" onSignedIn={signedIn} />
+      <GoogleSignIn onSignedIn={signedIn} />
       <div className="my-5 flex items-center gap-3 text-xs uppercase tracking-wide text-muted">
         <span className="h-px flex-1 bg-line" />
         or

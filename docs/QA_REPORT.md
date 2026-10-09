@@ -111,6 +111,6 @@ Other checks:
 
 ## Known limitations
 
-- **Signing out does not revoke the token on the server.** JWTs are stateless: the browser forgets the token, but a copied token stays valid until it expires (7 days). Changing the password or deactivating the account still revokes every token. "Log out everywhere" is planned for M8.
+- ~~Signing out does not revoke the token on the server.~~ Fixed in M8 Part 2: signing out revokes the token on the server, and "Sign out of all devices" ends every session.
 - Online payment is a simulation. No real gateway is connected.
 - Watch lug widths and products are illustrative demo data, not manufacturer specifications.

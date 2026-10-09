@@ -1,3 +1,4 @@
+const RevokedToken = require("../../models/RevokedToken");
 const User = require("../../models/User");
 const AppError = require("../../errors/AppError");
 const { generateToken } = require("../../utils/jwt");
@@ -139,7 +140,29 @@ const changePassword = async (userId, { currentPassword, newPassword }) => {
   return issueSession(user);
 };
 
+/**
+ * Signs out this device: the token stops working at once, not only when it
+ * expires. Older tokens without an id simply run out.
+ */
+const logout = async (userId, { jti, expiresAt }) => {
+  if (!jti) return;
+  await RevokedToken.updateOne(
+    { jti },
+    { $setOnInsert: { jti, userId, expiresAt: expiresAt ?? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) } },
+    { upsert: true }
+  );
+};
+
+/** Signs out every device, this one included. */
+const logoutEverywhere = async (userId) => {
+  const user = await getActiveUser(userId);
+  user.tokenVersion += 1;
+  await user.save();
+};
+
 module.exports = {
+  logout,
+  logoutEverywhere,
   registerCustomer,
   loginUser,
   getProfile,

@@ -107,6 +107,7 @@ A customer or admin account.
 | `email` | String | Required unless the account has a `phone`. Unique, lowercase, trimmed, must match `^[^\s@]+@[^\s@]+\.[^\s@]+$`. |
 | `phone` | String | Optional 10-digit Indian mobile number (`^[6-9]\d{9}$`), unique. Set when an account is created by mobile sign-in. |
 | `phoneVerifiedAt` | Date | Default `null`. Set when a code sent to `phone` is verified. |
+| `googleId` | String | The Google account (`sub`) linked by Google sign-in. Unique when present. With it, no password is required. |
 | `emailVerifiedAt` | Date | Default `null`. Set by the emailed verification link or a password reset; cleared when the email changes. Seeded accounts start verified. |
 | `password` | String | Required unless the account has a `phone`. At least 8 characters, `select: false`. Stored as a bcrypt hash. |
 | `role` | String | Enum `customer`, `admin` (`USER_ROLES`). Default `customer`. |
@@ -802,6 +803,20 @@ A message from the contact form and its conversation (`modules/support`).
 | `lastMessageAt`, `lastMessageFrom` | Date, String | For sorting the inbox and "Needs a reply". |
 
 **Indexes:** `{ requestNumber: 1 }` unique; `{ status: 1, lastMessageAt: -1 }` (inbox); `{ userId: 1, lastMessageAt: -1 }` (My requests).
+
+---
+
+## RevokedToken
+
+A signed-out token (`POST /auth/logout`).
+
+| Field | Type | Notes |
+|---|---|---|
+| `jti` | String | The token's own id, unique. |
+| `userId` | ObjectId → User | Required. |
+| `expiresAt` | Date | The token's own expiry; the TTL index deletes the entry then, when the token would have stopped working anyway. |
+
+**Indexes:** `{ jti: 1 }` unique; `{ expiresAt: 1 }` TTL. `middleware/auth.js` checks it on every signed-in request, next to the user's `tokenVersion`.
 
 ---
 

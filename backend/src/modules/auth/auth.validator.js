@@ -135,10 +135,19 @@ const linkTokenRule = () =>
     .withMessage("This link is not valid");
 
 const forgotPasswordRules = [emailRule()];
+const googleRules = [
+  body("credential")
+    .isString()
+    .withMessage("Google sign-in failed. Please try again.")
+    .bail()
+    .isLength({ min: 20, max: 4096 })
+    .withMessage("Google sign-in failed. Please try again."),
+];
 const resetPasswordRules = [linkTokenRule(), passwordRule("password", "Password")];
 const verifyEmailRules = [linkTokenRule()];
 
 module.exports = {
+  googleRules,
   forgotPasswordRules,
   resetPasswordRules,
   verifyEmailRules,

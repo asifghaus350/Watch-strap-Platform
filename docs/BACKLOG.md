@@ -24,8 +24,8 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 ### M8: Account
 - [x] B11. Forgot password (reset by email). Done 2026-10-09 (M8 Part 1). Needs SMTP_URL before launch.
 - [x] B12. Email verification. Done 2026-10-09 (M8 Part 1): link on sign-up and email change, reminder in My account.
-- [ ] B13. Log out everywhere (sign-out also revokes the token on the server).
-- [ ] B14. Google sign-in.
+- [x] B13. Log out everywhere (sign-out also revokes the token on the server). Done 2026-10-09 (M8 Part 2).
+- [x] B14. Google sign-in. Done 2026-10-09 (M8 Part 2). Needs GOOGLE_CLIENT_ID from Google Cloud Console.
 - [x] B15. Mobile OTP sign-in. Done 2026-10-08 (account menu, sign-in box, mobile tab on /login). Still needed before launch: an SMS provider and DLT registration (see D items).
 
 ### M9: Shopping

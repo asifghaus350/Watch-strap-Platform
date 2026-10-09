@@ -105,7 +105,7 @@ Limits are counted per client IP over a fixed 15-minute window. They are switche
 | Limiter | Applies to | Production | Development | 429 message |
 |---|---|---|---|---|
 | Global | Every `/api/*` route except `GET /api/health` (registered before the limiter) | 300 requests / 15 min | 3000 | `Too many requests, please try again later` |
-| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/otp/request`, `POST /auth/otp/verify`, `POST /auth/forgot-password`, `POST /auth/reset-password` and `POST /auth/verify-email`, with one shared counter | 10 requests / 15 min | 100 | `Too many authentication attempts, please try again in 15 minutes` |
+| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/otp/request`, `POST /auth/otp/verify`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `POST /auth/verify-email` and `POST /auth/google`, with one shared counter | 10 requests / 15 min | 100 | `Too many authentication attempts, please try again in 15 minutes` |
 
 ### Deactivation instead of deletion and `includeInactive`
 
@@ -308,7 +308,38 @@ Checks the latest code sent to the number. An existing account is signed in. A n
 
 **Access:** Signed in.
 
-Returns `Logout successful`. JWTs are stateless, so the client simply discards its token. No server-side revocation happens.
+Returns `Logout successful`. Every token carries its own id (`jti`); signing out stores that id in `RevokedToken` until the token's expiry, so **this token stops working on the server at once** (the next request with it is `401`). Other devices stay signed in. Older tokens issued without an id simply run out.
+
+### POST /auth/logout-all
+
+**Access:** Signed in.
+
+Ends **every** session of the account, this one included, by raising `tokenVersion` (the same mechanism as a password change). Returns `Signed out on every device`. An admin doing this is written to the activity log.
+
+### GET /auth/google/config
+
+**Access:** Public. `data: { enabled, clientId }`. Google sign-in is on when the server has `GOOGLE_CLIENT_ID`; the storefront then shows Google's "Continue with Google" button on sign-in, sign-up and the sign-in box.
+
+### POST /auth/google
+
+**Access:** Public. Auth rate limit. `{ credential }`: the ID token Google's button returns.
+
+The server checks the token itself against Google's published keys (`https://www.googleapis.com/oauth2/v3/certs`, cached as long as Google allows, fetched again for an unknown key id): RS256 signature, issuer `accounts.google.com`, audience = `GOOGLE_CLIENT_ID`, not expired, and `email_verified: true`. Then:
+
+1. an account with this Google id signs in;
+2. otherwise an account with the same email is **linked** (it keeps its password, and its email counts as verified);
+3. otherwise a customer account is created with the Google name, email and photo, and no password (it can set one later in Profile).
+
+**Response 200** (`Login successful`) or **201** (`Account created successfully`): `data: { user, token, created }`.
+
+| Error | Status |
+|---|---|
+| `Google sign-in failed. Please try again.` (bad signature, audience, issuer or expired) | 401 |
+| `Your Google account's email is not verified...` | 401 |
+| `Your account is inactive` | 401 |
+| `This email is linked to a different Google account.` | 409 |
+| Google's keys could not be fetched | 502 |
+| `Google sign-in is not set up on this store.` | 503 |
 
 ### GET /auth/profile
 

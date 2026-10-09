@@ -1,3 +1,4 @@
+const RevokedToken = require("../models/RevokedToken");
 const User = require("../models/User");
 const AppError = require("../errors/AppError");
 const { verifyToken } = require("../utils/jwt");
@@ -20,7 +21,8 @@ const readBearerToken = (req) => {
 
 /**
  * Requires a valid JWT. Loads the user so that deactivated accounts and
- * tokens issued before a password change (tokenVersion) are rejected.
+ * tokens issued before a password change or "sign out everywhere"
+ * (tokenVersion) are rejected, and refuses a token that was signed out.
  */
 const authenticate = async (req, res, next) => {
   const token = readBearerToken(req);
@@ -32,11 +34,12 @@ const authenticate = async (req, res, next) => {
   // JWT errors are mapped to 401 by the error middleware.
   const payload = verifyToken(token);
 
-  const user = await User.findById(payload.sub).select(
-    "role isActive tokenVersion"
-  );
+  const [user, revoked] = await Promise.all([
+    User.findById(payload.sub).select("role isActive tokenVersion"),
+    payload.jti ? RevokedToken.exists({ jti: payload.jti }) : null,
+  ]);
 
-  if (!user || !user.isActive || user.tokenVersion !== payload.tv) {
+  if (!user || !user.isActive || user.tokenVersion !== payload.tv || revoked) {
     throw new AppError("Invalid or expired authentication token", 401);
   }
 
@@ -44,6 +47,8 @@ const authenticate = async (req, res, next) => {
     userId: user._id.toString(),
     role: user.role,
   };
+  // This token's id and expiry, for signing it out.
+  req.auth = { jti: payload.jti, expiresAt: payload.exp ? new Date(payload.exp * 1000) : null };
 
   return next();
 };

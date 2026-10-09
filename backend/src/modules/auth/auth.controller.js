@@ -1,6 +1,7 @@
 const authService = require("./auth.service");
 const otpService = require("./otp.service");
 const emailLinks = require("./emailLinks.service");
+const googleService = require("./google.service");
 const { sendSuccess } = require("../../utils/response");
 
 const register = async (req, res) => {
@@ -25,7 +26,22 @@ const login = async (req, res) => {
  * can be added later without changing the API.
  */
 const logout = async (req, res) => {
+  await authService.logout(req.user.userId, req.auth);
   sendSuccess(res, { message: "Logout successful" });
+};
+
+const logoutEverywhere = async (req, res) => {
+  await authService.logoutEverywhere(req.user.userId);
+  sendSuccess(res, { message: "Signed out on every device" });
+};
+
+const googleConfig = async (req, res) => {
+  sendSuccess(res, { message: "Google sign-in", data: { enabled: googleService.isEnabled(), clientId: googleService.clientId() } });
+};
+
+const googleSignIn = async (req, res) => {
+  const data = await googleService.signInWithGoogle(req.body);
+  sendSuccess(res, { status: data.created ? 201 : 200, message: data.created ? "Account created successfully" : "Login successful", data });
 };
 
 const getProfile = async (req, res) => {
@@ -82,6 +98,9 @@ const verifyEmail = async (req, res) => {
 };
 
 module.exports = {
+  logoutEverywhere,
+  googleConfig,
+  googleSignIn,
   forgotPassword,
   resetPassword,
   resendVerification,

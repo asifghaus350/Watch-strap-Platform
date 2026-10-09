@@ -39,7 +39,7 @@ const RESOURCES = {
   "/api/users": { type: "user", noun: "account" },
   "/api/settings": { type: "settings", noun: "store settings" },
   "/api/uploads": { type: "upload", noun: "images", routes: ["/"] },
-  "/api/auth": { type: "account", noun: "own account", routes: ["/profile", "/change-password"] },
+  "/api/auth": { type: "account", noun: "own account", routes: ["/profile", "/change-password", "/logout-all"] },
 };
 
 // "export" entries are written by recordExport, not from RESOURCES.
@@ -84,8 +84,11 @@ const describe = async (seen) => {
   let details;
 
   if (type === "account") {
-    action = seen.routePath === "/change-password" ? "account.change_password" : "account.update_profile";
-    summary = seen.routePath === "/change-password" ? "Changed their password" : "Updated their profile";
+    const ACCOUNT_ACTIONS = {
+      "/change-password": ["account.change_password", "Changed their password"],
+      "/logout-all": ["account.logout_all", "Signed out on every device"],
+    };
+    [action, summary] = ACCOUNT_ACTIONS[seen.routePath] ?? ["account.update_profile", "Updated their profile"];
   } else if (type === "upload") {
     action = "upload.create";
     summary = `Uploaded ${Array.isArray(seen.data) ? seen.data.length : 0} image(s)`;

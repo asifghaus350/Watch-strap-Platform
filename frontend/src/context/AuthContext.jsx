@@ -92,6 +92,22 @@ export function AuthProvider({ children }) {
     [startSession]
   )
 
+  /** Signs in (or up) with the ID token from Google's button. */
+  const signInWithGoogle = useCallback(
+    async (credential) => {
+      const { data } = await authApi.google(credential)
+      startSession(data)
+      return { user: data.user, created: data.created }
+    },
+    [startSession]
+  )
+
+  /** Signs out every device. The server ends all sessions, then this one forgets its token. */
+  const logoutEverywhere = useCallback(async () => {
+    await authApi.logoutAll()
+    clearSession()
+  }, [clearSession])
+
   const logout = useCallback(async () => {
     try {
       await authApi.logout()
@@ -110,13 +126,15 @@ export function AuthProvider({ children }) {
       login,
       register,
       verifyOtp,
+      signInWithGoogle,
       logout,
+      logoutEverywhere,
       // After a profile change: the server's copy of the user.
       setUser,
       // After a password change: the new token replaces the old one.
       startSession,
     }),
-    [user, status, login, register, verifyOtp, logout, startSession]
+    [user, status, login, register, verifyOtp, signInWithGoogle, logout, logoutEverywhere, startSession]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

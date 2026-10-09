@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 
+import GoogleSignIn from '../../components/auth/GoogleSignIn'
 import PhoneLogin from '../../components/auth/PhoneLogin'
 import FormField from '../../components/common/FormField'
 import { Button } from '../../components/common/ui'
@@ -139,6 +140,7 @@ export function LoginPage() {
           </Button>
         </form>
       )}
+      <GoogleSignIn onSignedIn={(signedIn) => navigate(homeFor(signedIn, redirectTo), { replace: true })} />
     </AuthCard>
   )
 }
@@ -189,6 +191,7 @@ export function RegisterPage() {
           Create account
         </Button>
       </form>
+      <GoogleSignIn text="signup_with" onSignedIn={() => navigate(redirectTo, { replace: true })} />
     </AuthCard>
   )
 }

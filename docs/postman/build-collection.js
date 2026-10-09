@@ -214,7 +214,27 @@ const collection = {
         description: "Restores the demo password so the collection can run again.",
         tests: [save("customerToken", "pm.response.json().data.token")],
       }),
-      request("Logout", "POST", "/api/auth/logout", { auth: "customer" }),
+      request("Google sign-in: is it on?", "GET", "/api/auth/google/config", {
+        auth: "none",
+        description: "{ enabled, clientId }. On when GOOGLE_CLIENT_ID is set; the storefront then shows Google's button.",
+      }),
+      request("Google sign-in with a bad token", "POST", "/api/auth/google", {
+        auth: "none",
+        body: { credential: "not-a-real-google-id-token" },
+        statusTest: statusIs(401, 503),
+        description:
+          "credential is the ID token from Google's button. The account is found by Google id, then linked by email, or created. 503 when Google sign-in is not set up.",
+      }),
+      request("Logout", "POST", "/api/auth/logout", {
+        auth: "customer",
+        description: "This token stops working on the server at once. POST /api/auth/logout-all ends every session of the account.",
+      }),
+      request("Log the customer in after logout", "POST", "/api/auth/login", {
+        auth: "none",
+        body: { email: "asha@example.com", password: "Customer@123" },
+        description: "Logout revoked the old token, so later requests need a new one.",
+        tests: [save("customerToken", "pm.response.json().data.token")],
+      }),
     ]),
 
     folder("Users (admin)", [

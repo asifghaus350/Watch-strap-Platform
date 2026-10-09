@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 
 const getJwtSecret = () => {
@@ -17,6 +18,7 @@ const getJwtSecret = () => {
  * - sub: user id
  * - role: user role (informational; authorization re-reads it from the DB)
  * - tv: token version; bumping User.tokenVersion invalidates older tokens
+ * - jti: this token's own id, so signing out can revoke just this token
  */
 const generateToken = (user) => {
   return jwt.sign(
@@ -24,6 +26,7 @@ const generateToken = (user) => {
       sub: user._id.toString(),
       role: user.role,
       tv: user.tokenVersion,
+      jti: crypto.randomUUID(),
     },
     getJwtSecret(),
     { expiresIn: process.env.JWT_EXPIRES_IN || "7d" }

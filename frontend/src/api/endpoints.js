@@ -9,6 +9,11 @@ export const authApi = {
   login: (body) => request({ method: 'post', url: '/auth/login', data: body }),
   register: (body) => request({ method: 'post', url: '/auth/register', data: body }),
   logout: () => request({ method: 'post', url: '/auth/logout' }),
+  /** Ends every session of the account, this one included. */
+  logoutAll: () => request({ method: 'post', url: '/auth/logout-all' }),
+  googleConfig: () => request({ url: '/auth/google/config' }),
+  /** Google's ID token from its button; returns { user, token, created }. */
+  google: (credential) => request({ method: 'post', url: '/auth/google', data: { credential } }),
   profile: () => request({ url: '/auth/profile' }),
   requestOtp: (phone) => request({ method: 'post', url: '/auth/otp/request', data: { phone } }),
   verifyOtp: (body) => request({ method: 'post', url: '/auth/otp/verify', data: body }),
