@@ -2,6 +2,8 @@ const Order = require("../../models/Order");
 const User = require("../../models/User");
 const ProductVariant = require("../../models/ProductVariant");
 const Review = require("../../models/Review");
+const GalleryPhoto = require("../../models/GalleryPhoto");
+const supportService = require("../support/support.service");
 const { COUNTED_ORDERS, averageOrder } = require("./salesFilter");
 const { TIME_ZONE, istDateString, istDayStart, addDays, daysBetween } = require("../../utils/indiaTime");
 
@@ -85,17 +87,20 @@ const lowStock = async () => {
 
 /**
  * Work waiting on the store: COD orders to confirm, then to pack, then to
- * ship, and reviews to moderate.
+ * ship, reviews and gallery photos to moderate, and support requests
+ * waiting for a reply.
  */
 const needsAction = async () => {
-  const [toConfirm, toPack, toShip, awaitingPayment, reviewsToModerate] = await Promise.all([
+  const [toConfirm, toPack, toShip, awaitingPayment, reviewsToModerate, photosToModerate, supportWaiting] = await Promise.all([
     Order.countDocuments({ orderStatus: "pending", paymentMethod: "cod" }),
     Order.countDocuments({ orderStatus: "confirmed" }),
     Order.countDocuments({ orderStatus: "processing" }),
     Order.countDocuments({ orderStatus: "pending", paymentMethod: "mock", paymentStatus: { $ne: "paid" } }),
     Review.countDocuments({ status: "pending" }),
+    GalleryPhoto.countDocuments({ status: "pending" }),
+    supportService.countWaiting(),
   ]);
-  return { toConfirm, toPack, toShip, awaitingPayment, reviewsToModerate };
+  return { toConfirm, toPack, toShip, awaitingPayment, reviewsToModerate, photosToModerate, supportWaiting };
 };
 
 const recentOrders = async () => {

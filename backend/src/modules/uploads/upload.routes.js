@@ -30,14 +30,14 @@ const receiveReviewImages = (req, res, next) =>
     return next(error);
   });
 
-// Profile photo: any signed-in user, one image.
-const receiveAvatar = (req, res, next) =>
+// One photo from any signed-in user: a profile photo or a gallery photo.
+const receiveOne = (tooMany) => (req, res, next) =>
   multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: uploadConfig.maxFileSizeBytes, files: 1, fields: 0 },
   }).array("images", 1)(req, res, (error) => {
     if (error instanceof multer.MulterError && ["LIMIT_FILE_COUNT", "LIMIT_UNEXPECTED_FILE"].includes(error.code)) {
-      return next(new AppError("Choose one photo for your profile", 400));
+      return next(new AppError(tooMany, 400));
     }
     return next(error);
   });
@@ -52,6 +52,9 @@ router.post("/", adminOnly, receiveImages, uploadController.uploadImages);
 router.post("/reviews", authenticate, receiveReviewImages, uploadController.uploadImages);
 
 // POST /api/uploads/avatar (signed in) — one photo; save its URL with PUT /api/auth/profile.
-router.post("/avatar", authenticate, receiveAvatar, uploadController.uploadImages);
+router.post("/avatar", authenticate, receiveOne("Choose one photo for your profile"), uploadController.uploadImages);
+
+// POST /api/uploads/gallery (signed in) — one photo; send its URL to POST /api/gallery.
+router.post("/gallery", authenticate, receiveOne("Choose one photo"), uploadController.uploadImages);
 
 module.exports = router;

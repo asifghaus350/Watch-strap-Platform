@@ -758,9 +758,49 @@ A newsletter subscriber (`modules/newsletter`).
 | `source` | String | `homepage` (default), `footer` or `other`: which form was used. |
 | `subscribedAt` | Date | Set on each sign-up. |
 | `unsubscribedAt` | Date | Default `null`. |
+| `unsubscribeToken` | String | 48 hex characters, made on create, `select: false`. Goes into each newsletter email's unsubscribe link. Older documents get one from `npm run db:migrate`. |
 | `createdAt`, `updatedAt` | Date | From `timestamps`. |
 
-**Indexes:** `{ email: 1 }` unique; `{ status: 1, subscribedAt: -1 }` for the admin list (B7).
+**Indexes:** `{ email: 1 }` unique; `{ status: 1, subscribedAt: -1 }` for the admin list; `{ unsubscribeToken: 1 }` unique, sparse.
+
+---
+
+## GalleryPhoto
+
+A customer's photo for the gallery page (`modules/gallery`).
+
+| Field | Type | Notes |
+|---|---|---|
+| `userId` | ObjectId → User | Required. |
+| `image` | String | Required. An uploaded image (our `/uploads/` or our Cloudinary account), checked by the route. |
+| `caption` | String | Up to 200 characters. |
+| `watchName` | String | Up to 80 characters, in the customer's words. |
+| `productId` | ObjectId → Product | Optional; must be from one of the customer's delivered orders. |
+| `status` | String | `pending` (default), `approved`, `rejected`. Only approved photos are public. |
+| `moderationNote` | String | The rejection reason the customer sees; cleared otherwise. |
+| `moderatedBy`, `moderatedAt` | ObjectId → User, Date | Who decided, and when. |
+
+**Indexes:** `{ status: 1, createdAt: -1 }` (gallery and queue); `{ productId: 1, status: 1, createdAt: -1 }` (one strap's photos); `{ userId: 1, createdAt: -1 }` (My photos and the limit of 5 waiting photos).
+
+---
+
+## SupportRequest
+
+A message from the contact form and its conversation (`modules/support`).
+
+| Field | Type | Notes |
+|---|---|---|
+| `requestNumber` | String | Required, unique. `SR-YYMMDD-NNNN` from the `Counter` key `support-YYMMDD`. |
+| `userId` | ObjectId → User | `null` for a guest. |
+| `name`, `email`, `phone` | String | Contact details; from the account when signed in. A guest gives an email or a phone. |
+| `topic` | String | `order`, `product`, `fit`, `return`, `payment`, `account`, `other` (default). |
+| `orderId` | ObjectId → Order | Optional; the customer's own order. |
+| `subject` | String | Required, up to 120 characters. |
+| `status` | String | `open` (default), `in_progress`, `resolved`. |
+| `messages` | Array | `{ from: "customer" \| "staff", authorId, body (up to 3,000), createdAt }`. |
+| `lastMessageAt`, `lastMessageFrom` | Date, String | For sorting the inbox and "Needs a reply". |
+
+**Indexes:** `{ requestNumber: 1 }` unique; `{ status: 1, lastMessageAt: -1 }` (inbox); `{ userId: 1, lastMessageAt: -1 }` (My requests).
 
 ---
 
@@ -946,6 +986,7 @@ The tests call `Model.init()` on every model after connecting (`tests/helpers.js
 
 1. **Rename `products.isNew` to `products.isNewArrival`.** This is `updateMany({ isNew: { $exists: true } }, { $rename: { isNew: "isNewArrival" } })`, needed because Mongoose reserves `isNew`.
 2. **Add `tokenVersion` to users.** This is `updateMany({ tokenVersion: { $exists: false } }, { $set: { tokenVersion: 0 } })`.
+3. **Give every newsletter subscriber an unsubscribe token.** Subscribers without `unsubscribeToken` get a random one each.
 
 Migrations change data only. They do not touch indexes, so run `db:sync-indexes` separately.
 

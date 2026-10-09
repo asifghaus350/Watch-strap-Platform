@@ -13,9 +13,9 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 ## B. New features (roadmap)
 
 ### M7 Part 4: Community
-- [ ] **B6. Customer gallery.** Customers send photos of their strap, an admin approves them, and they appear on a gallery page.
-- [ ] **B7. Newsletter.** Subscribe from the footer and homepage, an unsubscribe link, and a subscriber list for admins.
-- [ ] **B8. Support requests.** A contact form, "My requests" for customers, and an admin inbox with status and replies.
+- [x] **B6. Customer gallery.** Done 2026-10-09: /gallery, share from the gallery page, admin approval. Customers send photos of their strap, an admin approves them, and they appear on a gallery page.
+- [x] **B7. Newsletter.** Done 2026-10-09: homepage and footer forms, unsubscribe page with token, admin list. Sending emails is part of D43. Subscribe from the footer and homepage, an unsubscribe link, and a subscriber list for admins.
+- [x] **B8. Support requests.** Done 2026-10-09: /contact, My requests with replies, admin inbox. Guests get replies by email or phone (no emails yet). A contact form, "My requests" for customers, and an admin inbox with status and replies.
 
 ### M7 Part 5: Wrap-up
 - [ ] **B9. CSV exports:** customers, inventory, newsletter and promotion usage.

@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 
-import { newsletterApi, reviewApi } from '../../api/endpoints'
+import { reviewApi } from '../../api/endpoints'
 
 import Icon from '../../components/common/Icon'
+import NewsletterForm from '../../components/common/NewsletterForm'
 import { Button, ErrorState, SectionHeading } from '../../components/common/ui'
 import { TrustBlocks } from '../../components/layout/Footer'
 import { ProductGrid } from '../../components/product/ProductCard'
@@ -283,25 +284,6 @@ function CustomerReviews({ title, eyebrow }) {
 
 /** Newsletter sign-up. */
 function Newsletter({ title, eyebrow }) {
-  const [email, setEmail] = useState('')
-  const [state, setState] = useState({ status: 'idle', message: '' })
-
-  const submit = async (event) => {
-    event.preventDefault()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setState({ status: 'error', message: 'Enter a valid email address' })
-      return
-    }
-    setState({ status: 'sending', message: '' })
-    try {
-      const response = await newsletterApi.subscribe(email.trim(), 'homepage')
-      setState({ status: 'done', message: response.message })
-      setEmail('')
-    } catch (error) {
-      setState({ status: 'error', message: error.fieldErrors?.email || error.message })
-    }
-  }
-
   return (
     <section className="bg-forest text-white">
       <div className="container-page grid gap-8 py-14 lg:grid-cols-2 lg:items-center">
@@ -310,33 +292,7 @@ function Newsletter({ title, eyebrow }) {
           <h2 className="text-2xl text-white sm:text-3xl">{title}</h2>
           <p className="mt-3 text-sm text-white/75">New straps, fitting tips and member offers. No spam, and you can leave any time.</p>
         </div>
-        <form onSubmit={submit} noValidate className="w-full">
-          <label htmlFor="newsletter-email" className="sr-only">
-            Email address
-          </label>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <input
-              id="newsletter-email"
-              type="email"
-              autoComplete="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(event) => {
-                setEmail(event.target.value)
-                if (state.status === 'error') setState({ status: 'idle', message: '' })
-              }}
-              aria-invalid={state.status === 'error'}
-              aria-describedby="newsletter-status"
-              className="h-12 min-w-0 flex-1 rounded-full border border-white/20 bg-white/10 px-5 text-sm text-white placeholder:text-white/50 focus:border-white focus:outline-none"
-            />
-            <Button type="submit" variant="accent" size="lg" loading={state.status === 'sending'}>
-              Subscribe
-            </Button>
-          </div>
-          <p id="newsletter-status" role="status" className={`mt-3 min-h-5 text-sm ${state.status === 'error' ? 'text-[#ffb4a8]' : 'text-white/80'}`}>
-            {state.message}
-          </p>
-        </form>
+        <NewsletterForm id="newsletter-email" source="homepage" />
       </div>
     </section>
   )

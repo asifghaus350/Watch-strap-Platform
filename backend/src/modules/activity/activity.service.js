@@ -33,6 +33,9 @@ const RESOURCES = {
   "/api/orders": { type: "order", noun: "order", routes: ["/:id/status", "/:id/cancel"] },
   "/api/inventory": { type: "inventory", noun: "stock" },
   "/api/reviews": { type: "review", noun: "review", routes: ["/:id/status"] },
+  "/api/gallery": { type: "galleryPhoto", noun: "gallery photo", routes: ["/:id/status"] },
+  "/api/support": { type: "supportRequest", noun: "support request", routes: ["/:id/replies", "/:id/status"] },
+  "/api/newsletter": { type: "subscriber", noun: "subscriber", routes: ["/subscribers/:id/status"] },
   "/api/users": { type: "user", noun: "account" },
   "/api/settings": { type: "settings", noun: "store settings" },
   "/api/uploads": { type: "upload", noun: "images", routes: ["/"] },
@@ -42,6 +45,8 @@ const RESOURCES = {
 const ENTITY_TYPES = [...new Set(Object.values(RESOURCES).flatMap((r) => [r.type, ...Object.values(r.nested || {}).map(([t]) => t)]))];
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+const GALLERY_VERBS = { approved: "Approved", rejected: "Rejected", pending: "Reopened" };
 
 const REVIEW_VERBS = { approved: "Published", rejected: "Rejected", hidden: "Hid", pending: "Reopened" };
 
@@ -81,6 +86,25 @@ const describe = async (seen) => {
   } else if (type === "upload") {
     action = "upload.create";
     summary = `Uploaded ${Array.isArray(seen.data) ? seen.data.length : 0} image(s)`;
+  } else if (type === "galleryPhoto") {
+    action = `galleryPhoto.${sent.status}`;
+    summary = `${GALLERY_VERBS[sent.status] ?? "Updated"} a gallery photo`;
+    details = { status: sent.status };
+  } else if (type === "supportRequest") {
+    const number = seen.data?.requestNumber ?? "";
+    if (seen.routePath === "/:id/replies") {
+      action = "supportRequest.reply";
+      summary = `Replied to support request ${number}`;
+    } else {
+      action = `supportRequest.${sent.status}`;
+      summary = `Moved support request ${number} to ${String(sent.status).replace("_", " ")}`;
+    }
+    details = sent.status ? { status: sent.status } : undefined;
+    return { action, type, entityId: seen.data?._id ?? seen.params.id ?? null, label: number, summary, details };
+  } else if (type === "subscriber") {
+    action = `subscriber.${sent.status}`;
+    summary = `${sent.status === "unsubscribed" ? "Unsubscribed" : "Subscribed again"} ${seen.data?.email ?? "a subscriber"}`;
+    details = { status: sent.status };
   } else if (type === "inventory") {
     const variant = seen.data?.variantId ? await ProductVariant.findById(seen.data.variantId).select("sku").lean() : null;
     action = "inventory.adjust";

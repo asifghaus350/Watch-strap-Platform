@@ -16,6 +16,14 @@ export const ADMIN_NAV = [
     ],
   },
   {
+    title: 'Community',
+    items: [
+      { to: '/admin/support', label: 'Support requests', icon: 'help' },
+      { to: '/admin/gallery', label: 'Customer gallery', icon: 'grid' },
+      { to: '/admin/newsletter', label: 'Newsletter', icon: 'mail' },
+    ],
+  },
+  {
     title: 'Catalog',
     items: [
       { to: '/admin/products', label: 'Products', icon: 'layers' },

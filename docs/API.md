@@ -2384,7 +2384,64 @@ The store's own settings live in one document. Anything an admin has not saved y
 | Already subscribed | 200 | `You are already subscribed` | `already_subscribed` |
 | Had unsubscribed | 200 | `Welcome back, you are subscribed again` | `resubscribed` |
 
-The admin subscriber list and unsubscribe links come with the newsletter feature (backlog B7).
+### POST /newsletter/unsubscribe
+
+**Access:** Public. Form rate limit. The storefront page `/newsletter/unsubscribe?token=...` calls it after the reader clicks **Unsubscribe**, so a link preview cannot unsubscribe anyone.
+
+`{ token }`: the subscriber's 48-character `unsubscribeToken` (never listed by the API; it goes into each newsletter email's link). Returns `data: { email, status: "unsubscribed" }`; asking again is also `200`. An unknown token is `404 This unsubscribe link is not valid`, a malformed one `400`.
+
+### Subscribers (admin)
+
+| Route | Notes |
+|---|---|
+| `GET /newsletter/subscribers?status=&search=&page=&limit=` | Newest sign-ups first. `search` matches the email. `meta.subscribed` is the number subscribed now |
+| `PATCH /newsletter/subscribers/:id/status` | `{ status: "subscribed" \| "unsubscribed" }`, for example when someone asks by phone. Logged in the activity log |
+
+No newsletter emails are sent yet; a sending service must add the unsubscribe link to every email.
+
+---
+
+## Customer gallery
+
+Photos customers send of their strap. A photo is shown only after an admin approves it. Customers can tag a strap from their **delivered** orders.
+
+| Route | Access | Notes |
+|---|---|---|
+| `GET /gallery?productId=&page=&limit=` | Public | Approved photos, newest first (limit up to 48, default 12): `image, caption, watchName, createdAt, author` ("Asha R."), `product: { _id, name, slug }` or `null` |
+| `POST /uploads/gallery` | Signed in | One photo (multipart field `images`), checked like other uploads. More than one gives `400 Choose one photo` |
+| `POST /gallery` | Signed in | `{ image, caption?, watchName?, productId? }`. `image` must be an uploaded image (our `/uploads/` or our Cloudinary account); `caption` up to 200, `watchName` up to 80 characters. `201`, status `pending` |
+| `GET /gallery/mine` | Signed in | The customer's photos with `status` and, when rejected, `moderationNote` |
+| `GET /gallery/my-straps` | Signed in | Straps from delivered orders, to tag a photo with |
+| `DELETE /gallery/:id` | Signed in | Removes the customer's own photo (any status). Someone else's photo is `404` |
+| `GET /gallery/manage?status=&page=&limit=` | Admin | The moderation queue: oldest pending first, otherwise newest first; with the customer, strap and moderator. `meta.pending` counts the queue |
+| `PATCH /gallery/:id/status` | Admin | `{ status: "pending" \| "approved" \| "rejected", note? }`. The note (up to 300) is kept for rejections and shown to the customer |
+
+| Error | Status |
+|---|---|
+| `The photo must be uploaded first` (a link to another site) | 400 |
+| `Choose a strap from your delivered orders` | 400 |
+| `You have 5 photos waiting for approval...` | 429 |
+
+---
+
+## Support requests
+
+The contact form (`/contact`). Signed-in customers follow the conversation in **My requests**; guests leave an email or mobile number for the reply. Request numbers are `SR-YYMMDD-NNNN`, numbered from 1 each day (Indian time).
+
+Statuses: `open` (new, or the customer wrote again), `in_progress` (staff are on it), `resolved`. A customer message on a resolved request opens it again.
+
+| Route | Access | Notes |
+|---|---|---|
+| `POST /support` | Public (optional auth), form rate limit | `{ name?, email?, phone?, topic?, orderId?, subject, message }`. A signed-in customer's name, email and phone come from the account. A guest must give `name` and an `email` or `phone`. `topic`: `order`, `product`, `fit`, `return`, `payment`, `account` or `other` (default). `orderId` must be one of the customer's own orders. `subject` 3 to 120, `message` 10 to 3,000 characters. `201` with the request |
+| `GET /support/mine` | Signed in | The customer's requests, latest activity first, without messages |
+| `GET /support/mine/:id` | Signed in | One request with its `messages` (`from: "customer" \| "staff"`, `body`, `createdAt`). Staff are not named |
+| `POST /support/mine/:id/replies` | Signed in | `{ message }`. Reopens a resolved request |
+| `GET /support?status=&topic=&waiting=true&search=` | Admin | The inbox, latest activity first. `waiting=true`: the customer wrote last and it is not resolved. `search` matches the number, name, email, phone or subject. `meta.waiting` counts those |
+| `GET /support/:id` | Admin | With the account, the order and each message's author |
+| `POST /support/:id/replies` | Admin | `{ message, status? }`. Without `status`, an open request moves to `in_progress` |
+| `PATCH /support/:id/status` | Admin | `{ status }` |
+
+Staff replies and status changes are written to the activity log. No emails are sent yet, so a guest's reply must also go by email or phone.
 
 ---
 

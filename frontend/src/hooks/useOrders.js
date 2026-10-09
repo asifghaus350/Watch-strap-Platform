@@ -3,11 +3,12 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { orderApi } from '../api/endpoints'
 
 /** The customer's orders, newest first, one page at a time. */
-export function useOrders(page = 1) {
+export function useOrders(page = 1, { enabled = true } = {}) {
   return useQuery({
     queryKey: ['orders', page],
     queryFn: () => orderApi.list({ page, limit: 10 }),
     placeholderData: keepPreviousData,
+    enabled,
   })
 }
 

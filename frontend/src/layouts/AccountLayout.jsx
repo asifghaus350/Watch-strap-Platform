@@ -10,6 +10,7 @@ const LINKS = [
   { to: '/account/reviews', label: 'Reviews' },
   { to: '/account/wishlist', label: 'Wishlist' },
   { to: '/account/addresses', label: 'Addresses' },
+  { to: '/account/support', label: 'Requests' },
   { to: '/account/profile', label: 'Profile' },
 ]
 
