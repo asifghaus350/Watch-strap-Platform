@@ -126,7 +126,22 @@ const verifyOtpRules = [
     .withMessage("Name must be between 2 and 100 characters"),
 ];
 
+const linkTokenRule = () =>
+  body("token")
+    .isString()
+    .withMessage("This link is not valid")
+    .bail()
+    .matches(/^[a-f0-9]{64}$/)
+    .withMessage("This link is not valid");
+
+const forgotPasswordRules = [emailRule()];
+const resetPasswordRules = [linkTokenRule(), passwordRule("password", "Password")];
+const verifyEmailRules = [linkTokenRule()];
+
 module.exports = {
+  forgotPasswordRules,
+  resetPasswordRules,
+  verifyEmailRules,
   requestOtpRules,
   verifyOtpRules,
   nameRule,

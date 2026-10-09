@@ -33,7 +33,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Run the store without code changes.** Admins set the store name, contact details, delivery charges, the announcement bar and the new-arrival window, and choose the order, visibility and headings of the homepage sections. Checkout prices delivery from these settings.
 - **Activity log.** Every change an admin makes is recorded in plain words, for example "Moved order WS-261005-0001 to shipped" or "Changed stock of HFL-20-TAN by +25 (Supplier delivery)". The log stores the names of changed fields, never their values, so passwords cannot end up in it.
 - **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
-- **Tested.** 426 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 197 frontend tests; and a 190-request Postman collection covers the same API.
+- **Tested.** 439 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 205 frontend tests; and a 194-request Postman collection covers the same API.
 
 ## 📸 Screenshots
 
@@ -244,7 +244,7 @@ Sign in as the admin and you land on **http://localhost:5173/admin** (staff also
 ### Postman
 
 Import the collection [`docs/postman/Watch-Strap-Platform.postman_collection.json`](docs/postman/Watch-Strap-Platform.postman_collection.json) and the environment [`Watch-Strap-Platform.postman_environment.json`](docs/postman/Watch-Strap-Platform.postman_environment.json), then pick the **Watch Strap Platform (local)** environment.
-- It has one folder per module (22 folders, 190 requests).
+- It has one folder per module (22 folders, 194 requests).
 - Every request has a saved example response.
 - Run **Auth → Login as admin** and **Login as customer** first. Tokens and ids are saved into collection variables automatically, so the folders can be run top to bottom.
 - The environment only sets `baseUrl`. Change it there if your API is not on port 5000.
@@ -275,6 +275,9 @@ After changing endpoints:
 | `PUBLIC_BASE_URL` | base of returned image URLs behind a proxy or CDN | no |
 | `CLOUDINARY_URL` | `cloudinary://<api_key>:<api_secret>@<cloud_name>` from the Cloudinary dashboard. When set, uploads go to Cloudinary instead of the disk | no |
 | `CLOUDINARY_FOLDER` | Cloudinary folder for uploads (default `watch-strap`) | no |
+| `SMTP_URL` | `smtps://user:password@smtp.example.com:465` from your email provider. Without it, password reset and verification emails are printed in the API terminal in development, and refused in production | no |
+| `EMAIL_FROM` | `Watch Strap Co. <hello@yourdomain.in>`, the sender of those emails | no |
+| `APP_URL` | the storefront address used in emailed links (default: the first `CLIENT_URL`) | no |
 | `SMS_PROVIDER` | not used yet. Sign-in by mobile number works in development (the code is printed in the API terminal and shown in the sign-in box) and is refused in production until an SMS provider is connected in `modules/auth/sms.js` | no |
 
 The server refuses to start when a required variable is missing.
@@ -301,7 +304,7 @@ Base URL: `/api`. Write routes marked **admin** need an admin JWT (`Authorizatio
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /auth/register` · `POST /auth/login` · `POST /auth/otp/request` · `POST /auth/otp/verify` (mobile number sign-in) · `POST /auth/logout` · `GET /auth/profile` · `PUT /auth/profile` · `PUT /auth/change-password` |
+| Auth | `POST /auth/register` · `POST /auth/login` · `POST /auth/forgot-password` · `POST /auth/reset-password` · `POST /auth/verify-email` · `POST /auth/verify-email/resend` · `POST /auth/otp/request` · `POST /auth/otp/verify` (mobile number sign-in) · `POST /auth/logout` · `GET /auth/profile` · `PUT /auth/profile` · `PUT /auth/change-password` |
 | Users (admin) | `GET /users?search=&role=&isActive=` (with order count and spend) · `POST /users` · `GET /users/:id` · `PUT /users/:id` (name, role) · `PATCH /users/:id/status` |
 | Catalog | `/categories` · `/collections` · `/materials` · `/colors`: `GET /`, `GET /:id`, `POST /` (admin), `PUT /:id` (admin), `PATCH /:id/status` (admin) |
 | Products | `GET /products` · `GET /products/:id` · `GET /products/slug/:slug` (with variants) · `POST` · `PUT /:id` · `PATCH /:id/status` (writes admin) |
@@ -368,7 +371,7 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 
 - **Online payment is simulated.** The mock gateway follows a real gateway's create → pay → verify steps, but takes no money and checks no signature. Razorpay is planned for Tier 3.
 - **Signing out does not revoke the token on the server.** JWTs are stateless, so a copied token stays valid until it expires (7 days by default). Changing the password or deactivating the account does revoke every token. "Log out everywhere" is planned for M8.
-- **No emails or SMS.** Order updates appear in My orders only. There is no password reset by email yet (M8). Newsletter subscribers are collected but no newsletter is sent, and a guest who uses the contact form cannot read staff replies on the site: staff must also answer by email or phone.
+- **Emails need an SMTP account.** Password reset and email verification are built; set `SMTP_URL` and `EMAIL_FROM` before going live (until then, development prints the emails in the API terminal). Order updates are not emailed yet: they appear in My orders. Newsletter subscribers are collected but no newsletter is sent, and a guest who uses the contact form cannot read staff replies on the site: staff must also answer by email or phone.
 - **Mobile number sign-in needs an SMS provider before launch.** The account menu's "Login / Sign up" sends a 6-digit code to a mobile number. No SMS is sent yet: in development the code is printed in the API terminal and shown under the code box, and production refuses mobile sign-in (503) until a provider such as MSG91 is connected. In India this also needs a DLT-registered sender ID and message template. Accounts made by mobile number have no email or password; email sign-in keeps working for everyone else.
 - **Images are stored on the server's disk by default** (`backend/uploads`). Set `CLOUDINARY_URL` to store new uploads on Cloudinary instead (tested with a mocked Cloudinary; try one real upload after adding the key). Images already on disk are not moved.
 - **No guest checkout.** Guests can fill a cart, but must sign in to check out. Their cart moves into their account when they sign in.
@@ -402,7 +405,7 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 | [API reference](docs/API.md) | Every endpoint with its access, parameters, limits and errors |
 | [Database notes](docs/DATABASE.md) | Collections, fields, relationships and indexes |
 | [QA report](docs/QA_REPORT.md) | The acceptance checklist, how each item was tested, and bugs fixed |
-| [Postman collection](docs/postman/) | 190 requests in 22 folders, with an environment and example responses |
+| [Postman collection](docs/postman/) | 194 requests in 22 folders, with an environment and example responses |
 
 ## 👤 Author
 

@@ -1,5 +1,6 @@
 const authService = require("./auth.service");
 const otpService = require("./otp.service");
+const emailLinks = require("./emailLinks.service");
 const { sendSuccess } = require("../../utils/response");
 
 const register = async (req, res) => {
@@ -60,7 +61,31 @@ const verifyOtp = async (req, res) => {
   });
 };
 
+const forgotPassword = async (req, res) => {
+  const data = await emailLinks.forgotPassword(req.body);
+  sendSuccess(res, { message: "If an account uses this email, we have sent it a link to reset the password.", data });
+};
+
+const resetPassword = async (req, res) => {
+  const data = await emailLinks.resetPassword(req.body);
+  sendSuccess(res, { message: "Password changed. You are signed in.", data });
+};
+
+const resendVerification = async (req, res) => {
+  const data = await emailLinks.resendVerification(req.user.userId);
+  sendSuccess(res, { message: data.alreadyVerified ? "Your email is already verified" : "We have sent you a new link", data });
+};
+
+const verifyEmail = async (req, res) => {
+  const data = await emailLinks.verifyEmail(req.body);
+  sendSuccess(res, { message: "Email verified. Thank you!", data });
+};
+
 module.exports = {
+  forgotPassword,
+  resetPassword,
+  resendVerification,
+  verifyEmail,
   requestOtp,
   verifyOtp,
   register,

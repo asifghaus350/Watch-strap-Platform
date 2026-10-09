@@ -2,6 +2,9 @@ const express = require("express");
 
 const authController = require("./auth.controller");
 const {
+  forgotPasswordRules,
+  resetPasswordRules,
+  verifyEmailRules,
   requestOtpRules,
   verifyOtpRules,
   registerRules,
@@ -27,6 +30,18 @@ router.post("/otp/request", authLimiter, validate(requestOtpRules), authControll
 // POST /api/auth/otp/verify — { phone, code, name? }: signs in, or creates
 // a customer account for a new number (name required then)
 router.post("/otp/verify", authLimiter, validate(verifyOtpRules), authController.verifyOtp);
+
+// POST /api/auth/forgot-password — { email }: emails a reset link (same answer for unknown emails)
+router.post("/forgot-password", authLimiter, validate(forgotPasswordRules), authController.forgotPassword);
+
+// POST /api/auth/reset-password — { token, password }: sets the password and signs in
+router.post("/reset-password", authLimiter, validate(resetPasswordRules), authController.resetPassword);
+
+// POST /api/auth/verify-email — { token } from the emailed link
+router.post("/verify-email", authLimiter, validate(verifyEmailRules), authController.verifyEmail);
+
+// POST /api/auth/verify-email/resend — a new link for the signed-in account
+router.post("/verify-email/resend", authenticate, authController.resendVerification);
 
 // POST /api/auth/logout — client discards its token
 router.post("/logout", authenticate, authController.logout);

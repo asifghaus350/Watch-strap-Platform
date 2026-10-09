@@ -126,7 +126,14 @@ export function LoginPage() {
             </p>
           ) : null}
           <FormField id="email" label="Email" type="email" autoComplete="email" {...form.field('email')} />
-          <FormField id="password" label="Password" type="password" autoComplete="current-password" {...form.field('password')} />
+          <div>
+            <FormField id="password" label="Password" type="password" autoComplete="current-password" {...form.field('password')} />
+            <p className="mt-2 text-right text-sm">
+              <Link to="/forgot-password" className="font-medium text-ink-soft underline-offset-2 hover:text-ink hover:underline">
+                Forgot password?
+              </Link>
+            </p>
+          </div>
           <Button type="submit" size="lg" className="w-full" loading={form.submitting}>
             Sign in
           </Button>

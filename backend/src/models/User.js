@@ -29,6 +29,13 @@ const UserSchema = new mongoose.Schema(
       ],
     },
 
+    // Set when the customer opens the link emailed to them (or resets their
+    // password through it); cleared when the email changes.
+    emailVerifiedAt: {
+      type: Date,
+      default: null,
+    },
+
     // A 10-digit Indian mobile number, used to sign in with a one-time code.
     phone: {
       type: String,

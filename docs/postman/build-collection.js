@@ -175,6 +175,28 @@ const collection = {
           "Five wrong codes lock the code.",
         statusTest: statusIs(201),
       }),
+      request("Forgot password", "POST", "/api/auth/forgot-password", {
+        auth: "none",
+        body: { email: "asha@example.com" },
+        description:
+          "Emails a 30-minute reset link; the answer is the same for unknown emails. In development no email is sent: the link is printed in the API terminal and returned as devUrl. One link a minute, five an hour.",
+      }),
+      request("Reset password with a used or wrong link", "POST", "/api/auth/reset-password", {
+        auth: "none",
+        body: { token: "0000000000000000000000000000000000000000000000000000000000000000", password: "NewPassword123" },
+        statusTest: statusIs(400),
+        description: "With the token from the emailed link it sets the password, signs in (returns user and token) and ends every other session.",
+      }),
+      request("Verify email with a used or wrong link", "POST", "/api/auth/verify-email", {
+        auth: "none",
+        body: { token: "0000000000000000000000000000000000000000000000000000000000000000" },
+        statusTest: statusIs(400),
+        description: "The link emailed after sign-up or an email change. Valid for 24 hours, once.",
+      }),
+      request("Send the verification link again", "POST", "/api/auth/verify-email/resend", {
+        auth: "customer",
+        description: "Already verified accounts get 200 with alreadyVerified. Otherwise one link a minute.",
+      }),
       request("Get profile", "GET", "/api/auth/profile", { auth: "customer" }),
       request("Update profile", "PUT", "/api/auth/profile", {
         auth: "customer",

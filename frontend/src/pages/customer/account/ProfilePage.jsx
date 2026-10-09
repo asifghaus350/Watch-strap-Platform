@@ -185,7 +185,13 @@ function DetailsSection({ user, hasPassword, onSaved }) {
           label="Email"
           type="email"
           autoComplete="email"
-          hint={user.email ? undefined : 'Add an email to get order updates and to sign in with a password'}
+          hint={
+            !user.email
+              ? 'Add an email to get order updates and to sign in with a password'
+              : user.emailVerifiedAt
+                ? 'Verified'
+                : 'Not confirmed yet: open the link we emailed you'
+          }
           {...field('email')}
         />
         {needsPassword ? (

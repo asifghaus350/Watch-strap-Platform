@@ -12,6 +12,11 @@ export const authApi = {
   profile: () => request({ url: '/auth/profile' }),
   requestOtp: (phone) => request({ method: 'post', url: '/auth/otp/request', data: { phone } }),
   verifyOtp: (body) => request({ method: 'post', url: '/auth/otp/verify', data: body }),
+  forgotPassword: (email) => request({ method: 'post', url: '/auth/forgot-password', data: { email } }),
+  /** Sets the password from an emailed link; returns { user, token }. */
+  resetPassword: (token, password) => request({ method: 'post', url: '/auth/reset-password', data: { token, password } }),
+  verifyEmail: (token) => request({ method: 'post', url: '/auth/verify-email', data: { token } }),
+  resendVerification: () => request({ method: 'post', url: '/auth/verify-email/resend' }),
   /** { name?, email?, currentPassword?, avatar? } */
   updateProfile: (body) => request({ method: 'put', url: '/auth/profile', data: body }),
   /** { currentPassword?, newPassword }: returns a fresh { user, token }. */

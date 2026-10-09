@@ -1,6 +1,7 @@
 const User = require("../../models/User");
 const AppError = require("../../errors/AppError");
 const { generateToken } = require("../../utils/jwt");
+const { sendVerificationQuietly } = require("./emailLinks.service");
 
 const issueSession = (user) => ({
   user: user.toJSON(),
@@ -44,6 +45,9 @@ const registerCustomer = async ({ name, email, password }) => {
     role: "customer",
   });
 
+  // The account works straight away; the link only confirms the email.
+  await sendVerificationQuietly(user);
+
   return issueSession(user);
 };
 
@@ -74,7 +78,8 @@ const getProfile = async (userId) => {
 };
 
 /**
- * Update basic profile fields. Email and role are not editable here.
+ * Update basic profile fields. The role is not editable here; a new email
+ * needs the current password and is verified again by an emailed link.
  */
 const updateProfile = async (userId, { name, avatar, email, currentPassword }) => {
   if (name === undefined && avatar === undefined && email === undefined) {
@@ -101,9 +106,12 @@ const updateProfile = async (userId, { name, avatar, email, currentPassword }) =
       throw new AppError("An account with this email already exists", 409);
     }
     user.email = email;
+    user.emailVerifiedAt = null;
   }
+  const emailChanged = user.isModified("email");
 
   await user.save();
+  if (emailChanged) await sendVerificationQuietly(user);
 
   return user.toJSON();
 };

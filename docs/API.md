@@ -105,7 +105,7 @@ Limits are counted per client IP over a fixed 15-minute window. They are switche
 | Limiter | Applies to | Production | Development | 429 message |
 |---|---|---|---|---|
 | Global | Every `/api/*` route except `GET /api/health` (registered before the limiter) | 300 requests / 15 min | 3000 | `Too many requests, please try again later` |
-| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/otp/request` and `POST /auth/otp/verify`, with one shared counter | 10 requests / 15 min | 100 | `Too many authentication attempts, please try again in 15 minutes` |
+| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/otp/request`, `POST /auth/otp/verify`, `POST /auth/forgot-password`, `POST /auth/reset-password` and `POST /auth/verify-email`, with one shared counter | 10 requests / 15 min | 100 | `Too many authentication attempts, please try again in 15 minutes` |
 
 ### Deactivation instead of deletion and `includeInactive`
 
@@ -217,6 +217,38 @@ Signs in with email and password and records `lastLoginAt`.
 |---|---|
 | `Invalid email or password` (same message for an unknown email) | 401 |
 | `Your account is inactive` | 401 |
+
+### Emailed links: password reset and email verification
+
+Links are `APP_URL` (or the first `CLIENT_URL`) + `/reset-password?token=...` or `/verify-email?token=...`. A token is 64 hex characters; only its SHA-256 hash is stored (`AuthToken`), and it works **once**. A new link of the same kind makes the older ones stop working. One link of a kind per account per minute, five an hour.
+
+Emails are sent through `SMTP_URL` (from `EMAIL_FROM`). Without it, in development and tests nothing is sent: the email is printed in the API terminal and the link is returned as `devUrl`. In production without `SMTP_URL`, `forgot-password` and `verify-email/resend` answer `503 Email is not set up on this store yet...`; sign-up still works, without the email.
+
+#### POST /auth/forgot-password
+
+**Access:** Public. Auth rate limit. `{ email }`.
+
+Always `200` `If an account uses this email, we have sent it a link to reset the password.` with `data: {}`, whether or not an active account uses the email, so the form cannot find accounts. A second request within a minute sends nothing. In development `data.devUrl` holds the link. The link is valid for **30 minutes**.
+
+#### POST /auth/reset-password
+
+**Access:** Public. Auth rate limit. `{ token, password }` (password at least 8 characters).
+
+Sets the password, ends every other session (`tokenVersion`), marks the email verified (the link proved it) and signs in: `data: { user, token }`. A used, expired, unknown or replaced link is `400 This reset link has expired or was already used. Ask for a new one.`
+
+#### POST /auth/verify-email
+
+**Access:** Public. Auth rate limit. `{ token }`.
+
+Confirms the email (`user.emailVerifiedAt`); returns `data: { user }`. The storefront page asks for a click first, so a mail app previewing the link cannot use it up. Errors (`400`): the link has expired or was already used; or `This link is for an email your account no longer uses.`
+
+#### POST /auth/verify-email/resend
+
+**Access:** Signed in.
+
+Sends a new verification link (valid **24 hours**). `200` with `data.alreadyVerified: true` when there is nothing to do; `400 Add an email to your account first` for a mobile-only account; `429 Please wait N seconds before asking for another link` (or the hourly limit).
+
+A link is also sent on sign-up and whenever the email changes in `PUT /auth/profile` (which clears `emailVerifiedAt`). Nothing is blocked for an unverified email; My account shows a reminder.
 
 ### POST /auth/otp/request
 
