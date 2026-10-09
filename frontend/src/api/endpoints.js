@@ -268,6 +268,18 @@ export const adminReviewApi = {
   setStatus: (id, status, note) => request({ method: 'patch', url: `/reviews/${id}/status`, data: note ? { status, note } : { status } }),
 }
 
+export const adminExportApi = {
+  /**
+   * One of the CSV exports (customers, inventory, subscribers,
+   * promotion-usage) with list filters. Returns { blob, filename, rows }.
+   */
+  download: async (kind, params) => {
+    const response = await api.get(`/admin/exports/${kind}`, { params: cleanParams(params), responseType: 'blob' })
+    const match = /filename="([^"]+)"/.exec(response.headers['content-disposition'] || '')
+    return { blob: response.data, filename: match?.[1] ?? `${kind}.csv`, rows: Number(response.headers['x-row-count'] ?? 0) }
+  },
+}
+
 export const adminGalleryApi = {
   list: (params) => request({ url: '/gallery/manage', params: cleanParams(params) }),
   setStatus: (id, status, note) => request({ method: 'patch', url: `/gallery/${id}/status`, data: note ? { status, note } : { status } }),

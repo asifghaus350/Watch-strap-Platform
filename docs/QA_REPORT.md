@@ -1,5 +1,31 @@
 # QA report
 
+## M7 QA (Tier 2)
+
+M7 Part 5, run on 9 October 2026 on the `watch-strap-dev` branch, against a freshly seeded separate database (`watch_strap_m7_qa`, dropped afterwards).
+
+| Check | How | Result |
+|---|---|---|
+| Automated tests | `npm test` in `backend/` (426 API tests) and `frontend/` (197 component tests) plus `npm run lint` | Pass |
+| API contract | The Postman collection with newman: 190 requests, 197 assertions | Pass |
+| Every page | A browser sweep of 48 pages (20 storefront, 7 account, 21 admin) at 1440px, 390px and 360px: 144 page loads. It checks horizontal overflow, console errors, failed requests, 5xx answers, leftover loading skeletons, blank pages and exactly one `h1` | Pass after fix 1 |
+| Error states | Gallery, watch pages, My requests and the admin support, gallery and newsletter screens with their API failing | Each shows the error with **Try again** |
+| CSV downloads | Customers, inventory (out of stock), newsletter, sales and promotion usage downloaded in a real browser: file name from the server, header row, row count toast, and an activity log entry for each | Pass |
+| M7 features | Built and browser-checked part by part: settings, homepage sections, activity log (Part 1); promotions (Part 2); pages, blog, FAQ (Part 3); gallery, newsletter, support requests (Part 4); mobile sign-in, profile, watch pages, brand guides (spec gaps A1–A5) | Pass |
+
+### M7 bugs found and fixed
+
+| # | Problem | Fix | Test |
+|---|---|---|---|
+| 1 | On a 360px phone every storefront page was 9px wider than the screen: the footer's newsletter row could not shrink below the email box | The row's grid column may now shrink (`grid-cols-1`) | Browser sweep (360px) |
+| 2 | With Cloudinary turned on, review photos would have been refused, because only `/uploads/` links were accepted | One shared check (`isUploadedImage`) accepts our uploads and our own Cloudinary account, for reviews and the gallery | `community.test.js` |
+| 3 | The activity log page had no names for gallery, support and newsletter entries | Names added, and support entries link to the request | Browser check |
+| 4 | A failed file download showed "Something went wrong" instead of the server's message | The API client reads the JSON error inside a failed download | `AdminExports.test.jsx` |
+
+---
+
+## M6 QA (Tier 1)
+
 M6 Part 3, run on 5 October 2026 on the `watch-strap-dev` branch, against a freshly seeded database.
 
 ## How it was tested

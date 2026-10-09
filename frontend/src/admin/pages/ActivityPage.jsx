@@ -35,6 +35,10 @@ const TYPE_LABELS = {
   settings: 'Store settings',
   upload: 'Uploads',
   account: 'Own account',
+  galleryPhoto: 'Gallery',
+  supportRequest: 'Support',
+  subscriber: 'Newsletter',
+  export: 'CSV downloads',
 }
 
 /** Where a log entry's record can be opened in the admin panel. */
@@ -43,6 +47,7 @@ const linkFor = (entry) => {
   const id = entry.entityId
   return {
     order: `/admin/orders/${id}`,
+    supportRequest: `/admin/support/${id}`,
     product: `/admin/products/${id}`,
     user: `/admin/customers/${id}`,
     coupon: '/admin/coupons',

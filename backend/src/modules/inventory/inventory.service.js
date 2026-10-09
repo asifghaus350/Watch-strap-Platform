@@ -91,18 +91,25 @@ const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * Variants with their stock, lowest first. `lowStock` keeps only variants
- * at or below their lowStockThreshold; `search` matches SKU or product name.
+ * at or below their lowStockThreshold, `outOfStock` only those with none
+ * left; `search` matches SKU or product name.
  */
-const listInventory = async ({ lowStock = false, search, page = 1, limit = 10 }) => {
+const inventoryFilter = async ({ lowStock = false, outOfStock = false, search }) => {
   const filter = {};
 
-  if (lowStock) filter.$expr = { $lte: ["$stock", "$lowStockThreshold"] };
+  if (outOfStock) filter.stock = { $lte: 0 };
+  else if (lowStock) filter.$expr = { $lte: ["$stock", "$lowStockThreshold"] };
 
   if (search) {
     const pattern = new RegExp(escapeRegex(search.trim()), "i");
     const productIds = await Product.find({ name: pattern }).distinct("_id");
     filter.$or = [{ sku: pattern }, { productId: { $in: productIds } }];
   }
+  return filter;
+};
+
+const listInventory = async ({ lowStock = false, outOfStock = false, search, page = 1, limit = 10 }) => {
+  const filter = await inventoryFilter({ lowStock, outOfStock, search });
 
   const [variants, total] = await Promise.all([
     ProductVariant.find(filter)
@@ -158,6 +165,7 @@ const getHistory = async (variantId, { page = 1, limit = 20 }) => {
 };
 
 module.exports = {
+  inventoryFilter,
   takeForOrder,
   restoreForOrder,
   adjustStock,

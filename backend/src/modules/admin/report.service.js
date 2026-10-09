@@ -3,6 +3,7 @@ const AppError = require("../../errors/AppError");
 const { COUNTED_ORDERS, averageOrder } = require("./salesFilter");
 const { revenueByDay, topProducts } = require("./dashboard.service");
 const { istDateString, istDayStart, addDays, daysBetween, isValidDay } = require("../../utils/indiaTime");
+const { csvCell, toCsv, rupees } = require("../../utils/csv");
 
 const MAX_DAYS = 366;
 
@@ -93,15 +94,6 @@ const getSalesReport = async (query, now) => {
   return { range: { from: range.from, to: range.to }, summary, byDay, byPaymentMethod: byMethod, topProducts: products };
 };
 
-/** Quotes a CSV cell when it contains a comma, quote or line break. */
-const csvCell = (value) => {
-  const text = value === null || value === undefined ? "" : String(value);
-  // A leading = + - @ would run as a formula in Excel; prefix it.
-  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
-  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-};
-
-const rupees = (paise) => (paise / 100).toFixed(2);
 
 const CSV_COLUMNS = [
   ["Date (IST)", (order) => istDateString(order.createdAt)],
@@ -140,15 +132,12 @@ const getSalesCsv = async (query, now) => {
     .populate({ path: "userId", select: "name email phone" })
     .lean();
 
-  const lines = [CSV_COLUMNS.map(([header]) => csvCell(header)).join(",")];
-  for (const order of orders) {
-    const row = { ...order, counted: isCounted(order) };
-    lines.push(CSV_COLUMNS.map(([, value]) => csvCell(value(row))).join(","));
-  }
-
   return {
     filename: `sales-${range.from}-to-${range.to}.csv`,
-    body: `﻿${lines.join("\r\n")}\r\n`,
+    body: toCsv(
+      CSV_COLUMNS,
+      orders.map((order) => ({ ...order, counted: isCounted(order) }))
+    ),
     count: orders.length,
   };
 };

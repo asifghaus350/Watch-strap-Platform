@@ -13,6 +13,7 @@ const pageRules = [
 
 const listRules = [
   query("lowStock").optional().isIn(["true", "false"]).withMessage("lowStock must be true or false"),
+  query("outOfStock").optional().isIn(["true", "false"]).withMessage("outOfStock must be true or false"),
   query("search").optional().isString().isLength({ max: 100 }),
   ...pageRules,
 ];
@@ -49,10 +50,11 @@ const router = express.Router();
 
 router.use(adminOnly);
 
-// GET /api/inventory?lowStock=true&search=&page=&limit=
+// GET /api/inventory?lowStock=true&outOfStock=true&search=&page=&limit=
 router.get("/", validate(listRules), async (req, res) => {
   const { items, meta } = await inventoryService.listInventory({
     lowStock: req.query.lowStock === "true",
+    outOfStock: req.query.outOfStock === "true",
     search: typeof req.query.search === "string" && req.query.search.trim() ? req.query.search : undefined,
     page: Number(req.query.page) || 1,
     limit: Number(req.query.limit) || 10,

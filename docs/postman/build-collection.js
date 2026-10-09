@@ -676,6 +676,25 @@ const collection = {
           query: [["format", "csv"]],
           tests: ['pm.test("is a CSV file", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("text/csv"));'],
         }),
+        request("Customers CSV", "GET", "/api/admin/exports/customers", {
+          query: [["role", "customer"]],
+          description: "The same filters as the customers list (search, role, isActive). Each download is noted in the activity log.",
+          tests: ['pm.test("is a CSV file", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("text/csv"));'],
+        }),
+        request("Inventory CSV (out of stock)", "GET", "/api/admin/exports/inventory", {
+          query: [["outOfStock", "true"]],
+          description: "Filters: search, lowStock, outOfStock. Lowest stock first.",
+          tests: ['pm.test("is a CSV file", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("text/csv"));'],
+        }),
+        request("Newsletter subscribers CSV", "GET", "/api/admin/exports/subscribers", {
+          query: [["status", "subscribed"]],
+          tests: ['pm.test("is a CSV file", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("text/csv"));'],
+        }),
+        request("Promotion usage CSV", "GET", "/api/admin/exports/promotion-usage", {
+          query: [["from", "2026-09-01"], ["to", "2026-10-31"]],
+          description: "One row per offer an order used in the period (Indian days); promotionId narrows to one offer.",
+          tests: ['pm.test("is a CSV file", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("text/csv"));'],
+        }),
       ],
       "Sales count cash-on-delivery orders when placed and online orders once paid; cancelled and returned orders are left out."
     ),

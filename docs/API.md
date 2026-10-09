@@ -1897,6 +1897,7 @@ Lists variants with their stock, lowest stock first, then by SKU. Inactive varia
 | Name | In | Type | Notes |
 |---|---|---|---|
 | lowStock | query | `true` \| `false` | `true`: only variants where `stock <= lowStockThreshold` |
+| outOfStock | query | `true` \| `false` | `true`: only variants with no stock left (`stock <= 0`). Wins over `lowStock` |
 | search | query | string | Max 100. Matches the SKU or the product name |
 | page | query | int | Default 1 |
 | limit | query | int | Default 10, max 50 |
@@ -2166,6 +2167,19 @@ Returns a sales report for a period. Both dates are Indian calendar days and bot
 | `Choose a period of up to 366 days` | 400 |
 
 ---
+
+### CSV exports
+
+All **Admin**, `GET`, each with the same filters as its admin screen. They answer `200` with `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="..."` and `X-Row-Count` (both headers are exposed to the browser by CORS). Files start with a byte-order mark so Excel reads Indian names correctly, use CRLF line ends, and prefix a cell starting with `= + - @` with `'` so it cannot run as a formula. Dates are Indian calendar days and amounts plain rupees (`2499.00`). An export larger than 50,000 rows is refused with `413` (narrow the filters). Every download is written to the activity log (`entityType: "export"`, with the filters used).
+
+| Route | Filters | Columns |
+|---|---|---|
+| `/admin/exports/customers` → `customers-YYYY-MM-DD.csv` | `search`, `role`, `isActive` | Name, Email, Mobile, Role, Active, Joined, Last sign-in, Orders, Spent (counted sales only), Last order |
+| `/admin/exports/inventory` → `inventory-YYYY-MM-DD.csv` | `search`, `lowStock`, `outOfStock` | SKU, Product, Colour, Size or lug width, Stock, Low-stock alert at, Stock state (`in stock`, `low`, `out of stock`), Price, Was price, Active. Lowest stock first |
+| `/admin/exports/subscribers` → `newsletter-subscribers-YYYY-MM-DD.csv` | `status` | Email, Status, Signed up from, Subscribed, Unsubscribed. Never the unsubscribe token |
+| `/admin/exports/promotion-usage` → `promotion-usage-FROM-to-TO.csv` | `from`, `to` (default last 30 days, up to 366), `promotionId` | One row per offer an order used: Date, Order number, Order status, Promotion, Type, Promotion discount, Free gift, Order subtotal, Order total, Customer |
+
+The sales report CSV (`GET /admin/reports/sales?format=csv`) is also logged as a download.
 
 ### GET /admin/activity
 

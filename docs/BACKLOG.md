@@ -18,8 +18,8 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 - [x] **B8. Support requests.** Done 2026-10-09: /contact, My requests with replies, admin inbox. Guests get replies by email or phone (no emails yet). A contact form, "My requests" for customers, and an admin inbox with status and replies.
 
 ### M7 Part 5: Wrap-up
-- [ ] **B9. CSV exports:** customers, inventory, newsletter and promotion usage.
-- [ ] **B10. M7 QA and docs**, with new screenshots.
+- [x] **B9. CSV exports:** Done 2026-10-09 (each download is in the activity log). customers, inventory, newsletter and promotion usage.
+- [x] **B10. M7 QA and docs** Done 2026-10-09: see docs/QA_REPORT.md., with new screenshots.
 
 ### M8: Account
 - [ ] B11. Forgot password (reset by email).
@@ -46,7 +46,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 
 ## C. Fixes and improvements (technical)
 
-- [ ] **C28. "Out of stock only" filter** in Admin → Inventory.
+- [x] **C28. "Out of stock only" filter** Done 2026-10-09 (also in the inventory CSV). in Admin → Inventory.
 - [ ] **C29. Promotions:**
   - usage limits (total and per customer);
   - an offer badge on shop product cards;

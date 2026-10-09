@@ -90,7 +90,17 @@ export const onUnauthorized = (listener) => {
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
+    // A failed file download carries its JSON error as a Blob; read it so
+    // the message is the server's, not a generic one.
+    const data = error.response?.data
+    if (typeof Blob !== 'undefined' && data instanceof Blob && data.type.includes('json')) {
+      try {
+        error.response.data = JSON.parse(await data.text())
+      } catch {
+        // Keep the generic message.
+      }
+    }
     const apiError = toApiError(error)
     if (apiError.status === 401 && tokenStorage.get()) {
       unauthorizedListeners.forEach((listener) => listener())

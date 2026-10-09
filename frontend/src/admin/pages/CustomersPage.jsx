@@ -10,6 +10,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { accountContact, formatPrice } from '../../utils/format'
 import { formatDate } from '../../utils/orders'
 import DataTable from '../components/DataTable'
+import DownloadCsvButton from '../components/DownloadCsvButton'
 import { FilterSelect, SearchInput } from '../components/fields'
 import { Modal } from '../components/Modal'
 import PageHeader, { StatusPill } from '../components/PageHeader'
@@ -70,10 +71,13 @@ export default function CustomersPage() {
         title="Customers"
         description="Everyone with an account, with what they have ordered. Staff accounts can open this admin panel."
         actions={
-          <Button size="sm" onClick={() => setAdding(true)}>
-            <Icon name="plus" className="size-4" />
-            Add account
-          </Button>
+          <>
+            <DownloadCsvButton kind="customers" params={{ search: params.search, role: params.role, isActive: params.isActive }} />
+            <Button size="sm" onClick={() => setAdding(true)}>
+              <Icon name="plus" className="size-4" />
+              Add account
+            </Button>
+          </>
         }
       />
 

@@ -58,8 +58,8 @@ const withStats = (user, stats) => {
   };
 };
 
-/** Admin list: newest first, searchable by name, email or mobile, with order stats. */
-const listUsers = async ({ search, role, isActive, page = 1, limit = 20 }) => {
+/** The admin list's filters, shared with the customers CSV. */
+const userFilter = ({ search, role, isActive }) => {
   const filter = {};
   if (role) filter.role = role;
   if (isActive !== undefined) filter.isActive = isActive;
@@ -67,6 +67,12 @@ const listUsers = async ({ search, role, isActive, page = 1, limit = 20 }) => {
     const pattern = new RegExp(escapeRegex(search.trim()), "i");
     filter.$or = [{ name: pattern }, { email: pattern }, { phone: pattern }];
   }
+  return filter;
+};
+
+/** Admin list: newest first, searchable by name, email or mobile, with order stats. */
+const listUsers = async ({ search, role, isActive, page = 1, limit = 20 }) => {
+  const filter = userFilter({ search, role, isActive });
 
   const [users, total] = await Promise.all([
     User.find(filter)
@@ -144,6 +150,9 @@ const updateUserStatus = async (targetUserId, isActive, requestingUserId) => {
 };
 
 module.exports = {
+  userFilter,
+  orderStats,
+  withStats,
   listUsers,
   getUserById,
   createUser,

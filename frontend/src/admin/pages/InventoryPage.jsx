@@ -9,6 +9,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { formatPrice } from '../../utils/format'
 import { formatDateTime } from '../../utils/orders'
 import DataTable from '../components/DataTable'
+import DownloadCsvButton from '../components/DownloadCsvButton'
 import { SearchInput, TextAreaField, TextField, ToggleField } from '../components/fields'
 import { Modal } from '../components/Modal'
 import PageHeader, { StatusPill } from '../components/PageHeader'
@@ -219,7 +220,13 @@ export default function InventoryPage() {
   const [adjusting, setAdjusting] = useState(null)
   const [viewing, setViewing] = useState(null)
 
-  const params = { lowStock: list.get('lowStock') === 'true' ? 'true' : undefined, search: list.get('search'), page: list.page, limit: 20 }
+  const params = {
+    lowStock: list.get('lowStock') === 'true' ? 'true' : undefined,
+    outOfStock: list.get('outOfStock') === 'true' ? 'true' : undefined,
+    search: list.get('search'),
+    page: list.page,
+    limit: 20,
+  }
   const inventory = useQuery({
     queryKey: ['admin', 'inventory', params],
     queryFn: () => adminInventoryApi.list(params),
@@ -269,7 +276,11 @@ export default function InventoryPage() {
 
   return (
     <div>
-      <PageHeader title="Inventory" description="Stock for every variant, lowest first. Every change is kept in its history." />
+      <PageHeader
+        title="Inventory"
+        description="Stock for every variant, lowest first. Every change is kept in its history."
+        actions={<DownloadCsvButton kind="inventory" params={{ lowStock: params.lowStock, outOfStock: params.outOfStock, search: params.search }} />}
+      />
 
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <SearchInput value={params.search} onChange={(value) => list.setFilter('search', value)} label="Search inventory" placeholder="SKU or product name" />
@@ -278,7 +289,15 @@ export default function InventoryPage() {
             id="lowStockOnly"
             label="Low stock only"
             checked={params.lowStock === 'true'}
-            onChange={(checked) => list.setFilter('lowStock', checked ? 'true' : '')}
+            onChange={(checked) => list.update({ lowStock: checked ? 'true' : '', outOfStock: '' })}
+          />
+        </div>
+        <div className="w-56">
+          <ToggleField
+            id="outOfStockOnly"
+            label="Out of stock only"
+            checked={params.outOfStock === 'true'}
+            onChange={(checked) => list.update({ outOfStock: checked ? 'true' : '', lowStock: '' })}
           />
         </div>
       </div>
@@ -294,8 +313,12 @@ export default function InventoryPage() {
         meta={inventory.data?.meta}
         onPageChange={list.setPage}
         empty={{
-          title: params.lowStock ? 'Nothing is low on stock' : 'No variants match',
-          text: params.lowStock ? 'Every variant is above its alert level.' : 'Try another search.',
+          title: params.outOfStock ? 'Nothing is out of stock' : params.lowStock ? 'Nothing is low on stock' : 'No variants match',
+          text: params.outOfStock
+            ? 'Every variant has at least one in stock.'
+            : params.lowStock
+              ? 'Every variant is above its alert level.'
+              : 'Try another search.',
         }}
       />
 

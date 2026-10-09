@@ -8,10 +8,11 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { formatPrice } from '../../utils/format'
 import { formatDateTime } from '../../utils/orders'
 import DataTable from '../components/DataTable'
+import DownloadCsvButton from '../components/DownloadCsvButton'
 import { FilterSelect, SearchInput, SelectField, TextAreaField, TextField, ToggleField } from '../components/fields'
 import { ConfirmDialog, Modal } from '../components/Modal'
 import PageHeader from '../components/PageHeader'
-import { inputToPaise, paiseToInput } from '../format'
+import { inputToPaise, paiseToInput, shiftDay, todayInIndia } from '../format'
 import { useCatalogList } from '../hooks/useCatalogLists'
 import { useListParams } from '../hooks/useListParams'
 
@@ -342,12 +343,41 @@ function PromotionForm({ promotion, onSaved, onCancel }) {
   )
 }
 
+/** Which orders used which offer in a period, as CSV. */
+function UsageExport({ promotions, onDone }) {
+  const today = todayInIndia()
+  const [values, setValues] = useState({ from: shiftDay(today, -29), to: today, promotionId: '' })
+  const set = (name) => (event) => setValues({ ...values, [name]: event.target.value })
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-ink-soft">One row for each offer an order used, with the discount it gave. Days are Indian calendar days.</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField id="usageFrom" label="From" type="date" max={values.to} value={values.from} onChange={set('from')} />
+        <TextField id="usageTo" label="To" type="date" min={values.from} max={today} value={values.to} onChange={set('to')} />
+      </div>
+      <SelectField
+        id="usagePromotion"
+        label="Offer"
+        value={values.promotionId}
+        onChange={set('promotionId')}
+        placeholder="Every offer"
+        options={promotions.map((promotion) => ({ value: promotion._id, label: promotion.name }))}
+      />
+      <div className="flex justify-end">
+        <DownloadCsvButton kind="promotion-usage" params={values} label="Download CSV" size="md" onDone={onDone} />
+      </div>
+    </div>
+  )
+}
+
 export default function PromotionsPage() {
   useDocumentTitle('Promotions · Admin')
   const queryClient = useQueryClient()
   const toast = useToast()
   const list = useListParams()
   const [editing, setEditing] = useState(null) // 'new' | promotion
+  const [exporting, setExporting] = useState(false)
   const [toggling, setToggling] = useState(null)
 
   const params = { search: list.get('search'), type: list.get('type'), state: list.get('state'), page: list.page, limit: 20 }
@@ -439,7 +469,14 @@ export default function PromotionsPage() {
       <PageHeader
         title="Promotions"
         description="Automatic offers. They apply without a code, before any coupon; only the best discount applies, plus free delivery or a gift."
-        actions={<Button onClick={() => setEditing('new')}>New offer</Button>}
+        actions={
+          <>
+            <Button variant="outline" size="sm" onClick={() => setExporting(true)}>
+              Usage CSV
+            </Button>
+            <Button onClick={() => setEditing('new')}>New offer</Button>
+          </>
+        }
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -486,6 +523,10 @@ export default function PromotionsPage() {
             }}
           />
         ) : null}
+      </Modal>
+
+      <Modal open={exporting} title="Promotion usage" onClose={() => setExporting(false)}>
+        {exporting ? <UsageExport promotions={promotions.data?.data ?? []} onDone={() => setExporting(false)} /> : null}
       </Modal>
 
       <ConfirmDialog

@@ -46,6 +46,8 @@ app.use(
   cors({
     origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
     credentials: true,
+    // CSV downloads: the file name and the number of rows.
+    exposedHeaders: ["Content-Disposition", "X-Row-Count"],
   })
 );
 app.use(express.json({ limit: "1mb" }));
