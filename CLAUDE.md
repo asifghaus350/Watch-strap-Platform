@@ -27,10 +27,10 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
     - `admin/components/` DataTable, fields, PageHeader and StatusPill.
     - `admin/hooks/useListParams` (filters kept in the URL).
   - Watch phone width (390px): content inside a `sr-only` element must not widen the page.
-- Tests: `cd backend && npm test` (416 tests) · `cd frontend && npm test && npm run lint` (193 tests). The Postman collection is built by `docs/postman/build-collection.js` (186 requests, run with newman; refresh its examples with `record-examples.js`).
+- Tests: `cd backend && npm test` (453 tests) · `cd frontend && npm test && npm run lint` (209 tests). The Postman collection is built by `docs/postman/build-collection.js` (197 requests, run with newman; refresh its examples with `record-examples.js`).
 - Demo logins after seeding: `admin@watchstrap.local / Admin@12345`, `asha@example.com / Customer@123`, `rahul@example.com / Customer@123`.
 
-## Where the project is (2026-10-09)
+## Where the project is (2026-10-12)
 
 | Milestone | Status |
 |---|---|
@@ -43,8 +43,12 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
 | M7 Part 2: promotions engine (second-item discount, buy X get Y, bundle, signup, free shipping, free gift; best discount wins, then the coupon) | Done |
 | M7 Part 3: CMS pages, blog (journal) and FAQ, with admin editors and footer links | Done |
 | M7 Part 4: customer gallery, newsletter (footer form, unsubscribe, admin list), support requests (contact form, My requests, admin inbox) | Done |
-| **M7 Part 5: CSV exports, M7 QA and docs** | **Next** |
-| M8 account extras, M9 shopping extras, M10 launch | Planned (see README roadmap) |
+| M7 Part 5: CSV exports (customers, inventory, newsletter, promotion usage), out-of-stock filter, M7 QA and docs | Done, see `docs/QA_REPORT.md` |
+| M8 Part 1: email sending (SMTP or dev terminal), forgot and reset password, email verification | Done |
+| M8 Part 2: sign-out revokes the token, sign out of all devices, Google sign-in | Done |
+| M8 Part 3: M8 QA (audit fixes: nodemailer 10, proxy-addr) and docs | Done, see `docs/QA_REPORT.md` |
+| **M9: shopping extras** (My Watches, lug width guide, recently viewed, back-in-stock, compare, search suggestions, bundles) | **Next** |
+| M10 launch | Planned (see README roadmap) |
 
 Everything still to build, fix or decide is listed in `docs/BACKLOG.md` (tick items there when done). Tier 1 is complete. Known gaps worth fixing during M7 are listed at the end of `docs/DATABASE.md` and in the README's "Known limitations".
 
@@ -62,5 +66,8 @@ Everything still to build, fix or decide is listed in `docs/BACKLOG.md` (tick it
 - Watch pages (`pages/customer/WatchPages.jsx`, `/watches/...`) reuse the Find My Strap search; lug-width brands list straps only at model level, explicit (smartwatch) brands at every level. CMS pages with placement `guide` appear as "Brand guides" in the Watch brands menu.
 - Customer images (reviews, gallery) must pass `isUploadedImage` in `utils/validators.js`: our `/uploads/` or our Cloudinary account only.
 - Support requests: `modules/support` (numbers `SR-YYMMDD-NNNN` from `Counter`); the dashboard counts requests where the customer wrote last. Newsletter subscribers have a hidden `unsubscribeToken` for the email link.
+- CSV exports live in `modules/admin/export.service.js` and use `utils/csv.js` (BOM, CRLF, formula-safe cells); `admin.routes.js` `sendCsv` also writes an `export` activity entry. Frontend: `admin/components/DownloadCsvButton.jsx`.
+- Emails: `modules/email/mailer.js` (SMTP_URL, else dev terminal + `outbox` in tests, else 503) and `templates.js`. Emailed links (`AuthToken`, hashed, one-time) are in `modules/auth/emailLinks.service.js`; development responses carry `devUrl`, like the OTP `devCode`.
+- Sessions: every JWT has a `jti`; `POST /auth/logout` stores it in `RevokedToken` (checked in `middleware/auth.js`), `POST /auth/logout-all` bumps `tokenVersion`. Google sign-in (`modules/auth/google.service.js`) verifies Google's ID token with Google's JWKS itself (no package); on when `GOOGLE_CLIENT_ID` is set. Tests sign fake Google tokens with their own RSA key and mock `fetch`.
 - Activity-log tests wait and clear the log first, because entries are written after the response.
 - In bash heredocs, avoid apostrophes in the text (the tool breaks on them); write a small Python script with the Write tool instead.

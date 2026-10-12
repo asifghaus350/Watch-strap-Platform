@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 
 import Avatar from '../components/account/Avatar'
+import { VerifyEmailBanner } from '../pages/customer/EmailLinkPages'
 import { useAuth } from '../context/AuthContext'
 import { accountContact } from '../utils/format'
 
@@ -26,6 +27,7 @@ export default function AccountLayout() {
           <h1 className="mt-1 text-3xl sm:text-4xl">My account</h1>
         </div>
       </div>
+      <VerifyEmailBanner />
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[14rem_1fr]">
         <nav aria-label="Account" className="flex gap-2 overflow-x-auto lg:flex-col">

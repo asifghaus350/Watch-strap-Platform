@@ -1,0 +1,39 @@
+/**
+ * Email texts. Each returns { subject, text, html }: a plain-text version
+ * for every mail client and a small HTML version with one button.
+ */
+const escape = (value) =>
+  String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+
+const layout = ({ storeName, heading, lines, button, url, footer }) => `<!doctype html>
+<html><body style="margin:0;background:#f7f4ef;font-family:Arial,Helvetica,sans-serif;color:#1d1b18">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;padding:32px">
+<tr><td style="font-family:Georgia,serif;font-size:20px;padding-bottom:20px">${escape(storeName)}</td></tr>
+<tr><td style="font-size:18px;font-weight:bold;padding-bottom:12px">${escape(heading)}</td></tr>
+${lines.map((line) => `<tr><td style="font-size:15px;line-height:22px;color:#4a4540;padding-bottom:12px">${escape(line)}</td></tr>`).join("\n")}
+<tr><td style="padding:12px 0 20px"><a href="${escape(url)}" style="display:inline-block;background:#1d1b18;color:#ffffff;text-decoration:none;border-radius:999px;padding:12px 24px;font-size:15px">${escape(button)}</a></td></tr>
+<tr><td style="font-size:12px;line-height:18px;color:#8a837b">If the button does not work, open this link: ${escape(url)}<br>${escape(footer)}</td></tr>
+</table></td></tr></table></body></html>`;
+
+const passwordResetEmail = ({ storeName, name, url, minutes }) => {
+  const lines = [`Hi ${name},`, `Someone (hopefully you) asked to reset the password of your ${storeName} account. The link works once, for ${minutes} minutes.`];
+  const footer = "If you did not ask for this, ignore this email: your password stays the same.";
+  return {
+    subject: `Reset your ${storeName} password`,
+    text: `${lines.join("\n\n")}\n\nChoose a new password: ${url}\n\n${footer}`,
+    html: layout({ storeName, heading: "Reset your password", lines, button: "Choose a new password", url, footer }),
+  };
+};
+
+const verifyEmailEmail = ({ storeName, name, url, hours }) => {
+  const lines = [`Hi ${name},`, `Please confirm this is your email address, so we can send you order updates and help you back into your account. The link works for ${hours} hours.`];
+  const footer = `If you did not create a ${storeName} account, ignore this email.`;
+  return {
+    subject: `Confirm your email for ${storeName}`,
+    text: `${lines.join("\n\n")}\n\nConfirm your email: ${url}\n\n${footer}`,
+    html: layout({ storeName, heading: "Confirm your email", lines, button: "Confirm my email", url, footer }),
+  };
+};
+
+module.exports = { passwordResetEmail, verifyEmailEmail };

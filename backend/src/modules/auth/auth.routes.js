@@ -2,6 +2,10 @@ const express = require("express");
 
 const authController = require("./auth.controller");
 const {
+  googleRules,
+  forgotPasswordRules,
+  resetPasswordRules,
+  verifyEmailRules,
   requestOtpRules,
   verifyOtpRules,
   registerRules,
@@ -28,8 +32,29 @@ router.post("/otp/request", authLimiter, validate(requestOtpRules), authControll
 // a customer account for a new number (name required then)
 router.post("/otp/verify", authLimiter, validate(verifyOtpRules), authController.verifyOtp);
 
-// POST /api/auth/logout — client discards its token
+// POST /api/auth/forgot-password — { email }: emails a reset link (same answer for unknown emails)
+router.post("/forgot-password", authLimiter, validate(forgotPasswordRules), authController.forgotPassword);
+
+// POST /api/auth/reset-password — { token, password }: sets the password and signs in
+router.post("/reset-password", authLimiter, validate(resetPasswordRules), authController.resetPassword);
+
+// POST /api/auth/verify-email — { token } from the emailed link
+router.post("/verify-email", authLimiter, validate(verifyEmailRules), authController.verifyEmail);
+
+// POST /api/auth/verify-email/resend — a new link for the signed-in account
+router.post("/verify-email/resend", authenticate, authController.resendVerification);
+
+// POST /api/auth/logout — this token stops working on the server too
 router.post("/logout", authenticate, authController.logout);
+
+// POST /api/auth/logout-all — every session of the account ends (tokenVersion)
+router.post("/logout-all", authenticate, authController.logoutEverywhere);
+
+// GET /api/auth/google/config — { enabled, clientId } for the storefront's Google button
+router.get("/google/config", authController.googleConfig);
+
+// POST /api/auth/google — { credential }: Google's ID token; signs in, links or creates the account
+router.post("/google", authLimiter, validate(googleRules), authController.googleSignIn);
 
 // GET /api/auth/profile
 router.get("/profile", authenticate, authController.getProfile);

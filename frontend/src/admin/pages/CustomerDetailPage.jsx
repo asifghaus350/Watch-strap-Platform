@@ -108,8 +108,8 @@ export default function CustomerDetailPage() {
               <>
                 <a href={`mailto:${user.email}`} className="underline-offset-2 hover:underline">
                   {user.email}
-                </a>{' '}
-                ·{' '}
+                </a>
+                {user.emailVerifiedAt ? '' : ' (not verified)'} ·{' '}
               </>
             ) : null}
             {user.phone ? (

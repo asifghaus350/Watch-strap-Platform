@@ -444,7 +444,8 @@ const seedDatabase = async () => {
   await clearDatabase();
   await Promise.all(Object.values(mongoose.models).map((model) => model.syncIndexes()));
 
-  const users = await User.create(catalog.users);
+  // Demo accounts start with a confirmed email.
+  const users = await User.create(catalog.users.map((user) => ({ ...user, emailVerifiedAt: new Date() })));
   // Demo accounts joined before their demo orders were placed.
   await User.collection.updateMany({}, { $set: { createdAt: new Date(Date.now() - 120 * 24 * 60 * 60 * 1000) } });
   const lugWidths = await LugWidth.create(catalog.lugWidths);

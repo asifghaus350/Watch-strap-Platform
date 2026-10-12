@@ -175,6 +175,28 @@ const collection = {
           "Five wrong codes lock the code.",
         statusTest: statusIs(201),
       }),
+      request("Forgot password", "POST", "/api/auth/forgot-password", {
+        auth: "none",
+        body: { email: "asha@example.com" },
+        description:
+          "Emails a 30-minute reset link; the answer is the same for unknown emails. In development no email is sent: the link is printed in the API terminal and returned as devUrl. One link a minute, five an hour.",
+      }),
+      request("Reset password with a used or wrong link", "POST", "/api/auth/reset-password", {
+        auth: "none",
+        body: { token: "0000000000000000000000000000000000000000000000000000000000000000", password: "NewPassword123" },
+        statusTest: statusIs(400),
+        description: "With the token from the emailed link it sets the password, signs in (returns user and token) and ends every other session.",
+      }),
+      request("Verify email with a used or wrong link", "POST", "/api/auth/verify-email", {
+        auth: "none",
+        body: { token: "0000000000000000000000000000000000000000000000000000000000000000" },
+        statusTest: statusIs(400),
+        description: "The link emailed after sign-up or an email change. Valid for 24 hours, once.",
+      }),
+      request("Send the verification link again", "POST", "/api/auth/verify-email/resend", {
+        auth: "customer",
+        description: "Already verified accounts get 200 with alreadyVerified. Otherwise one link a minute.",
+      }),
       request("Get profile", "GET", "/api/auth/profile", { auth: "customer" }),
       request("Update profile", "PUT", "/api/auth/profile", {
         auth: "customer",
@@ -192,7 +214,27 @@ const collection = {
         description: "Restores the demo password so the collection can run again.",
         tests: [save("customerToken", "pm.response.json().data.token")],
       }),
-      request("Logout", "POST", "/api/auth/logout", { auth: "customer" }),
+      request("Google sign-in: is it on?", "GET", "/api/auth/google/config", {
+        auth: "none",
+        description: "{ enabled, clientId }. On when GOOGLE_CLIENT_ID is set; the storefront then shows Google's button.",
+      }),
+      request("Google sign-in with a bad token", "POST", "/api/auth/google", {
+        auth: "none",
+        body: { credential: "not-a-real-google-id-token" },
+        statusTest: statusIs(401, 503),
+        description:
+          "credential is the ID token from Google's button. The account is found by Google id, then linked by email, or created. 503 when Google sign-in is not set up.",
+      }),
+      request("Logout", "POST", "/api/auth/logout", {
+        auth: "customer",
+        description: "This token stops working on the server at once. POST /api/auth/logout-all ends every session of the account.",
+      }),
+      request("Log the customer in after logout", "POST", "/api/auth/login", {
+        auth: "none",
+        body: { email: "asha@example.com", password: "Customer@123" },
+        description: "Logout revoked the old token, so later requests need a new one.",
+        tests: [save("customerToken", "pm.response.json().data.token")],
+      }),
     ]),
 
     folder("Users (admin)", [
@@ -674,6 +716,25 @@ const collection = {
         }),
         request("Sales report as CSV", "GET", "/api/admin/reports/sales", {
           query: [["format", "csv"]],
+          tests: ['pm.test("is a CSV file", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("text/csv"));'],
+        }),
+        request("Customers CSV", "GET", "/api/admin/exports/customers", {
+          query: [["role", "customer"]],
+          description: "The same filters as the customers list (search, role, isActive). Each download is noted in the activity log.",
+          tests: ['pm.test("is a CSV file", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("text/csv"));'],
+        }),
+        request("Inventory CSV (out of stock)", "GET", "/api/admin/exports/inventory", {
+          query: [["outOfStock", "true"]],
+          description: "Filters: search, lowStock, outOfStock. Lowest stock first.",
+          tests: ['pm.test("is a CSV file", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("text/csv"));'],
+        }),
+        request("Newsletter subscribers CSV", "GET", "/api/admin/exports/subscribers", {
+          query: [["status", "subscribed"]],
+          tests: ['pm.test("is a CSV file", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("text/csv"));'],
+        }),
+        request("Promotion usage CSV", "GET", "/api/admin/exports/promotion-usage", {
+          query: [["from", "2026-09-01"], ["to", "2026-10-31"]],
+          description: "One row per offer an order used in the period (Indian days); promotionId narrows to one offer.",
           tests: ['pm.test("is a CSV file", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("text/csv"));'],
         }),
       ],

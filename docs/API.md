@@ -105,7 +105,7 @@ Limits are counted per client IP over a fixed 15-minute window. They are switche
 | Limiter | Applies to | Production | Development | 429 message |
 |---|---|---|---|---|
 | Global | Every `/api/*` route except `GET /api/health` (registered before the limiter) | 300 requests / 15 min | 3000 | `Too many requests, please try again later` |
-| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/otp/request` and `POST /auth/otp/verify`, with one shared counter | 10 requests / 15 min | 100 | `Too many authentication attempts, please try again in 15 minutes` |
+| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/otp/request`, `POST /auth/otp/verify`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `POST /auth/verify-email` and `POST /auth/google`, with one shared counter | 10 requests / 15 min | 100 | `Too many authentication attempts, please try again in 15 minutes` |
 
 ### Deactivation instead of deletion and `includeInactive`
 
@@ -218,6 +218,38 @@ Signs in with email and password and records `lastLoginAt`.
 | `Invalid email or password` (same message for an unknown email) | 401 |
 | `Your account is inactive` | 401 |
 
+### Emailed links: password reset and email verification
+
+Links are `APP_URL` (or the first `CLIENT_URL`) + `/reset-password?token=...` or `/verify-email?token=...`. A token is 64 hex characters; only its SHA-256 hash is stored (`AuthToken`), and it works **once**. A new link of the same kind makes the older ones stop working. One link of a kind per account per minute, five an hour.
+
+Emails are sent through `SMTP_URL` (from `EMAIL_FROM`). Without it, in development and tests nothing is sent: the email is printed in the API terminal and the link is returned as `devUrl`. In production without `SMTP_URL`, `forgot-password` and `verify-email/resend` answer `503 Email is not set up on this store yet...`; sign-up still works, without the email.
+
+#### POST /auth/forgot-password
+
+**Access:** Public. Auth rate limit. `{ email }`.
+
+Always `200` `If an account uses this email, we have sent it a link to reset the password.` with `data: {}`, whether or not an active account uses the email, so the form cannot find accounts. A second request within a minute sends nothing. In development `data.devUrl` holds the link. The link is valid for **30 minutes**.
+
+#### POST /auth/reset-password
+
+**Access:** Public. Auth rate limit. `{ token, password }` (password at least 8 characters).
+
+Sets the password, ends every other session (`tokenVersion`), marks the email verified (the link proved it) and signs in: `data: { user, token }`. A used, expired, unknown or replaced link is `400 This reset link has expired or was already used. Ask for a new one.`
+
+#### POST /auth/verify-email
+
+**Access:** Public. Auth rate limit. `{ token }`.
+
+Confirms the email (`user.emailVerifiedAt`); returns `data: { user }`. The storefront page asks for a click first, so a mail app previewing the link cannot use it up. Errors (`400`): the link has expired or was already used; or `This link is for an email your account no longer uses.`
+
+#### POST /auth/verify-email/resend
+
+**Access:** Signed in.
+
+Sends a new verification link (valid **24 hours**). `200` with `data.alreadyVerified: true` when there is nothing to do; `400 Add an email to your account first` for a mobile-only account; `429 Please wait N seconds before asking for another link` (or the hourly limit).
+
+A link is also sent on sign-up and whenever the email changes in `PUT /auth/profile` (which clears `emailVerifiedAt`). Nothing is blocked for an unverified email; My account shows a reminder.
+
 ### POST /auth/otp/request
 
 **Access:** Public. Auth rate limit.
@@ -276,7 +308,38 @@ Checks the latest code sent to the number. An existing account is signed in. A n
 
 **Access:** Signed in.
 
-Returns `Logout successful`. JWTs are stateless, so the client simply discards its token. No server-side revocation happens.
+Returns `Logout successful`. Every token carries its own id (`jti`); signing out stores that id in `RevokedToken` until the token's expiry, so **this token stops working on the server at once** (the next request with it is `401`). Other devices stay signed in. Older tokens issued without an id simply run out.
+
+### POST /auth/logout-all
+
+**Access:** Signed in.
+
+Ends **every** session of the account, this one included, by raising `tokenVersion` (the same mechanism as a password change). Returns `Signed out on every device`. An admin doing this is written to the activity log.
+
+### GET /auth/google/config
+
+**Access:** Public. `data: { enabled, clientId }`. Google sign-in is on when the server has `GOOGLE_CLIENT_ID`; the storefront then shows Google's "Continue with Google" button on sign-in, sign-up and the sign-in box.
+
+### POST /auth/google
+
+**Access:** Public. Auth rate limit. `{ credential }`: the ID token Google's button returns.
+
+The server checks the token itself against Google's published keys (`https://www.googleapis.com/oauth2/v3/certs`, cached as long as Google allows, fetched again for an unknown key id): RS256 signature, issuer `accounts.google.com`, audience = `GOOGLE_CLIENT_ID`, not expired, and `email_verified: true`. Then:
+
+1. an account with this Google id signs in;
+2. otherwise an account with the same email is **linked** (it keeps its password, and its email counts as verified);
+3. otherwise a customer account is created with the Google name, email and photo, and no password (it can set one later in Profile).
+
+**Response 200** (`Login successful`) or **201** (`Account created successfully`): `data: { user, token, created }`.
+
+| Error | Status |
+|---|---|
+| `Google sign-in failed. Please try again.` (bad signature, audience, issuer or expired) | 401 |
+| `Your Google account's email is not verified...` | 401 |
+| `Your account is inactive` | 401 |
+| `This email is linked to a different Google account.` | 409 |
+| Google's keys could not be fetched | 502 |
+| `Google sign-in is not set up on this store.` | 503 |
 
 ### GET /auth/profile
 
@@ -1897,6 +1960,7 @@ Lists variants with their stock, lowest stock first, then by SKU. Inactive varia
 | Name | In | Type | Notes |
 |---|---|---|---|
 | lowStock | query | `true` \| `false` | `true`: only variants where `stock <= lowStockThreshold` |
+| outOfStock | query | `true` \| `false` | `true`: only variants with no stock left (`stock <= 0`). Wins over `lowStock` |
 | search | query | string | Max 100. Matches the SKU or the product name |
 | page | query | int | Default 1 |
 | limit | query | int | Default 10, max 50 |
@@ -2166,6 +2230,19 @@ Returns a sales report for a period. Both dates are Indian calendar days and bot
 | `Choose a period of up to 366 days` | 400 |
 
 ---
+
+### CSV exports
+
+All **Admin**, `GET`, each with the same filters as its admin screen. They answer `200` with `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="..."` and `X-Row-Count` (both headers are exposed to the browser by CORS). Files start with a byte-order mark so Excel reads Indian names correctly, use CRLF line ends, and prefix a cell starting with `= + - @` with `'` so it cannot run as a formula. Dates are Indian calendar days and amounts plain rupees (`2499.00`). An export larger than 50,000 rows is refused with `413` (narrow the filters). Every download is written to the activity log (`entityType: "export"`, with the filters used).
+
+| Route | Filters | Columns |
+|---|---|---|
+| `/admin/exports/customers` → `customers-YYYY-MM-DD.csv` | `search`, `role`, `isActive` | Name, Email, Mobile, Role, Active, Joined, Last sign-in, Orders, Spent (counted sales only), Last order |
+| `/admin/exports/inventory` → `inventory-YYYY-MM-DD.csv` | `search`, `lowStock`, `outOfStock` | SKU, Product, Colour, Size or lug width, Stock, Low-stock alert at, Stock state (`in stock`, `low`, `out of stock`), Price, Was price, Active. Lowest stock first |
+| `/admin/exports/subscribers` → `newsletter-subscribers-YYYY-MM-DD.csv` | `status` | Email, Status, Signed up from, Subscribed, Unsubscribed. Never the unsubscribe token |
+| `/admin/exports/promotion-usage` → `promotion-usage-FROM-to-TO.csv` | `from`, `to` (default last 30 days, up to 366), `promotionId` | One row per offer an order used: Date, Order number, Order status, Promotion, Type, Promotion discount, Free gift, Order subtotal, Order total, Customer |
+
+The sales report CSV (`GET /admin/reports/sales?format=csv`) is also logged as a download.
 
 ### GET /admin/activity
 

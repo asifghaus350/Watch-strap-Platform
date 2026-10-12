@@ -11,6 +11,7 @@ import AddressesPage from './pages/customer/account/AddressesPage'
 import ProfilePage from './pages/customer/account/ProfilePage'
 import { MyRequestPage, MyRequestsPage } from './pages/customer/account/SupportPages'
 import { ContactPage, GalleryPage, UnsubscribePage } from './pages/customer/CommunityPages'
+import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/customer/EmailLinkPages'
 import OrderDetailPage from './pages/customer/account/OrderDetailPage'
 import OrdersPage from './pages/customer/account/OrdersPage'
 import MyReviewsPage from './pages/customer/account/MyReviewsPage'
@@ -70,6 +71,9 @@ export default function App() {
         <Route path="cart" element={<CartPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
+        <Route path="verify-email" element={<VerifyEmailPage />} />
 
         <Route element={<ProtectedRoute />}>
           <Route path="checkout" element={<CheckoutPage />} />

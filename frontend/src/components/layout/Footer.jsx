@@ -215,7 +215,7 @@ export default function Footer() {
       </div>
 
       <div className="border-t border-white/10">
-        <div className="container-page grid gap-4 py-8 md:grid-cols-[1fr_minmax(0,26rem)] md:items-center">
+        <div className="container-page grid grid-cols-1 gap-4 py-8 md:grid-cols-[1fr_minmax(0,26rem)] md:items-center">
           <div>
             <p className="font-medium text-white">Get new straps and offers, once a month</p>
             <p className="mt-1 text-sm text-sand/60">No spam. Leave any time with the link in every email.</p>

@@ -12,6 +12,7 @@ import { PAYMENT_METHOD } from '../../utils/orders'
 import BarChart from '../components/BarChart'
 import PageHeader, { Panel } from '../components/PageHeader'
 import StatCard from '../components/StatCard'
+import { saveBlob } from '../download'
 import { formatCompactPrice, formatDay, shiftDay, todayInIndia } from '../format'
 
 /** Preset periods, as [from, to] Indian calendar days. */
@@ -27,16 +28,6 @@ const presets = (today) => {
   ]
 }
 
-const saveBlob = (blob, filename) => {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  URL.revokeObjectURL(url)
-}
 
 function PeriodPicker({ from, to, today, onChange }) {
   const [draft, setDraft] = useState({ from, to })

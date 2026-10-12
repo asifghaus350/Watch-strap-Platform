@@ -18,14 +18,14 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 - [x] **B8. Support requests.** Done 2026-10-09: /contact, My requests with replies, admin inbox. Guests get replies by email or phone (no emails yet). A contact form, "My requests" for customers, and an admin inbox with status and replies.
 
 ### M7 Part 5: Wrap-up
-- [ ] **B9. CSV exports:** customers, inventory, newsletter and promotion usage.
-- [ ] **B10. M7 QA and docs**, with new screenshots.
+- [x] **B9. CSV exports:** Done 2026-10-09 (each download is in the activity log). customers, inventory, newsletter and promotion usage.
+- [x] **B10. M7 QA and docs** Done 2026-10-09: see docs/QA_REPORT.md., with new screenshots.
 
 ### M8: Account
-- [ ] B11. Forgot password (reset by email).
-- [ ] B12. Email verification.
-- [ ] B13. Log out everywhere (sign-out also revokes the token on the server).
-- [ ] B14. Google sign-in.
+- [x] B11. Forgot password (reset by email). Done 2026-10-09 (M8 Part 1). Needs SMTP_URL before launch.
+- [x] B12. Email verification. Done 2026-10-09 (M8 Part 1): link on sign-up and email change, reminder in My account.
+- [x] B13. Log out everywhere (sign-out also revokes the token on the server). Done 2026-10-09 (M8 Part 2).
+- [x] B14. Google sign-in. Done 2026-10-09 (M8 Part 2). Needs GOOGLE_CLIENT_ID from Google Cloud Console.
 - [x] B15. Mobile OTP sign-in. Done 2026-10-08 (account menu, sign-in box, mobile tab on /login). Still needed before launch: an SMS provider and DLT registration (see D items).
 
 ### M9: Shopping
@@ -46,7 +46,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 
 ## C. Fixes and improvements (technical)
 
-- [ ] **C28. "Out of stock only" filter** in Admin → Inventory.
+- [x] **C28. "Out of stock only" filter** Done 2026-10-09 (also in the inventory CSV). in Admin → Inventory.
 - [ ] **C29. Promotions:**
   - usage limits (total and per customer);
   - an offer badge on shop product cards;
@@ -65,7 +65,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
   - `LugWidth.unit` has no enum in the schema.
   - Counter documents grow every day, and the activity log has no retention.
   - **Decision:** should a returned order give its coupon use back?
-- [ ] **C34. Update nodemon** (dev-only `braces` audit warning).
+- [ ] **C34. Dev dependency audit:** `braces` and `sprintf-js` inside jest and nodemon (dev only; the fix needs major upgrades).
 - [ ] **C35. Rate limits in Redis** once the app runs on more than one server.
 - [ ] **C36. Image processing:** resize, thumbnails and compression on upload.
 - [ ] **C37. CMS:**
@@ -73,6 +73,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
   - `sitemap.xml` and `robots.txt`;
   - scheduled blog posts;
   - images inside the text.
+- [ ] **C41. Smaller storefront bundle:** the main JavaScript file is 545 kB (160 kB gzipped); load rarely used pages (account, content, community) lazily like the admin panel.
 - [ ] **C38. Testing:**
   - move the browser (Playwright) journeys into the repo and run them in GitHub CI;
   - run an accessibility audit (axe) and a performance check (Lighthouse).

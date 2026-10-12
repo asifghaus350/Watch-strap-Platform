@@ -29,6 +29,13 @@ const UserSchema = new mongoose.Schema(
       ],
     },
 
+    // Set when the customer opens the link emailed to them (or resets their
+    // password through it); cleared when the email changes.
+    emailVerifiedAt: {
+      type: Date,
+      default: null,
+    },
+
     // A 10-digit Indian mobile number, used to sign in with a one-time code.
     phone: {
       type: String,
@@ -39,12 +46,17 @@ const UserSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // The Google account ("sub") used to sign in with Google, once linked.
+    googleId: {
+      type: String,
+      trim: true,
+    },
     // Accounts created by mobile number have no password until they set one.
     password: {
       type: String,
       required: [
         function passwordNeeded() {
-          return !this.phone;
+          return !this.phone && !this.googleId;
         },
         "Password is required",
       ],
@@ -94,6 +106,7 @@ const UserSchema = new mongoose.Schema(
 // Unique only when present: an account can have an email, a phone or both.
 UserSchema.index({ email: 1 }, { unique: true, partialFilterExpression: { email: { $type: "string" } } });
 UserSchema.index({ phone: 1 }, { unique: true, partialFilterExpression: { phone: { $type: "string" } } });
+UserSchema.index({ googleId: 1 }, { unique: true, partialFilterExpression: { googleId: { $type: "string" } } });
 
 /**
  * Hash password before saving.

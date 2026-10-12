@@ -39,10 +39,13 @@ const RESOURCES = {
   "/api/users": { type: "user", noun: "account" },
   "/api/settings": { type: "settings", noun: "store settings" },
   "/api/uploads": { type: "upload", noun: "images", routes: ["/"] },
-  "/api/auth": { type: "account", noun: "own account", routes: ["/profile", "/change-password"] },
+  "/api/auth": { type: "account", noun: "own account", routes: ["/profile", "/change-password", "/logout-all"] },
 };
 
-const ENTITY_TYPES = [...new Set(Object.values(RESOURCES).flatMap((r) => [r.type, ...Object.values(r.nested || {}).map(([t]) => t)]))];
+// "export" entries are written by recordExport, not from RESOURCES.
+const ENTITY_TYPES = [
+  ...new Set([...Object.values(RESOURCES).flatMap((r) => [r.type, ...Object.values(r.nested || {}).map(([t]) => t)]), "export"]),
+];
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -81,8 +84,11 @@ const describe = async (seen) => {
   let details;
 
   if (type === "account") {
-    action = seen.routePath === "/change-password" ? "account.change_password" : "account.update_profile";
-    summary = seen.routePath === "/change-password" ? "Changed their password" : "Updated their profile";
+    const ACCOUNT_ACTIONS = {
+      "/change-password": ["account.change_password", "Changed their password"],
+      "/logout-all": ["account.logout_all", "Signed out on every device"],
+    };
+    [action, summary] = ACCOUNT_ACTIONS[seen.routePath] ?? ["account.update_profile", "Updated their profile"];
   } else if (type === "upload") {
     action = "upload.create";
     summary = `Uploaded ${Array.isArray(seen.data) ? seen.data.length : 0} image(s)`;
@@ -177,6 +183,28 @@ const record = async (seen) => {
 };
 
 /**
+ * A CSV download. Exports carry customer details, so who took which file
+ * (and with which filters) is kept. Failures are logged, never thrown.
+ */
+const recordExport = async (userId, { name, label, count, filters }) => {
+  try {
+    const actor = await User.findById(userId).select("name email").lean();
+    await ActivityLog.create({
+      actorId: userId,
+      actorName: actor?.name,
+      actorEmail: actor?.email,
+      action: `export.${name}`,
+      entityType: "export",
+      entityLabel: label,
+      summary: `Downloaded ${label} (${count} ${count === 1 ? "row" : "rows"})`,
+      details: Object.fromEntries(Object.entries(filters || {}).filter(([, value]) => value !== undefined && value !== "")),
+    });
+  } catch (error) {
+    console.error("Could not write the activity log:", error.message);
+  }
+};
+
+/**
  * Activity, newest first. Days are Indian calendar days, both included.
  */
 const listActivity = async ({ actorId, entityType, entityId, search, from, to, page = 1, limit = 20 }) => {
@@ -205,6 +233,7 @@ const listActivity = async ({ actorId, entityType, entityId, search, from, to, p
 
 module.exports = {
   ENTITY_TYPES,
+  recordExport,
   describe,
   record,
   listActivity,

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 
+import GoogleSignIn from '../../components/auth/GoogleSignIn'
 import PhoneLogin from '../../components/auth/PhoneLogin'
 import FormField from '../../components/common/FormField'
 import { Button } from '../../components/common/ui'
@@ -126,12 +127,20 @@ export function LoginPage() {
             </p>
           ) : null}
           <FormField id="email" label="Email" type="email" autoComplete="email" {...form.field('email')} />
-          <FormField id="password" label="Password" type="password" autoComplete="current-password" {...form.field('password')} />
+          <div>
+            <FormField id="password" label="Password" type="password" autoComplete="current-password" {...form.field('password')} />
+            <p className="mt-2 text-right text-sm">
+              <Link to="/forgot-password" className="font-medium text-ink-soft underline-offset-2 hover:text-ink hover:underline">
+                Forgot password?
+              </Link>
+            </p>
+          </div>
           <Button type="submit" size="lg" className="w-full" loading={form.submitting}>
             Sign in
           </Button>
         </form>
       )}
+      <GoogleSignIn onSignedIn={(signedIn) => navigate(homeFor(signedIn, redirectTo), { replace: true })} />
     </AuthCard>
   )
 }
@@ -182,6 +191,7 @@ export function RegisterPage() {
           Create account
         </Button>
       </form>
+      <GoogleSignIn text="signup_with" onSignedIn={() => navigate(redirectTo, { replace: true })} />
     </AuthCard>
   )
 }

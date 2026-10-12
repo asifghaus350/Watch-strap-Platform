@@ -54,5 +54,6 @@ export function useListParams(defaults = {}) {
     [sort, update, defaults.sort]
   )
 
-  return { page, sort, sortParam: rawSort || undefined, get, setFilter, setPage, toggleSort }
+  // update({ a: '1', b: '' }) changes several filters at once (and goes back to page 1).
+  return { page, sort, sortParam: rawSort || undefined, get, update, setFilter, setPage, toggleSort }
 }

@@ -10,6 +10,7 @@ import { GALLERY_STATUS, SUPPORT_STATUS, SUPPORT_TOPICS, topicLabel } from '../.
 import { accountContact, formatPhone } from '../../utils/format'
 import { formatDateTime } from '../../utils/orders'
 import DataTable from '../components/DataTable'
+import DownloadCsvButton from '../components/DownloadCsvButton'
 import { FilterSelect, SearchInput, SelectField, TextAreaField } from '../components/fields'
 import { ConfirmDialog } from '../components/Modal'
 import PageHeader, { Panel } from '../components/PageHeader'
@@ -561,6 +562,7 @@ export function SubscribersPage() {
     <div>
       <PageHeader
         title="Newsletter"
+        actions={<DownloadCsvButton kind="subscribers" params={{ status: params.status }} />}
         description={`${subscribed === undefined ? '…' : subscribed} subscribed. Sign-ups come from the homepage and the footer; every email must carry its unsubscribe link (emails are not sent yet).`}
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">

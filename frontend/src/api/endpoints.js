@@ -9,9 +9,19 @@ export const authApi = {
   login: (body) => request({ method: 'post', url: '/auth/login', data: body }),
   register: (body) => request({ method: 'post', url: '/auth/register', data: body }),
   logout: () => request({ method: 'post', url: '/auth/logout' }),
+  /** Ends every session of the account, this one included. */
+  logoutAll: () => request({ method: 'post', url: '/auth/logout-all' }),
+  googleConfig: () => request({ url: '/auth/google/config' }),
+  /** Google's ID token from its button; returns { user, token, created }. */
+  google: (credential) => request({ method: 'post', url: '/auth/google', data: { credential } }),
   profile: () => request({ url: '/auth/profile' }),
   requestOtp: (phone) => request({ method: 'post', url: '/auth/otp/request', data: { phone } }),
   verifyOtp: (body) => request({ method: 'post', url: '/auth/otp/verify', data: body }),
+  forgotPassword: (email) => request({ method: 'post', url: '/auth/forgot-password', data: { email } }),
+  /** Sets the password from an emailed link; returns { user, token }. */
+  resetPassword: (token, password) => request({ method: 'post', url: '/auth/reset-password', data: { token, password } }),
+  verifyEmail: (token) => request({ method: 'post', url: '/auth/verify-email', data: { token } }),
+  resendVerification: () => request({ method: 'post', url: '/auth/verify-email/resend' }),
   /** { name?, email?, currentPassword?, avatar? } */
   updateProfile: (body) => request({ method: 'put', url: '/auth/profile', data: body }),
   /** { currentPassword?, newPassword }: returns a fresh { user, token }. */
@@ -266,6 +276,18 @@ export const adminActivityApi = {
 export const adminReviewApi = {
   list: (params) => request({ url: '/reviews', params: cleanParams(params) }),
   setStatus: (id, status, note) => request({ method: 'patch', url: `/reviews/${id}/status`, data: note ? { status, note } : { status } }),
+}
+
+export const adminExportApi = {
+  /**
+   * One of the CSV exports (customers, inventory, subscribers,
+   * promotion-usage) with list filters. Returns { blob, filename, rows }.
+   */
+  download: async (kind, params) => {
+    const response = await api.get(`/admin/exports/${kind}`, { params: cleanParams(params), responseType: 'blob' })
+    const match = /filename="([^"]+)"/.exec(response.headers['content-disposition'] || '')
+    return { blob: response.data, filename: match?.[1] ?? `${kind}.csv`, rows: Number(response.headers['x-row-count'] ?? 0) }
+  },
 }
 
 export const adminGalleryApi = {

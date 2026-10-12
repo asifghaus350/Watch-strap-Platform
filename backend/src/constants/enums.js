@@ -115,6 +115,9 @@ const PAGE_PLACEMENTS = Object.freeze(["help", "policy", "guide", "hidden"]);
 const SUBSCRIBER_STATUSES = Object.freeze(["subscribed", "unsubscribed"]);
 const SUBSCRIBER_SOURCES = Object.freeze(["homepage", "footer", "other"]);
 
+/** One-time links sent by email. */
+const AUTH_TOKEN_PURPOSES = Object.freeze(["password_reset", "email_verify"]);
+
 /** Customer gallery photos: shown only once an admin approves them. */
 const GALLERY_STATUSES = Object.freeze(["pending", "approved", "rejected"]);
 
@@ -190,6 +193,7 @@ module.exports = {
   PAGE_PLACEMENTS,
   SUBSCRIBER_STATUSES,
   SUBSCRIBER_SOURCES,
+  AUTH_TOKEN_PURPOSES,
   GALLERY_STATUSES,
   SUPPORT_STATUSES,
   SUPPORT_TOPICS,

@@ -13,6 +13,10 @@ const ID = "64b7f0c2a1b2c3d4e5f60718";
  */
 const ADMIN_ROUTES = [
   ["get", "/api/admin/dashboard"],
+  ["get", "/api/admin/exports/customers"],
+  ["get", "/api/admin/exports/inventory"],
+  ["get", "/api/admin/exports/subscribers"],
+  ["get", "/api/admin/exports/promotion-usage"],
   ["get", "/api/admin/reports/sales"],
   ["get", "/api/users"],
   ["post", "/api/users"],
