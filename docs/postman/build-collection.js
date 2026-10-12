@@ -49,6 +49,7 @@ const VARIABLES = [
   ["supportRequestId", ""],
   ["subscriberId", ""],
   ["savedWatchId", ""],
+  ["stockAlertId", ""],
   ["pageId", ""],
   ["postId", ""],
   ["faqId", ""],
@@ -1034,6 +1035,24 @@ const collection = {
       }),
       request("Rename a saved watch", "PATCH", "/api/my-watches/{{savedWatchId}}", { auth: "customer", body: { nickname: "Weekend" } }),
       request("Remove a saved watch", "DELETE", "/api/my-watches/{{savedWatchId}}", { auth: "customer" }),
+      request("Ask for a back-in-stock email", "POST", "/api/stock-alerts", {
+        auth: "customer",
+        body: { variantId: "{{variantId}}" },
+        statusTest: statusIs(200, 201, 400),
+        description:
+          "Only for a sold-out variant (400 This strap is in stock... otherwise). Guests send email; a signed-in customer's comes from the account. One email per alert, sent when stock goes from 0 to more.",
+        tests: ['if (pm.response.code < 300) { pm.collectionVariables.set("stockAlertId", pm.response.json().data._id); }'],
+      }),
+      request("My back-in-stock alerts", "GET", "/api/stock-alerts/mine", {
+        auth: "customer",
+        description: "Waiting and sent alerts with the strap and whether it is in stock now.",
+        tests: ['const waiting = pm.response.json().data.find((alert) => alert.status === "waiting"); if (waiting && !pm.collectionVariables.get("stockAlertId")) { pm.collectionVariables.set("stockAlertId", waiting._id); }'],
+      }),
+      request("Stop waiting for a strap", "DELETE", "/api/stock-alerts/{{stockAlertId}}", {
+        auth: "customer",
+        statusTest: statusIs(200, 404),
+        description: "404 when the alert was already sent or removed.",
+      }),
     ]),
 
     folder("Uploads (admin)", [

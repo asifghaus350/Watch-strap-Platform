@@ -2462,6 +2462,18 @@ Suggestions for the search box while typing. Every word must appear, in any orde
 
 ---
 
+## Back-in-stock alerts
+
+| Route | Access | Notes |
+|---|---|---|
+| `POST /stock-alerts` | Public (optional auth), form rate limit | `{ variantId, email? }`. Only for a sold-out variant (`400 This strap is in stock. You can order it now.`). A signed-in customer's email comes from the account; guests and mobile-only accounts send `email` (`400 Enter the email to tell you on` without one). `201`, or `200` when that email already waits for that variant. Up to 20 waiting alerts per email |
+| `GET /stock-alerts/mine` | Signed in | Waiting and sent alerts, newest first: `{ _id, status, email, createdAt, notifiedAt, variant: { _id, name, inStock }, product: { name, slug } }` |
+| `DELETE /stock-alerts/:id` | Signed in | Stops a waiting alert (someone else's, or one already sent, is `404`) |
+
+**When the email goes out:** every stock change goes through the inventory ledger (`moveStock`). When a variant goes from 0 (or less) to more than 0 (a restock, an adjustment, a cancelled or returned order), the waiting alerts are emailed in the background, after the change is saved. Stock is checked again at that moment, so a change that was rolled back sends nothing. Each alert is emailed **once** (`status: "sent"`); an email that fails stays waiting for the next restock. The admin inventory list shows `waitingAlerts` per variant.
+
+---
+
 ## My Watches
 
 **Access:** Signed in (customer's own watches). Up to 10 per customer.

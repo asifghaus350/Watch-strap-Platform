@@ -247,6 +247,12 @@ export default function InventoryPage() {
     { key: 'price', header: 'Price', align: 'right', render: (row) => formatPrice(row.price) },
     { key: 'stock', header: 'In stock', align: 'right', render: (row) => <StockLevel row={row} /> },
     { key: 'lowStockThreshold', header: 'Alert at', align: 'right' },
+    {
+      key: 'waitingAlerts',
+      header: 'Waiting',
+      align: 'right',
+      render: (row) => (row.waitingAlerts ? <span title="Customers waiting for a back-in-stock email">{row.waitingAlerts}</span> : <span className="text-muted">—</span>),
+    },
     { key: 'isActive', header: 'Status', render: (row) => <StatusPill active={row.isActive} /> },
     {
       key: 'actions',

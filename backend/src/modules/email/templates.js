@@ -36,4 +36,14 @@ const verifyEmailEmail = ({ storeName, name, url, hours }) => {
   };
 };
 
-module.exports = { passwordResetEmail, verifyEmailEmail };
+const backInStockEmail = ({ storeName, strap, url }) => {
+  const lines = ["Good news!", `${strap} is back in stock at ${storeName}. Stock is limited, so it may sell out again.`];
+  const footer = "You asked us to tell you once. We will not email you about this strap again.";
+  return {
+    subject: `Back in stock: ${strap}`,
+    text: `${lines.join("\n\n")}\n\nSee the strap: ${url}\n\n${footer}`,
+    html: layout({ storeName, heading: "It is back in stock", lines, button: "See the strap", url, footer }),
+  };
+};
+
+module.exports = { passwordResetEmail, verifyEmailEmail, backInStockEmail };

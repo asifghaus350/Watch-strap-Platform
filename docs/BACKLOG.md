@@ -32,8 +32,8 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 - [x] B16. My Watches: customers save their watches; Find My Strap in one click. Done 2026-10-12 (M9 Part 1), with "does it fit my watches?" on product pages.
 - [ ] B17. Interactive lug width guide.
 - [x] B18. Recently viewed. Done 2026-10-12 (M9 Part 1): product page and My account, kept in the browser.
-- [ ] B19. Back-in-stock alerts.
-- [ ] B20. Compare straps.
+- [x] B19. Back-in-stock alerts. Done 2026-10-12 (M9 Part 2): email once on restock, guests too; waiting counts in admin inventory.
+- [x] B20. Compare straps. Done 2026-10-12 (M9 Part 2): up to 4 straps from cards or the product page, /compare table.
 - [x] B21. Search suggestions while typing. Done 2026-10-12 (M9 Part 1): watches, lug widths, strap types and straps, with keyboard support.
 - [ ] B22. Bundles.
 

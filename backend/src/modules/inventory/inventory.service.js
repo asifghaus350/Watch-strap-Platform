@@ -4,6 +4,7 @@ const ProductVariant = require("../../models/ProductVariant");
 const Product = require("../../models/Product");
 const InventoryTransaction = require("../../models/InventoryTransaction");
 const AppError = require("../../errors/AppError");
+const { scheduleBackInStock, waitingCounts } = require("../stockAlerts/stockAlerts.service");
 
 const noRollback = () => {};
 
@@ -45,6 +46,9 @@ const moveStock = async (
   ]);
 
   onRollback(() => InventoryTransaction.deleteOne({ _id: entry._id }));
+
+  // Sold out until now: tell the customers waiting for it.
+  if (change > 0 && entry.previousStock <= 0 && entry.newStock > 0) scheduleBackInStock(variantId);
 
   return entry;
 };
@@ -126,6 +130,7 @@ const listInventory = async ({ lowStock = false, outOfStock = false, search, pag
     ProductVariant.countDocuments(filter),
   ]);
 
+  const waiting = await waitingCounts(variants.map((variant) => variant._id));
   const items = variants.map((variant) => ({
     variantId: variant._id,
     sku: variant.sku,
@@ -135,6 +140,8 @@ const listInventory = async ({ lowStock = false, outOfStock = false, search, pag
     stock: variant.stock,
     lowStockThreshold: variant.lowStockThreshold,
     isLowStock: variant.stock <= variant.lowStockThreshold,
+    // Customers waiting for a back-in-stock email.
+    waitingAlerts: waiting.get(String(variant._id)) ?? 0,
     isActive: variant.isActive,
   }));
 

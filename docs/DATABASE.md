@@ -749,6 +749,25 @@ The schema sets `versionKey: false` and has no timestamps.
 
 ---
 
+## StockAlert
+
+"Tell me when it's back" (`modules/stockAlerts`).
+
+| Field | Type | Notes |
+|---|---|---|
+| `variantId` | ObjectId → ProductVariant | Required. |
+| `productId` | ObjectId → Product | Required, for the email link. |
+| `userId` | ObjectId → User | `null` for a guest. |
+| `email` | String | Required, lowercase. |
+| `status` | String | `waiting` (default), `sent`, `cancelled`. |
+| `notifiedAt` | Date | When the email went out. |
+
+**Indexes:** `{ variantId: 1, email: 1 }` unique while `status` is `waiting`; `{ variantId: 1, status: 1 }` (alerts to send, admin counts); `{ userId: 1, createdAt: -1 }` (My alerts).
+
+"Compare" is not stored on the server: the storefront keeps up to 4 picked straps in the browser (`localStorage`).
+
+---
+
 ## SavedWatch
 
 A watch in a customer's "My Watches" (`modules/myWatches`).

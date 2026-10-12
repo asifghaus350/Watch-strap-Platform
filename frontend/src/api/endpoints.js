@@ -86,6 +86,13 @@ export const myWatchesApi = {
   fits: (variantId) => request({ url: '/my-watches/fits', params: { variantId } }),
 }
 
+export const stockAlertApi = {
+  /** Email me when this sold-out variant is back; email only for guests and accounts without one. */
+  create: (variantId, email) => request({ method: 'post', url: '/stock-alerts', data: email ? { variantId, email } : { variantId } }),
+  mine: () => request({ url: '/stock-alerts/mine' }),
+  cancel: (id) => request({ method: 'delete', url: `/stock-alerts/${id}` }),
+}
+
 export const searchApi = {
   /** { products, watches, categories, lugWidths } for the search box. */
   suggest: (q, signal) => request({ url: '/search/suggest', params: { q }, signal }),

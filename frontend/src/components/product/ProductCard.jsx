@@ -1,8 +1,54 @@
 import { Link } from 'react-router-dom'
 
+import { useToast } from '../../context/ToastContext'
+import { MAX_COMPARE, useCompare } from '../../hooks/useCompare'
+import Icon from '../common/Icon'
 import { Badge, Skeleton } from '../common/ui'
 import { formatPrice } from '../../utils/format'
 import RatingStars from './RatingStars'
+
+/**
+ * Adds a strap to (or takes it out of) the comparison. `compact` is the
+ * round icon button on cards; otherwise a text button.
+ */
+export function CompareToggle({ product, compact = false }) {
+  const toast = useToast()
+  const compare = useCompare()
+  const picked = compare.has(product._id)
+
+  const onClick = (event) => {
+    event.preventDefault()
+    if (!compare.toggle(product)) {
+      toast.show(`You can compare up to ${MAX_COMPARE} straps. Remove one first.`, { tone: 'error' })
+      return
+    }
+    if (!picked) toast.show(`${product.name} added to compare`, { action: { label: 'Compare', to: '/compare' } })
+  }
+
+  if (compact) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={picked}
+        aria-label={picked ? `Remove ${product.name} from compare` : `Compare ${product.name}`}
+        title={picked ? 'Remove from compare' : 'Compare'}
+        className={`relative z-10 flex size-9 items-center justify-center rounded-full shadow-sm transition ${
+          picked ? 'bg-ink text-paper' : 'bg-surface/90 text-ink hover:bg-surface'
+        }`}
+      >
+        <Icon name={picked ? 'check' : 'layers'} className="size-4" />
+      </button>
+    )
+  }
+
+  return (
+    <button type="button" onClick={onClick} aria-pressed={picked} className="inline-flex items-center gap-2 text-sm text-ink-soft underline-offset-2 hover:text-ink hover:underline">
+      <Icon name={picked ? 'check' : 'layers'} className="size-4" />
+      {picked ? 'Added to compare' : 'Compare with other straps'}
+    </button>
+  )
+}
 
 /**
  * Listing card. Works with both /products cards and Find My Strap cards
@@ -29,6 +75,10 @@ export default function ProductCard({ product }) {
           {product.onSale ? <Badge tone="sale">Sale</Badge> : null}
           {product.isNewArrival ? <Badge tone="new">New</Badge> : null}
           {product.isBestSeller ? <Badge>Best seller</Badge> : null}
+        </div>
+
+        <div className="absolute right-3 top-3">
+          <CompareToggle product={product} compact />
         </div>
 
         {product.inStock === false ? (

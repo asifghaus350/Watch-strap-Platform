@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 
 import Footer from '../components/layout/Footer'
+import CompareBar from '../components/product/CompareBar'
 import Header from '../components/layout/Header'
 
 /** Scrolls to the top on page changes (not on filter changes within a page). */
@@ -30,6 +31,7 @@ export default function StoreLayout() {
         <Outlet />
       </main>
       <Footer />
+      <CompareBar />
     </div>
   )
 }

@@ -27,7 +27,7 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
     - `admin/components/` DataTable, fields, PageHeader and StatusPill.
     - `admin/hooks/useListParams` (filters kept in the URL).
   - Watch phone width (390px): content inside a `sr-only` element must not widen the page.
-- Tests: `cd backend && npm test` (460 tests) · `cd frontend && npm test && npm run lint` (220 tests). The Postman collection is built by `docs/postman/build-collection.js` (204 requests, run with newman; refresh its examples with `record-examples.js`).
+- Tests: `cd backend && npm test` (466 tests) · `cd frontend && npm test && npm run lint` (226 tests). The Postman collection is built by `docs/postman/build-collection.js` (207 requests, run with newman; refresh its examples with `record-examples.js`).
 - Demo logins after seeding: `admin@watchstrap.local / Admin@12345`, `asha@example.com / Customer@123`, `rahul@example.com / Customer@123`.
 
 ## Where the project is (2026-10-12)
@@ -48,8 +48,9 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
 | M8 Part 2: sign-out revokes the token, sign out of all devices, Google sign-in | Done |
 | M8 Part 3: M8 QA (audit fixes: nodemailer 10, proxy-addr) and docs | Done, see `docs/QA_REPORT.md` |
 | M9 Part 1: My Watches (with "fits my watches" on product pages), recently viewed, search suggestions | Done |
-| **M9 Part 2: back-in-stock alerts, compare straps** | **Next** |
-| M9 Part 3: interactive lug width guide, bundles · Part 4: M9 QA and docs | Planned |
+| M9 Part 2: back-in-stock alerts (emailed on restock), compare straps | Done |
+| **M9 Part 3: interactive lug width guide, bundles** | **Next** |
+| M9 Part 4: M9 QA and docs | Planned |
 | M10 launch | Planned (see README roadmap) |
 
 Everything still to build, fix or decide is listed in `docs/BACKLOG.md` (tick items there when done). Tier 1 is complete. Known gaps worth fixing during M7 are listed at the end of `docs/DATABASE.md` and in the README's "Known limitations".
@@ -73,5 +74,6 @@ Everything still to build, fix or decide is listed in `docs/BACKLOG.md` (tick it
 - Sessions: every JWT has a `jti`; `POST /auth/logout` stores it in `RevokedToken` (checked in `middleware/auth.js`), `POST /auth/logout-all` bumps `tokenVersion`. Google sign-in (`modules/auth/google.service.js`) verifies Google's ID token with Google's JWKS itself (no package); on when `GOOGLE_CLIENT_ID` is set. Tests sign fake Google tokens with their own RSA key and mock `fetch`.
 - Watch names: always build them with `watchLabel` (`backend/src/utils/watchLabel.js`, `frontend/src/utils/watchLabel.js`), never by joining brand + series + model, which repeats words ("Apple Apple Watch Series 9").
 - M9: My Watches (`modules/myWatches`, `SavedWatch`; fit check `variantFitsWatch` in `finder.service.js`), search suggestions (`modules/search`, matched in JS with `fold` for accents; frontend `components/layout/SearchBox.jsx`), recently viewed (`utils/recentlyViewed.js`, browser only).
+- Back-in-stock: `moveStock` (inventory.service) schedules `notifyBackInStock` when stock goes from 0 to more; it re-checks stock before emailing. Tests call `settleAlerts()` to wait for it. Compare is browser-only (`hooks/useCompare.js`, `useSyncExternalStore`).
 - Activity-log tests wait and clear the log first, because entries are written after the response.
 - In bash heredocs, avoid apostrophes in the text (the tool breaks on them); write a small Python script with the Write tool instead.

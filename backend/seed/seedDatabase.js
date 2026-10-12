@@ -33,6 +33,7 @@ const Faq = require("../src/models/Faq");
 const GalleryPhoto = require("../src/models/GalleryPhoto");
 const SupportRequest = require("../src/models/SupportRequest");
 const Subscriber = require("../src/models/Subscriber");
+const StockAlert = require("../src/models/StockAlert");
 const supportService = require("../src/modules/support/support.service");
 const content = require("./data/content");
 const { refreshDerivedPricing } = require("../src/modules/catalog/product.service");
@@ -324,7 +325,11 @@ const seedCommunity = async (users) => {
     { email: "old.reader@example.com", source: "homepage", status: "unsubscribed", subscribedAt: day(60), unsubscribedAt: day(10) },
   ]);
 
-  return { galleryPhotos: photos.length, supportRequests: [answered, guest].length, subscribers: subscribers.length };
+  // Asha waits for a sold-out strap (back-in-stock alert).
+  const soldOut = await ProductVariant.findOne({ stock: 0, isActive: true }).sort({ sku: 1 }).lean();
+  const alerts = soldOut ? await StockAlert.create([{ variantId: soldOut._id, productId: soldOut.productId, userId: asha._id, email: asha.email }]) : [];
+
+  return { galleryPhotos: photos.length, supportRequests: [answered, guest].length, subscribers: subscribers.length, stockAlerts: alerts.length };
 };
 
 const seedReviews = async (users) => {

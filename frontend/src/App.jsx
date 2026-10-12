@@ -24,6 +24,7 @@ import { BlogListPage, BlogPostPage, CmsPage, FaqPage } from './pages/customer/C
 import MockPaymentPage from './pages/customer/MockPaymentPage'
 import FindMyStrapPage from './pages/customer/FindMyStrapPage'
 import { WatchesIndexPage, WatchPage } from './pages/customer/WatchPages'
+import ComparePage from './pages/customer/ComparePage'
 import HomePage from './pages/customer/HomePage'
 import NotFoundPage from './pages/customer/NotFoundPage'
 import ProductPage from './pages/customer/ProductPage'
@@ -70,6 +71,7 @@ export default function App() {
         <Route path="contact" element={<ContactPage />} />
         <Route path="newsletter/unsubscribe" element={<UnsubscribePage />} />
         <Route path="cart" element={<CartPage />} />
+        <Route path="compare" element={<ComparePage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
         <Route path="forgot-password" element={<ForgotPasswordPage />} />

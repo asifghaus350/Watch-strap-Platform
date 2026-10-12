@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 
 import Icon from '../../../components/common/Icon'
+import MyStockAlerts from '../../../components/product/MyStockAlerts'
 import { Badge, Button, EmptyState, ErrorState } from '../../../components/common/ui'
 import { ProductCardSkeleton } from '../../../components/product/ProductCard'
 import { useToast } from '../../../context/ToastContext'
@@ -81,6 +82,7 @@ export default function WishlistPage() {
           ))}
         </ul>
       )}
+      <MyStockAlerts />
     </div>
   )
 }

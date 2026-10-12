@@ -5,6 +5,8 @@ import Icon from '../../components/common/Icon'
 import QuantityStepper from '../../components/common/QuantityStepper'
 import { Badge, Button, ErrorState, Skeleton } from '../../components/common/ui'
 import FitsList from '../../components/product/FitsList'
+import BackInStock from '../../components/product/BackInStock'
+import { CompareToggle } from '../../components/product/ProductCard'
 import RecentlyViewed from '../../components/product/RecentlyViewed'
 import MyWatchFit from '../../components/watches/MyWatchFit'
 import { rememberViewed } from '../../utils/recentlyViewed'
@@ -134,24 +136,28 @@ function PurchaseBox({ variant, product }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      {!soldOut ? <QuantityStepper value={quantity} max={max} onChange={setQuantity} /> : null}
-      <Button size="lg" className="min-w-48 flex-1" onClick={add} loading={adding} disabled={soldOut}>
-        <Icon name="bag" className="size-4" />
-        {soldOut ? 'Out of stock' : 'Add to cart'}
-      </Button>
-      <button
-        type="button"
-        onClick={toggleWishlist}
-        disabled={wishlist.isToggling}
-        aria-pressed={saved}
-        aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
-        className={`flex size-12 items-center justify-center rounded-full border transition ${
-          saved ? 'border-cognac text-cognac' : 'border-line hover:border-ink'
-        }`}
-      >
-        <Icon name="heart" filled={saved} />
-      </button>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
+        {!soldOut ? <QuantityStepper value={quantity} max={max} onChange={setQuantity} /> : null}
+        <Button size="lg" className="min-w-48 flex-1" onClick={add} loading={adding} disabled={soldOut}>
+          <Icon name="bag" className="size-4" />
+          {soldOut ? 'Out of stock' : 'Add to cart'}
+        </Button>
+        <button
+          type="button"
+          onClick={toggleWishlist}
+          disabled={wishlist.isToggling}
+          aria-pressed={saved}
+          aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
+          className={`flex size-12 items-center justify-center rounded-full border transition ${
+            saved ? 'border-cognac text-cognac' : 'border-line hover:border-ink'
+          }`}
+        >
+          <Icon name="heart" filled={saved} />
+        </button>
+      </div>
+      {soldOut ? <BackInStock variantId={variant._id} /> : null}
+      <CompareToggle product={product} />
     </div>
   )
 }
