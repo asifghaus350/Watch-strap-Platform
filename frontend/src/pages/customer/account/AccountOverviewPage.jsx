@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 
 import Icon from '../../../components/common/Icon'
+import RecentlyViewed from '../../../components/product/RecentlyViewed'
 import { ErrorState } from '../../../components/common/ui'
 import { useAuth } from '../../../context/AuthContext'
 import { useCart } from '../../../context/CartContext'
@@ -81,6 +82,7 @@ export default function AccountOverviewPage() {
           </Link>
         </p>
       ) : null}
+      <RecentlyViewed limit={4} />
     </div>
   )
 }

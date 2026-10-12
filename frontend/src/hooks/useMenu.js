@@ -36,6 +36,7 @@ export function useMenu() {
       label: 'Strap type',
       links: [
         { label: 'Shop all straps', to: '/shop' },
+        { label: 'Strap sets', to: '/sets' },
         ...(strapTypes.data || []).map((category) => ({
           label: category.name,
           to: `/shop?category=${category.slug}`,
@@ -56,6 +57,7 @@ export function useMenu() {
         label: `${width.label} straps`,
         to: `/shop?lugWidth=${width.label}`,
       })),
+      extra: { title: 'Not sure of your size?', links: [{ label: 'Lug width guide', to: '/lug-width-guide' }] },
     },
     {
       key: 'material',

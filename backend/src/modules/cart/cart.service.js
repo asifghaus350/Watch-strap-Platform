@@ -27,7 +27,7 @@ const getOrCreateCart = async (userId) => {
 const pricedCart = async (cart) => priceItems(cart.items, { userId: cart.userId });
 
 const loadVariant = (variantId) =>
-  ProductVariant.findById(variantId).populate({ path: "productId", select: "isActive" }).lean();
+  ProductVariant.findById(variantId).populate({ path: "productId", select: "isActive name" }).lean();
 
 /**
  * Throws a clear error when `quantity` of this variant cannot be bought.
@@ -70,6 +70,41 @@ const addItem = async (userId, { variantId, quantity }) => {
 
   if (line) line.quantity = nextQuantity;
   else cart.items.push({ variantId, quantity });
+
+  await cart.save();
+  return pricedCart(cart);
+};
+
+/**
+ * Adds several straps at once (a set): every one is checked first, so
+ * either all of them go into the cart or none do.
+ */
+const addItems = async (userId, items) => {
+  const cart = await getOrCreateCart(userId);
+  const wanted = new Map();
+  for (const { variantId, quantity } of items) wanted.set(String(variantId), (wanted.get(String(variantId)) ?? 0) + quantity);
+
+  const newLines = [...wanted.keys()].filter((variantId) => !findLine(cart, variantId)).length;
+  if (cart.items.length + newLines > commerce.maxCartItems) {
+    throw new AppError(`Your cart can hold up to ${commerce.maxCartItems} different straps`, 400);
+  }
+
+  for (const [variantId, quantity] of wanted) {
+    const line = findLine(cart, variantId);
+    const variant = await loadVariant(variantId);
+    try {
+      assertBuyable(variant, (line ? line.quantity : 0) + quantity);
+    } catch (error) {
+      // Say which strap of the set is the problem.
+      if (variant?.productId?.name) error.message = `${variant.productId.name}: ${error.message}`;
+      throw error;
+    }
+  }
+  for (const [variantId, quantity] of wanted) {
+    const line = findLine(cart, variantId);
+    if (line) line.quantity += quantity;
+    else cart.items.push({ variantId, quantity });
+  }
 
   await cart.save();
   return pricedCart(cart);
@@ -142,6 +177,7 @@ const previewCart = (items) => priceItems(items);
 module.exports = {
   getCart,
   addItem,
+  addItems,
   updateItem,
   removeItem,
   clearCart,

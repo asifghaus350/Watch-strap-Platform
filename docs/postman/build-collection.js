@@ -48,6 +48,14 @@ const VARIABLES = [
   ["galleryPhotoId", ""],
   ["supportRequestId", ""],
   ["subscriberId", ""],
+  ["savedWatchId", ""],
+  ["stockAlertId", ""],
+  ["bundleSlug", "desk-to-weekend"],
+  ["setProduct1", ""],
+  ["setProduct2", ""],
+  ["setVariant1", ""],
+  ["setVariant2", ""],
+  ["adminBundleId", ""],
   ["pageId", ""],
   ["postId", ""],
   ["faqId", ""],
@@ -1002,6 +1010,117 @@ const collection = {
         description: "The real token is only in the email link; it is never listed by the API.",
       }),
     ]),
+
+    folder("Shopping extras", [
+      request("Search suggestions", "GET", "/api/search/suggest", {
+        auth: "none",
+        query: [["q", "presage"]],
+        description: "While typing (2 to 60 characters): watches (brand, series, model; accents ignored), lug widths, strap types and straps. Every word must match.",
+      }),
+      request("Products by id (recently viewed)", "GET", "/api/products", {
+        auth: "none",
+        query: [["ids", "{{productId}}"], ["limit", "12"]],
+        description: "Up to 24 ids, comma-separated. The storefront keeps the ids of recently viewed straps in the browser.",
+      }),
+      request("Save a watch to My Watches", "POST", "/api/my-watches", {
+        auth: "customer",
+        body: { nickname: "Daily", brand: "seiko", series: "presage", model: "cocktail-time", size: "40.5mm" },
+        statusTest: statusIs(201, 409),
+        description: "A brand (and as far down as known) or, for a watch we do not list, just lugWidth. Up to 10 per customer; 409 if already saved.",
+        tests: [save("savedWatchId", "pm.response.json().data._id")],
+      }),
+      request("My Watches", "GET", "/api/my-watches", {
+        auth: "customer",
+        description: "Each watch with its label, lug width and the Find My Strap query (finder).",
+        tests: ['if (!pm.collectionVariables.get("savedWatchId")) { pm.collectionVariables.set("savedWatchId", pm.response.json().data[0]._id); }'],
+      }),
+      request("Does a strap fit my watches?", "GET", "/api/my-watches/fits", {
+        auth: "customer",
+        query: [["variantId", "{{variantId}}"]],
+        description: "fits: true, false, or null when the lug width is not known.",
+      }),
+      request("Rename a saved watch", "PATCH", "/api/my-watches/{{savedWatchId}}", { auth: "customer", body: { nickname: "Weekend" } }),
+      request("Remove a saved watch", "DELETE", "/api/my-watches/{{savedWatchId}}", { auth: "customer" }),
+      request("Ask for a back-in-stock email", "POST", "/api/stock-alerts", {
+        auth: "customer",
+        body: { variantId: "{{variantId}}" },
+        statusTest: statusIs(200, 201, 400),
+        description:
+          "Only for a sold-out variant (400 This strap is in stock... otherwise). Guests send email; a signed-in customer's comes from the account. One email per alert, sent when stock goes from 0 to more.",
+        tests: ['if (pm.response.code < 300) { pm.collectionVariables.set("stockAlertId", pm.response.json().data._id); }'],
+      }),
+      request("My back-in-stock alerts", "GET", "/api/stock-alerts/mine", {
+        auth: "customer",
+        description: "Waiting and sent alerts with the strap and whether it is in stock now.",
+        tests: ['const waiting = pm.response.json().data.find((alert) => alert.status === "waiting"); if (waiting && !pm.collectionVariables.get("stockAlertId")) { pm.collectionVariables.set("stockAlertId", waiting._id); }'],
+      }),
+      request("Stop waiting for a strap", "DELETE", "/api/stock-alerts/{{stockAlertId}}", {
+        auth: "customer",
+        statusTest: statusIs(200, 404),
+        description: "404 when the alert was already sent or removed.",
+      }),
+    ]),
+
+    folder(
+      "Strap sets",
+      [
+        request("Live sets", "GET", "/api/bundles", {
+          auth: "none",
+          description: "Each set with its straps, price (paise), separately (cheapest strap of each) and saving.",
+          tests: ['if (pm.response.json().data[0]) { pm.collectionVariables.set("bundleSlug", pm.response.json().data[0].slug); }'],
+        }),
+        request("Sets with a strap (product page)", "GET", "/api/bundles", {
+          auth: "none",
+          query: [["productId", "{{productId}}"]],
+        }),
+        request("One set with sizes and colours", "GET", "/api/bundles/slug/{{bundleSlug}}", {
+          auth: "none",
+          description: "products[] are full product details with their active variants, to pick a size and colour for each strap.",
+          tests: [
+            "const products = pm.response.json().data.products;",
+            "const pick = (product) => (product.variants.find((variant) => variant.stock > 0) || product.variants[0])._id;",
+            'pm.collectionVariables.set("setProduct1", products[0]._id);',
+            'pm.collectionVariables.set("setProduct2", products[1]._id);',
+            'pm.collectionVariables.set("setVariant1", pick(products[0]));',
+            'pm.collectionVariables.set("setVariant2", pick(products[1]));',
+          ],
+        }),
+        request("Add a set to the cart", "POST", "/api/cart/items/bulk", {
+          auth: "customer",
+          body: { items: [{ variantId: "{{setVariant1}}", quantity: 1 }, { variantId: "{{setVariant2}}", quantity: 1 }] },
+          statusTest: statusIs(201, 409),
+          description:
+            "All or nothing: every strap is checked first (409 names the strap that cannot be bought). The set price shows in summary.promotions with type \"set\".",
+        }),
+        request("Create set", "POST", "/api/bundles", {
+          body: {
+            name: "Postman set {{$timestamp}}",
+            slug: "postman-set-{{$timestamp}}",
+            productIds: ["{{setProduct1}}", "{{setProduct2}}"],
+            price: 100000,
+            isActive: false,
+          },
+          tests: [save("adminBundleId", "pm.response.json().data._id")],
+          description: "2 to 4 different straps; price in paise, below buying them separately. Optional: description, image, startAt, endAt, sortOrder.",
+        }),
+        request("Reject a set priced above its straps", "POST", "/api/bundles", {
+          body: { name: "Too dear", slug: "too-dear-{{$timestamp}}", productIds: ["{{setProduct1}}", "{{setProduct2}}"], price: 100000000 },
+          statusTest: statusIs(400),
+        }),
+        request("List sets (admin, with sales)", "GET", "/api/bundles/all", {
+          query: [["limit", "20"]],
+          description: "state: live, scheduled, ended or off. usage counts orders that were not cancelled.",
+        }),
+        request("Get set", "GET", "/api/bundles/{{adminBundleId}}"),
+        request("Update set (partial)", "PUT", "/api/bundles/{{adminBundleId}}", { body: { price: 90000 } }),
+        request("Turn set off", "PATCH", "/api/bundles/{{adminBundleId}}/status", { body: { isActive: false } }),
+        request("Customer cannot manage sets", "GET", "/api/bundles/all", { auth: "customer", statusTest: statusIs(403) }),
+        request("Delete set", "DELETE", "/api/bundles/{{adminBundleId}}", {
+          description: "Orders keep the set's name and saving.",
+        }),
+      ],
+      "A few straps sold together for one price. The cart applies a set like a promotion (type set): only the best discount wins."
+    ),
 
     folder("Uploads (admin)", [
       request("Upload images", "POST", "/api/uploads", {

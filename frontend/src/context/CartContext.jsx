@@ -93,6 +93,31 @@ export function CartProvider({ children }) {
     [isAuthenticated, guestItems, checkGuestQuantity, saveGuest, setServerCart]
   )
 
+  /** Adds a set: every strap or none. items: [{ variantId, quantity }] */
+  const addItems = useCallback(
+    async (items) => {
+      if (isAuthenticated) return setServerCart(await cartApi.addMany(items))
+
+      const next = items.reduce(
+        (list, { variantId, quantity }) =>
+          setGuestQuantity(list, variantId, (list.find((item) => item.variantId === variantId)?.quantity || 0) + quantity),
+        guestItems
+      )
+      const wanted = next.filter((item) => items.some((added) => added.variantId === item.variantId))
+      const { data } = await cartApi.preview(wanted)
+      for (const line of data.items) {
+        const problem = line.issue
+          ? ISSUE_MESSAGES[line.issue](line)
+          : line.quantity > line.maxQuantity
+            ? `You can buy up to ${line.maxQuantity} of each strap`
+            : null
+        if (problem) throw new ApiError(line.product ? `${line.product.name}: ${problem}` : problem, 409)
+      }
+      saveGuest(next)
+    },
+    [isAuthenticated, guestItems, saveGuest, setServerCart]
+  )
+
   const updateQuantity = useCallback(
     async (variantId, quantity) => {
       if (isAuthenticated) return setServerCart(await cartApi.update(variantId, quantity))
@@ -124,10 +149,11 @@ export function CartProvider({ children }) {
       // Every unit in the cart, including lines that need attention.
       count: cart ? cart.items.reduce((sum, line) => sum + line.quantity, 0) : 0,
       addItem,
+      addItems,
       updateQuantity,
       removeItem,
     }),
-    [cart, active.isLoading, active.isError, active.error, active.refetch, addItem, updateQuantity, removeItem]
+    [cart, active.isLoading, active.isError, active.error, active.refetch, addItem, addItems, updateQuantity, removeItem]
   )
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>

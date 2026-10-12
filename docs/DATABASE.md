@@ -749,6 +749,64 @@ The schema sets `versionKey: false` and has no timestamps.
 
 ---
 
+## Bundle
+
+A strap set (`modules/bundles`): a few straps sold together for one price.
+
+| Field | Type | Notes |
+|---|---|---|
+| `name` | String | Required, up to 80. |
+| `slug` | String | Required, unique. The page is `/sets/<slug>`. |
+| `description` | String | Up to 500. |
+| `image` | String | Optional cover; without it the storefront shows the straps' photos. |
+| `productIds` | [ObjectId → Product] | 2 to 4 different products, in display order. |
+| `price` | Number | Paise, for one strap of each product. Checked to be below their cheapest variants added up when saved. |
+| `isActive`, `startAt`, `endAt` | | Live when on and inside the dates (either can be empty). |
+| `sortOrder` | Number | Order on the sets page; also the set's priority in the promotion engine. |
+| `createdBy` | ObjectId → User | |
+
+**Indexes:** `{ isActive: 1, sortOrder: 1 }` (live sets, on every cart pricing); `{ productIds: 1 }` (sets on a product page).
+
+Orders record a set like a promotion: `promotions: [{ promotionId: <bundle id>, title, type: "set", discount }]`. The admin list counts its orders from there.
+
+---
+
+## StockAlert
+
+"Tell me when it's back" (`modules/stockAlerts`).
+
+| Field | Type | Notes |
+|---|---|---|
+| `variantId` | ObjectId → ProductVariant | Required. |
+| `productId` | ObjectId → Product | Required, for the email link. |
+| `userId` | ObjectId → User | `null` for a guest. |
+| `email` | String | Required, lowercase. |
+| `status` | String | `waiting` (default), `sent`, `cancelled`. |
+| `notifiedAt` | Date | When the email went out. |
+
+**Indexes:** `{ variantId: 1, email: 1 }` unique while `status` is `waiting`; `{ variantId: 1, status: 1 }` (alerts to send, admin counts); `{ userId: 1, createdAt: -1 }` (My alerts).
+
+"Compare" is not stored on the server: the storefront keeps up to 4 picked straps in the browser (`localStorage`).
+
+---
+
+## SavedWatch
+
+A watch in a customer's "My Watches" (`modules/myWatches`).
+
+| Field | Type | Notes |
+|---|---|---|
+| `userId` | ObjectId → User | Required. |
+| `nickname` | String | Up to 60 characters. |
+| `brandId`, `seriesId`, `modelId`, `sizeId` | ObjectId | As far down the watch hierarchy as the customer chose; each belongs to the one above. |
+| `lugWidthId` | ObjectId → LugWidth | For a watch we do not list (then no brand). |
+
+**Indexes:** `{ userId: 1, createdAt: 1 }`. The labels shown ("Apple Watch Series 9 45mm") come from `utils/watchLabel.js`, which joins the names without repeated words.
+
+"Recently viewed" is not stored on the server: the storefront keeps up to 12 product ids in the browser (`localStorage`, cleared on sign-out).
+
+---
+
 ## Subscriber
 
 A newsletter subscriber (`modules/newsletter`).

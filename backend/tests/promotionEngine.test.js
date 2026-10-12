@@ -30,6 +30,20 @@ describe("promotion engine", () => {
     expect(run([line(150000, 2)], [offer]).discount).toBe(0);
   });
 
+  it("set: every complete set (one strap of each product) costs the set price", () => {
+    const set = promo({ type: "set", title: "Weekend set", setPrice: 300000, scope: { productIds: ["a", "b"] }, productNames: { a: "Leather", b: "Sailcloth" } });
+    const lines = [line(200000, 2, { productId: "a" }), line(180000, 1, { productId: "b" }), line(150000, 1, { productId: "b" }), line(90000, 1, { productId: "c" })];
+
+    // Sets dearest first: 2000 + 1800 → 3000 saves 800; 2000 + 1500 → 3000 saves 500.
+    expect(run(lines, [set]).discount).toBe(130000);
+    expect(run(lines, [set]).applied).toEqual([expect.objectContaining({ type: "set", title: "Weekend set", discount: 130000 })]);
+
+    const half = run([line(200000, 1, { productId: "a" })], [set]);
+    expect(half.discount).toBe(0);
+    expect(half.hints).toEqual([expect.objectContaining({ message: "Add Sailcloth to get: Weekend set" })]);
+    expect(run([line(90000, 1, { productId: "c" })], [set]).hints).toEqual([]);
+  });
+
   it("bundle: every full group costs the bundle price", () => {
     const offer = promo({ type: "bundle", bundleSize: 3, bundlePrice: 499900 });
 

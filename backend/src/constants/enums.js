@@ -115,6 +115,9 @@ const PAGE_PLACEMENTS = Object.freeze(["help", "policy", "guide", "hidden"]);
 const SUBSCRIBER_STATUSES = Object.freeze(["subscribed", "unsubscribed"]);
 const SUBSCRIBER_SOURCES = Object.freeze(["homepage", "footer", "other"]);
 
+/** Back-in-stock alerts: waiting, emailed once restocked, or removed by the customer. */
+const STOCK_ALERT_STATUSES = Object.freeze(["waiting", "sent", "cancelled"]);
+
 /** One-time links sent by email. */
 const AUTH_TOKEN_PURPOSES = Object.freeze(["password_reset", "email_verify"]);
 
@@ -194,6 +197,7 @@ module.exports = {
   SUBSCRIBER_STATUSES,
   SUBSCRIBER_SOURCES,
   AUTH_TOKEN_PURPOSES,
+  STOCK_ALERT_STATUSES,
   GALLERY_STATUSES,
   SUPPORT_STATUSES,
   SUPPORT_TOPICS,

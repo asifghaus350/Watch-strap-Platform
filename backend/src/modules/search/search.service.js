@@ -1,0 +1,84 @@
+const Category = require("../../models/Category");
+const LugWidth = require("../../models/LugWidth");
+const Product = require("../../models/Product");
+const WatchBrand = require("../../models/WatchBrand");
+const WatchModel = require("../../models/WatchModel");
+const WatchSeries = require("../../models/WatchSeries");
+const { escapeRegex } = require("../../utils/regex");
+const { fold, watchLabel } = require("../../utils/watchLabel");
+
+const LIMITS = { products: 5, watches: 5, categories: 3 };
+
+/**
+ * Suggestions while the customer types in the search box: straps by name,
+ * watches (brand, series or model, so "presage" leads to the Presage
+ * page), strap types and, for "20" or "20mm", that lug width.
+ *
+ * Each word must appear (in any order), so "seiko cocktail" finds the
+ * Seiko Presage Cocktail Time.
+ *
+ * @returns {{ query, products, watches, categories, lugWidths }}
+ */
+const suggest = async (rawQuery) => {
+  const query = rawQuery.trim().replace(/\s+/g, " ");
+  const words = query.split(" ").filter(Boolean).slice(0, 5);
+  const patterns = words.map((word) => new RegExp(escapeRegex(word), "i"));
+  const allWords = (field) => ({ $and: patterns.map((pattern) => ({ [field]: pattern })) });
+
+  const widthMatch = /^(\d{2}(?:\.\d)?)\s*(mm)?$/i.exec(query);
+
+  const [products, categories, lugWidths, brands, series, models] = await Promise.all([
+    Product.find({ isActive: true, ...allWords("name") })
+      .sort({ soldCount: -1, ratingAvg: -1, name: 1 })
+      .limit(LIMITS.products)
+      .select("name slug images minPrice")
+      .lean(),
+    Category.find({ isActive: true, type: "strapType", ...allWords("name") })
+      .sort({ sortOrder: 1, name: 1 })
+      .limit(LIMITS.categories)
+      .select("name slug")
+      .lean(),
+    widthMatch ? LugWidth.find({ isActive: true, value: Number(widthMatch[1]) }).select("label").lean() : [],
+    // The watch catalogue is small (brands, series and models number in the
+    // hundreds at most), so it is matched here, ignoring accents ("fenix"
+    // finds "fēnix") and on full names ("presage" finds its models too).
+    WatchBrand.find({ isActive: true }).sort({ name: 1 }).select("name slug type").lean(),
+    WatchSeries.find({ isActive: true }).sort({ name: 1 }).select("name slug brandId").lean(),
+    WatchModel.find({ isActive: true }).sort({ name: 1 }).select("name slug seriesId").lean(),
+  ]);
+
+  const folded = words.map(fold);
+  const matches = (label) => {
+    const text = fold(label);
+    return folded.every((word) => text.includes(word));
+  };
+  const brandById = new Map(brands.map((brand) => [String(brand._id), brand]));
+  const seriesById = new Map(series.map((item) => [String(item._id), item]));
+
+  // General to specific: brands, then series, then models.
+  const candidates = [
+    ...brands.map((brand) => ({ kind: "brand", label: brand.name, brand: brand.slug, smart: brand.type === "smart" })),
+    ...series.flatMap((item) => {
+      const brand = brandById.get(String(item.brandId));
+      return brand ? [{ kind: "series", label: watchLabel({ brand: brand.name, series: item.name }), brand: brand.slug, series: item.slug }] : [];
+    }),
+    ...models.flatMap((model) => {
+      const parent = seriesById.get(String(model.seriesId));
+      const brand = parent && brandById.get(String(parent.brandId));
+      return brand
+        ? [{ kind: "model", label: watchLabel({ brand: brand.name, series: parent.name, model: model.name }), brand: brand.slug, series: parent.slug, model: model.slug }]
+        : [];
+    }),
+  ];
+  const watches = candidates.filter((watch) => matches(watch.label)).slice(0, LIMITS.watches);
+
+  return {
+    query,
+    products: products.map(({ _id, name, slug, images, minPrice }) => ({ _id, name, slug, image: images?.[0] ?? null, fromPrice: minPrice })),
+    watches,
+    categories: categories.map(({ _id, name, slug }) => ({ _id, name, slug })),
+    lugWidths: lugWidths.map(({ label }) => ({ label })),
+  };
+};
+
+module.exports = { LIMITS, suggest };

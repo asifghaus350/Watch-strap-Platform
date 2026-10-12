@@ -635,6 +635,7 @@ Storefront and admin listing with search, filters, sorting and pagination.
 | Name | In | Type | Notes |
 |---|---|---|---|
 | search | query | string | 1 to 100 characters, case-insensitive. Matches the product name or short description, a variant SKU, or the name of a category, collection, material or colour |
+| ids | query | string | Up to 24 product ids, comma-separated: only those products (used by "Recently viewed"; the order is the API's, the storefront re-orders) |
 | category | query | slug | Unknown or inactive slug → `404 Category not found` |
 | collection | query | slug | Unknown slug → `404` |
 | material | query | slug | Variant-level filter. Unknown slug → `404` |
@@ -1502,6 +1503,20 @@ Sets the line's quantity.
 | quantity | body | int | yes | 1 to 10 |
 
 Errors: `404 This strap is not in your cart`, plus the same `400` and `409` stock errors as add.
+
+### POST /cart/items/bulk
+
+**Access:** Signed in.
+
+Adds several straps at once (a strap set). Every strap is checked first, so either all of them are added or none are. Quantities add to lines already in the cart.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| items | body | array | yes | 1 to 10 `{ variantId, quantity }` (quantity 1 to 10) |
+
+**Response 201:** the priced cart.
+
+Errors: the same as `POST /cart/items`, with the strap's name in front, for example `409 Regatta Sailcloth: This strap is out of stock`. Nothing is added.
 
 ### DELETE /cart/items/:variantId
 
@@ -2393,6 +2408,32 @@ Each item adds `state` and `usage: { orders, discount }`, counted from orders th
 
 ---
 
+## Strap sets
+
+A few straps (2 to 4 products) sold together for one price, one strap of each in any size and colour. Stored as `Bundle` (`modules/bundles`).
+
+**In the cart:** every live set runs in the promotion engine as an offer of type `set`, next to the promotions. A set applies once per complete set in the cart (one unit of each of its products; the dearest units are grouped first). It is a discount offer, so the **best discount wins** rule applies: a set never adds to another discount. The cart shows it in `summary.promotions` (`{ promotionId: <set id>, title: <set name>, type: "set", discount }`) and hints at a missing strap (`Add Regatta Sailcloth to get: Desk to Weekend`). Orders keep that entry. A set is shown and priced only while all its straps are active.
+
+| Route | Access | Notes |
+|---|---|---|
+| `GET /bundles?productId=` | Public | Live sets, or the live sets that include one product. Each: `{ _id, name, slug, description, image, price, endAt, products: [{ _id, name, slug, image, minPrice, maxPrice }], separately, saving }`. `separately` is the cheapest variant of each strap added up; `saving = separately − price` (never below 0) |
+| `GET /bundles/slug/:slug` | Public | One live set; `products` are full product details with their active variants (as `GET /products/slug/:slug`). `404 Set not found` when it is off, outside its dates, or one of its straps is hidden |
+| `GET /bundles/all?search=&state=&page=&limit=` | Admin | Every set with `state` (`live`, `scheduled`, `ended`, `off`), `products`, `separately`, `saving` and `usage: { orders, discount }` (orders that were not cancelled) |
+| `POST /bundles` | Admin | `{ name, slug, productIds: [2–4 ids], price (paise), description?, image?, isActive?, startAt?, endAt?, sortOrder? }`. `201` |
+| `GET /bundles/:id` | Admin | One set, as in the admin list |
+| `PUT /bundles/:id` | Admin | Partial update, same fields |
+| `PATCH /bundles/:id/status` | Admin | `{ isActive }` |
+| `DELETE /bundles/:id` | Admin | Deletes the set. Orders keep its name and saving |
+
+| Error | Status |
+|---|---|
+| `The set price must be below buying the straps separately (from ₹X)` | 400 |
+| `A strap can be in the set only once` · `A set needs 2 to 4 straps` · `A strap in the set was not found` · `<name> has no sizes on sale yet` | 400 |
+| `The end date must be after the start date` | 400 |
+| `Another set already uses this address` | 409 |
+
+---
+
 ## Store settings
 
 The store's own settings live in one document. Anything an admin has not saved yet comes from the defaults in `backend/src/config/storeDefaults.js`.
@@ -2441,6 +2482,49 @@ The store's own settings live in one document. Anything an admin has not saved y
 |---|---|
 | Any rule above, with `errors` naming the field (for example `homepageSections[0].limit`) | 400 |
 | No token / customer token | 401 / 403 |
+
+---
+
+## Search suggestions
+
+### GET /search/suggest?q=
+
+**Access:** Public. `q`: 2 to 60 characters. Answers `Cache-Control: public, max-age=60`.
+
+Suggestions for the search box while typing. Every word must appear, in any order.
+
+| Key | Contents |
+|---|---|
+| `watches` | Up to 5, general to specific: `{ kind: "brand", label, brand, smart }`, `{ kind: "series", label, brand, series }`, `{ kind: "model", label, brand, series, model }`. Matched on the full name ("presage" also finds Presage models), ignoring accents ("fenix" finds "fēnix"). Labels do not repeat words ("Apple Watch Series 9", not "Apple Apple Watch Series 9 Series 9") |
+| `lugWidths` | For a query like `20` or `20mm`: `[{ label: "20mm" }]` |
+| `categories` | Up to 3 strap types: `{ _id, name, slug }` |
+| `products` | Up to 5 active straps by name, best sellers first: `{ _id, name, slug, image, fromPrice }` |
+
+---
+
+## Back-in-stock alerts
+
+| Route | Access | Notes |
+|---|---|---|
+| `POST /stock-alerts` | Public (optional auth), form rate limit | `{ variantId, email? }`. Only for a sold-out variant (`400 This strap is in stock. You can order it now.`). A signed-in customer's email comes from the account; guests and mobile-only accounts send `email` (`400 Enter the email to tell you on` without one). `201`, or `200` when that email already waits for that variant. Up to 20 waiting alerts per email |
+| `GET /stock-alerts/mine` | Signed in | Waiting and sent alerts, newest first: `{ _id, status, email, createdAt, notifiedAt, variant: { _id, name, inStock }, product: { name, slug } }` |
+| `DELETE /stock-alerts/:id` | Signed in | Stops a waiting alert (someone else's, or one already sent, is `404`) |
+
+**When the email goes out:** every stock change goes through the inventory ledger (`moveStock`). When a variant goes from 0 (or less) to more than 0 (a restock, an adjustment, a cancelled or returned order), the waiting alerts are emailed in the background, after the change is saved. Stock is checked again at that moment, so a change that was rolled back sends nothing. Each alert is emailed **once** (`status: "sent"`); an email that fails stays waiting for the next restock. The admin inventory list shows `waitingAlerts` per variant.
+
+---
+
+## My Watches
+
+**Access:** Signed in (customer's own watches). Up to 10 per customer.
+
+| Route | Notes |
+|---|---|
+| `GET /my-watches` | Oldest first. Each: `{ _id, nickname, label, brand, series, model, size, lugWidth, finder, available }`. `finder` is the Find My Strap query for that watch (`{ brand, series, model, size }` or `{ lugWidth }`); `available` is false when part of the watch has been taken out of the catalogue |
+| `POST /my-watches` | `{ nickname?, brand?, series?, model?, size?, lugWidth? }`: slugs (size by label) as far down as the customer knows, or only `lugWidth` ("20mm") for a watch we do not list. Each level must belong to the one above (`404` otherwise). `201`; `409 This watch is already in My Watches`; `400` past 10 |
+| `PATCH /my-watches/:id` | `{ nickname }` (up to 60 characters) |
+| `DELETE /my-watches/:id` | Someone else's watch is `404` |
+| `GET /my-watches/fits?variantId=` | For each saved watch: `{ watch, fits }`, with `fits` true, false, or null when the lug width is not known (for example a model with several sizes and none chosen). Same rules as Find My Strap: smartwatch brands by explicit mapping, other watches by lug width and standard fitting |
 
 ---
 

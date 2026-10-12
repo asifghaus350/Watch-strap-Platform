@@ -14,6 +14,9 @@ const { formatRupees } = require("../../utils/money");
  * - Unit-based offers sort the eligible units from dearest to cheapest
  *   and group them, so the discount always lands on the cheaper straps.
  * - Percentage discounts are rounded down to whole rupees, like coupons.
+ * - A set (modules/bundles) is a discount offer too: every complete set
+ *   (one strap of each of its products) costs the set price, and it
+ *   competes with the other discount offers.
  */
 
 const ids = (list = []) => list.map(String);
@@ -44,8 +47,22 @@ const groupsOf = (units, size) => {
   return groups;
 };
 
+/** Discount offers compete with each other; only the best one applies. */
+const isDiscount = (promotion) => promotion.type === "set" || DISCOUNT_PROMOTION_TYPES.includes(promotion.type);
+
+/**
+ * The complete sets in these lines: one unit of each of the set's
+ * products per set, dearest units first, so the saving is the largest.
+ */
+const setsOf = (promotion, lines) => {
+  const perProduct = ids(promotion.scope?.productIds).map((id) => unitsOf(lines.filter((line) => String(line.productId) === id)));
+  if (!perProduct.length) return [];
+  const count = Math.min(...perProduct.map((units) => units.length));
+  return Array.from({ length: count }, (_, index) => perProduct.map((units) => units[index]));
+};
+
 /** How much the offer takes off these units (0 when it does not apply). */
-const discountFor = (promotion, units, context) => {
+const discountFor = (promotion, units, context, lines = []) => {
   switch (promotion.type) {
     case "second_item_discount":
       return groupsOf(units, 2).reduce((sum, [, cheaper]) => sum + percentOf(cheaper, promotion.percentOff), 0);
@@ -63,6 +80,12 @@ const discountFor = (promotion, units, context) => {
       return groupsOf(units, promotion.bundleSize).reduce((sum, group) => {
         const total = group.reduce((inner, price) => inner + price, 0);
         return sum + Math.max(0, total - promotion.bundlePrice);
+      }, 0);
+
+    case "set":
+      return setsOf(promotion, lines).reduce((sum, set) => {
+        const total = set.reduce((inner, price) => inner + price, 0);
+        return sum + Math.max(0, total - promotion.setPrice);
       }, 0);
 
     case "signup": {
@@ -84,9 +107,20 @@ const unitsNeeded = (promotion) =>
     bundle: promotion.bundleSize,
   })[promotion.type] ?? 0;
 
+/** "Add the Steel Buckle to get: Weekend set", for a set that is not complete yet. */
+const setHint = (promotion, lines) => {
+  const present = new Set(lines.map((line) => String(line.productId)));
+  const missing = ids(promotion.scope?.productIds).filter((id) => !present.has(id));
+  if (!missing.length) return null;
+  const names = missing.map((id) => promotion.productNames?.[id]).filter(Boolean);
+  const what = names.length === missing.length ? names.join(" and ") : `${missing.length} more ${missing.length === 1 ? "strap" : "straps"}`;
+  return `Add ${what} to get: ${promotion.title}`;
+};
+
 /** A nudge for an offer the cart almost qualifies for, or null. */
-const hintFor = (promotion, units, eligibleSubtotal, context) => {
+const hintFor = (promotion, units, eligibleSubtotal, context, lines = []) => {
   if (!units.length) return null;
+  if (promotion.type === "set") return setHint(promotion, lines);
   // Only a signed-in customer's first order can use a signup offer.
   if (promotion.type === "signup" && (!context.signedIn || !context.isFirstOrder)) return null;
 
@@ -123,8 +157,8 @@ const evaluate = ({ lines, promotions, context, giftAvailable = () => true }) =>
     const meetsMinimum = units.length > 0 && eligibleSubtotal >= (promotion.minSubtotal || 0);
     const summary = { promotionId: String(promotion._id), title: promotion.title, type: promotion.type };
 
-    if (DISCOUNT_PROMOTION_TYPES.includes(promotion.type)) {
-      const discount = meetsMinimum ? Math.min(discountFor(promotion, units, context), eligibleSubtotal) : 0;
+    if (isDiscount(promotion)) {
+      const discount = meetsMinimum ? Math.min(discountFor(promotion, units, context, eligible), eligibleSubtotal) : 0;
       if (discount > 0 && (!best || discount > best.discount)) best = { ...summary, discount };
     } else if (promotion.type === "free_shipping") {
       if (meetsMinimum && !result.freeShipping) result.freeShipping = summary;
@@ -135,11 +169,11 @@ const evaluate = ({ lines, promotions, context, giftAvailable = () => true }) =>
     }
 
     const qualified =
-      (DISCOUNT_PROMOTION_TYPES.includes(promotion.type) && meetsMinimum && discountFor(promotion, units, context) > 0) ||
+      (isDiscount(promotion) && meetsMinimum && discountFor(promotion, units, context, eligible) > 0) ||
       (promotion.type === "free_shipping" && meetsMinimum) ||
       (promotion.type === "free_gift" && meetsMinimum);
     if (!qualified) {
-      const message = hintFor(promotion, units, eligibleSubtotal, context);
+      const message = hintFor(promotion, units, eligibleSubtotal, context, eligible);
       if (message) result.hints.push({ promotionId: summary.promotionId, title: promotion.title, message });
     }
   }

@@ -73,6 +73,16 @@ const priceQuery = (name) =>
 
 // GET /api/products
 const listProductRules = [
+  // "Recently viewed": up to 24 product ids, comma-separated.
+  query("ids")
+    .optional()
+    .isString()
+    .bail()
+    .custom((value) => {
+      const ids = value.split(",").filter(Boolean);
+      return ids.length >= 1 && ids.length <= 24 && ids.every((id) => /^[a-f0-9]{24}$/i.test(id));
+    })
+    .withMessage("ids must be 1 to 24 product ids separated by commas"),
   query("search")
     .optional()
     .isString()

@@ -114,6 +114,7 @@ export default function Footer() {
           <LinkList
             links={[
               { label: 'All straps', to: '/shop' },
+              { label: 'Strap sets', to: '/sets' },
               ...strapTypes.map((category) => ({ label: category.name, to: `/shop?category=${category.slug}` })),
               { label: 'Sale', to: '/shop?onSale=true' },
             ]}
@@ -125,6 +126,7 @@ export default function Footer() {
             links={[
               { label: 'Find my strap', to: '/find-my-strap' },
               { label: 'Straps by watch', to: '/watches' },
+              { label: 'Lug width guide', to: '/lug-width-guide' },
               { label: 'Apple Watch straps', to: '/watches/apple' },
               { label: '20mm straps', to: '/shop?lugWidth=20mm' },
               { label: '22mm straps', to: '/shop?lugWidth=22mm' },

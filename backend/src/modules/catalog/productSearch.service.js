@@ -1,3 +1,5 @@
+const mongoose = require("mongoose");
+
 const Product = require("../../models/Product");
 const ProductVariant = require("../../models/ProductVariant");
 const Category = require("../../models/Category");
@@ -73,6 +75,8 @@ const buildProductMatch = async (params) => {
   }
 
   if (params.featured) match.isFeatured = true;
+
+  if (params.ids) match._id = { $in: params.ids.map((id) => new mongoose.Types.ObjectId(id)) };
 
   const and = [];
 

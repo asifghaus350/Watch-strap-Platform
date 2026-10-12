@@ -1,7 +1,7 @@
 const express = require("express");
 
 const cartController = require("./cart.controller");
-const { addItemRules, updateItemRules, variantParamRules, guestItemsRules } = require("./cart.validator");
+const { addItemRules, addItemsRules, updateItemRules, variantParamRules, guestItemsRules } = require("./cart.validator");
 const validate = require("../../middleware/validate");
 const { authenticate } = require("../../middleware/auth");
 
@@ -18,6 +18,9 @@ router.get("/", cartController.getCart);
 
 // POST /api/cart/items — { variantId, quantity? } adds to any existing quantity
 router.post("/items", validate(addItemRules), cartController.addItem);
+
+// POST /api/cart/items/bulk — { items: [{ variantId, quantity }] }, all or nothing (sets)
+router.post("/items/bulk", validate(addItemsRules), cartController.addItems);
 
 // PUT /api/cart/items/:variantId — { quantity }
 router.put("/items/:variantId", validate(updateItemRules), cartController.updateItem);

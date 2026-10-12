@@ -1,7 +1,8 @@
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { SortSelect } from '../../components/catalog/ListingToolbar'
 import WatchPicker, { ChoicesError } from '../../components/compatibility/WatchPicker'
+import YourWatches from '../../components/watches/YourWatches'
 import Icon from '../../components/common/Icon'
 import Pagination from '../../components/common/Pagination'
 import { Button, EmptyState, ErrorState } from '../../components/common/ui'
@@ -28,7 +29,10 @@ function WidthPicker({ value, onChange }) {
     <section className="rounded-card border border-line bg-surface p-5">
       <h2 className="font-sans text-sm font-semibold">Your watch's lug width</h2>
       <p className="mt-1 text-sm text-muted">
-        The gap between the lugs, often engraved on the case back or listed in the manual.
+        The gap between the lugs, often engraved on the case back or listed in the manual.{' '}
+        <Link to="/lug-width-guide" className="font-medium text-ink underline underline-offset-4">
+          How to measure it
+        </Link>
       </p>
       {lugWidths.isError ? (
         <div className="mt-4">
@@ -175,6 +179,8 @@ export default function FindMyStrapPage() {
         <h1 className="mt-2 text-3xl sm:text-4xl">Straps that fit your watch</h1>
         <p className="mt-3 text-ink-soft">Tell us your watch and we will only show straps that fit it.</p>
       </div>
+
+      <YourWatches selection={filters} canSave={ready} />
 
       <div className="mt-8 inline-flex rounded-full bg-sand p-1" role="tablist" aria-label="Search by">
         {[

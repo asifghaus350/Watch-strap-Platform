@@ -1,10 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import Icon from '../../components/common/Icon'
 import QuantityStepper from '../../components/common/QuantityStepper'
 import { Badge, Button, ErrorState, Skeleton } from '../../components/common/ui'
 import FitsList from '../../components/product/FitsList'
+import BackInStock from '../../components/product/BackInStock'
+import { CompareToggle } from '../../components/product/ProductCard'
+import RecentlyViewed from '../../components/product/RecentlyViewed'
+import MyWatchFit from '../../components/watches/MyWatchFit'
+import { rememberViewed } from '../../utils/recentlyViewed'
 import ProductReviews from '../../components/product/ProductReviews'
 import RatingStars from '../../components/product/RatingStars'
 import { useAuth } from '../../context/AuthContext'
@@ -16,6 +21,7 @@ import { useWishlist } from '../../hooks/useWishlist'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { formatPrice } from '../../utils/format'
 import { colorOf, colorOptions, initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from '../../utils/variants'
+import { ProductSets } from './BundlePages'
 import NotFoundPage from './NotFoundPage'
 
 function Gallery({ images, name }) {
@@ -131,24 +137,28 @@ function PurchaseBox({ variant, product }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      {!soldOut ? <QuantityStepper value={quantity} max={max} onChange={setQuantity} /> : null}
-      <Button size="lg" className="min-w-48 flex-1" onClick={add} loading={adding} disabled={soldOut}>
-        <Icon name="bag" className="size-4" />
-        {soldOut ? 'Out of stock' : 'Add to cart'}
-      </Button>
-      <button
-        type="button"
-        onClick={toggleWishlist}
-        disabled={wishlist.isToggling}
-        aria-pressed={saved}
-        aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
-        className={`flex size-12 items-center justify-center rounded-full border transition ${
-          saved ? 'border-cognac text-cognac' : 'border-line hover:border-ink'
-        }`}
-      >
-        <Icon name="heart" filled={saved} />
-      </button>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
+        {!soldOut ? <QuantityStepper value={quantity} max={max} onChange={setQuantity} /> : null}
+        <Button size="lg" className="min-w-48 flex-1" onClick={add} loading={adding} disabled={soldOut}>
+          <Icon name="bag" className="size-4" />
+          {soldOut ? 'Out of stock' : 'Add to cart'}
+        </Button>
+        <button
+          type="button"
+          onClick={toggleWishlist}
+          disabled={wishlist.isToggling}
+          aria-pressed={saved}
+          aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
+          className={`flex size-12 items-center justify-center rounded-full border transition ${
+            saved ? 'border-cognac text-cognac' : 'border-line hover:border-ink'
+          }`}
+        >
+          <Icon name="heart" filled={saved} />
+        </button>
+      </div>
+      {soldOut ? <BackInStock variantId={variant._id} /> : null}
+      <CompareToggle product={product} />
     </div>
   )
 }
@@ -194,6 +204,7 @@ function ProductDetail({ product }) {
   const variant = initialVariant(variants, searchParams.get('variant'))
 
   useDocumentTitle(product.name)
+  useEffect(() => rememberViewed(product._id), [product._id])
 
   const select = (changes, changed) => {
     const next = pickVariant(
@@ -267,6 +278,7 @@ function ProductDetail({ product }) {
           ) : null}
 
           <ProductOffers product={product} />
+          <ProductSets product={product} />
 
           {product.shortDescription ? <p className="mt-5 text-ink-soft">{product.shortDescription}</p> : null}
 
@@ -300,7 +312,14 @@ function ProductDetail({ product }) {
 
           {sizes.length > 1 ? (
             <div className="mt-6">
-              <p className="text-sm font-medium">{variant?.optionLabel ? 'Size' : 'Lug width'}</p>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <p className="text-sm font-medium">{variant?.optionLabel ? 'Size' : 'Lug width'}</p>
+                {variant?.optionLabel ? null : (
+                  <Link to="/lug-width-guide" className="text-xs text-ink-soft underline underline-offset-4 hover:text-ink">
+                    Which size? Lug width guide
+                  </Link>
+                )}
+              </div>
               <div className="mt-2 flex flex-wrap gap-2">
                 {sizes.map((size) => {
                   const active = sizeOf(variant) === size
@@ -331,6 +350,7 @@ function ProductDetail({ product }) {
             <div className="mt-6 space-y-4">
               <StockStatus variant={variant} />
               <PurchaseBox key={variant._id} variant={variant} product={product} />
+              <MyWatchFit variantId={variant._id} />
               <FitsList variantId={variant._id} />
             </div>
           ) : (
@@ -361,6 +381,7 @@ function ProductDetail({ product }) {
       </div>
 
       <ProductReviews productId={product._id} />
+      <RecentlyViewed excludeId={product._id} />
     </div>
   )
 }
