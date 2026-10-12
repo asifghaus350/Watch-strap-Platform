@@ -1,7 +1,9 @@
+import { Suspense } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
 import Avatar from '../components/account/Avatar'
-import { VerifyEmailBanner } from '../pages/customer/EmailLinkPages'
+import { PageLoading } from '../components/common/ui'
+import VerifyEmailBanner from '../components/account/VerifyEmailBanner'
 import { useAuth } from '../context/AuthContext'
 import { accountContact } from '../utils/format'
 
@@ -56,7 +58,9 @@ export default function AccountLayout() {
         </nav>
 
         <div className="min-w-0">
-          <Outlet />
+          <Suspense fallback={<PageLoading />}>
+            <Outlet />
+          </Suspense>
         </div>
       </div>
     </div>

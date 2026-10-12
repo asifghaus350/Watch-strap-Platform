@@ -20,6 +20,8 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Checkout that cannot oversell.** Stock is taken with one atomic check-and-decrement per item, and the whole order (stock, stock ledger, coupon use, order, payment, emptied cart) is written all-or-nothing. A retried checkout with the same `Idempotency-Key` returns the first order instead of placing a second one.
 - **Order lifecycle with side effects.** Placed → confirmed → packed → shipped → delivered, with cancellation and returns that put stock back, refund paid orders and release coupon uses. Every stock change is recorded in an append-only ledger.
 - **An admin panel to run the store.** Dashboard and sales reports, order fulfilment, products with photo uploads and variants, stock with a full history, customers and staff accounts, coupons, the watch catalogue and strap compatibility, all without touching the API by hand. It loads as a separate bundle, so shoppers never download it.
+- **Fast first load.** Only the shopping path (home, shop, product, Find My Strap, cart, sign in) is in the main file (130 kB); every other page downloads the first time it is opened, and libraries sit in their own file that browsers keep cached across releases.
+- **Installable app (PWA).** Customers can add the store to their phone's home screen ("Install the app" in the footer, or Share → Add to Home Screen on iPhone). It opens full screen with its own icon and shortcuts (Find my strap, My orders, Cart). Built files are cached so it opens quickly; prices, stock and orders always come live from the API, never from a cache. Offline, a strip says so, and a new page shows an offline screen that reloads itself when the connection returns.
 - **Automatic promotions.** Six kinds of offers, with no code to type:
   - second strap off,
   - buy X get Y,
@@ -35,7 +37,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Run the store without code changes.** Admins set the store name, contact details, delivery charges, the announcement bar and the new-arrival window, and choose the order, visibility and headings of the homepage sections. Checkout prices delivery from these settings.
 - **Activity log.** Every change an admin makes is recorded in plain words, for example "Moved order WS-261005-0001 to shipped" or "Changed stock of HFL-20-TAN by +25 (Supplier delivery)". The log stores the names of changed fields, never their values, so passwords cannot end up in it.
 - **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
-- **Tested.** 485 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 246 frontend tests; and a 219-request Postman collection covers the same API.
+- **Tested.** 485 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 255 frontend tests; and a 219-request Postman collection covers the same API.
 
 ## 📸 Screenshots
 
@@ -203,6 +205,8 @@ npm run dev                 # http://localhost:5173
 ```
 
 Point `VITE_API_BASE_URL` in `frontend/.env` at another backend if yours does not run on port 5000. If you change the frontend's port, set the backend's `CLIENT_URL` to match, or CORS blocks the requests.
+
+The service worker (`public/sw.js`, the installable app and offline screen) runs only in a production build: `npm run build && npm run preview`. When hosting, serve `sw.js` with `Cache-Control: no-cache` so a new version reaches customers, and bump `VERSION` in it whenever its caching rules change.
 
 ### Demo data
 
@@ -404,7 +408,7 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 | M7 | Tier 2: store settings, homepage sections, activity log, promotions, CMS pages, blog and FAQ, customer gallery, newsletter, support requests, CSV exports, M7 QA | Done |
 | M8 | Account extras: profile page, mobile number sign-in, Google sign-in, forgot password, email verification, sign out everywhere, M8 QA | Done |
 | M9 | Shopping extras: My Watches, lug width guide, recently viewed, back-in-stock alerts, compare, search suggestions, strap sets (bundles) | Done, see the [QA report](docs/QA_REPORT.md) |
-| M10 | Launch: live deploy, PWA, dark mode, WhatsApp updates, strap-on-watch preview | Next |
+| M10 | Launch: smaller first load and installable app (Part 1, done), dark mode and strap-on-watch preview (Part 2), WhatsApp order updates (Part 3), live deployment and launch QA (Part 4) | In progress |
 
 ## 📚 Documentation
 

@@ -7,7 +7,8 @@ import { ApiError } from '../../api/client'
 import { authApi } from '../../api/endpoints'
 import { envelope, renderWithProviders } from '../../test/render'
 import { LoginPage } from './AuthPages'
-import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailBanner, VerifyEmailPage } from './EmailLinkPages'
+import VerifyEmailBanner from '../../components/account/VerifyEmailBanner'
+import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './EmailLinkPages'
 
 vi.mock('../../api/endpoints', () => ({
   authApi: {

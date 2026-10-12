@@ -8,6 +8,7 @@ import { AuthProvider } from './context/AuthContext.jsx'
 import { CartProvider } from './context/CartContext.jsx'
 import { ToastProvider } from './context/ToastContext.jsx'
 import './index.css'
+import { registerServiceWorker } from './pwa/registerServiceWorker'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -19,6 +20,8 @@ const queryClient = new QueryClient({
     },
   },
 })
+
+registerServiceWorker()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

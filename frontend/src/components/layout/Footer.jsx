@@ -9,6 +9,7 @@ import { useStrapTypes } from '../../hooks/queries'
 import { useSettings } from '../../hooks/useSettings'
 import Icon from '../common/Icon'
 import NewsletterForm from '../common/NewsletterForm'
+import InstallApp from './InstallApp'
 
 const TRUST_ICONS = ['shield', 'truck', 'check']
 
@@ -228,9 +229,12 @@ export default function Footer() {
 
       <div className="border-t border-white/10">
         <div className="container-page flex flex-col gap-3 py-5 text-xs text-sand/50 sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            © {new Date().getFullYear()} {settings.storeName} · Prices in INR, inclusive of taxes
-          </p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
+            <p>
+              © {new Date().getFullYear()} {settings.storeName} · Prices in INR, inclusive of taxes
+            </p>
+            <InstallApp />
+          </div>
           {pageLinks('policy').length ? (
             <ul className="flex flex-wrap gap-x-5 gap-y-2" aria-label="Policies">
               {pageLinks('policy').map((link) => (

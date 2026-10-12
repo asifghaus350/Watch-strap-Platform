@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/client'
 import { authApi, bundleApi, cartApi } from '../../api/endpoints'
 import { envelope, renderWithProviders } from '../../test/render'
-import { BundlePage, BundlesPage, ProductSets } from './BundlePages'
+import ProductSets from '../../components/product/ProductSets'
+import { BundlePage, BundlesPage } from './BundlePages'
 
 vi.mock('../../api/endpoints', () => ({
   authApi: { profile: vi.fn(), logout: vi.fn() },
