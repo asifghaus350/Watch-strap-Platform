@@ -6,32 +6,48 @@ import AdminRoute from './routes/AdminRoute'
 
 import AccountLayout from './layouts/AccountLayout'
 import StoreLayout from './layouts/StoreLayout'
-import AccountOverviewPage from './pages/customer/account/AccountOverviewPage'
-import AddressesPage from './pages/customer/account/AddressesPage'
-import ProfilePage from './pages/customer/account/ProfilePage'
-import MyWatchesPage from './pages/customer/account/MyWatchesPage'
-import { MyRequestPage, MyRequestsPage } from './pages/customer/account/SupportPages'
-import { ContactPage, GalleryPage, UnsubscribePage } from './pages/customer/CommunityPages'
-import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/customer/EmailLinkPages'
-import OrderDetailPage from './pages/customer/account/OrderDetailPage'
-import OrdersPage from './pages/customer/account/OrdersPage'
-import MyReviewsPage from './pages/customer/account/MyReviewsPage'
-import WishlistPage from './pages/customer/account/WishlistPage'
 import { LoginPage, RegisterPage } from './pages/customer/AuthPages'
 import CartPage from './pages/customer/CartPage'
-import CheckoutPage from './pages/customer/CheckoutPage'
-import { BlogListPage, BlogPostPage, CmsPage, FaqPage } from './pages/customer/ContentPages'
-import MockPaymentPage from './pages/customer/MockPaymentPage'
 import FindMyStrapPage from './pages/customer/FindMyStrapPage'
-import { WatchesIndexPage, WatchPage } from './pages/customer/WatchPages'
-import ComparePage from './pages/customer/ComparePage'
-import { BundlePage, BundlesPage } from './pages/customer/BundlePages'
-import LugWidthGuidePage from './pages/customer/LugWidthGuidePage'
 import HomePage from './pages/customer/HomePage'
 import NotFoundPage from './pages/customer/NotFoundPage'
 import ProductPage from './pages/customer/ProductPage'
 import ShopPage from './pages/customer/ShopPage'
 import ProtectedRoute from './routes/ProtectedRoute'
+
+/** A page from a module that exports several, loaded when first visited. */
+const page = (load, name = 'default') => lazy(() => load().then((module) => ({ default: module[name] })))
+
+// The shopping path above (home, shop, product, Find My Strap, cart, sign in)
+// is in the main bundle; every other page loads the first time it is opened.
+const AccountOverviewPage = page(() => import('./pages/customer/account/AccountOverviewPage'))
+const AddressesPage = page(() => import('./pages/customer/account/AddressesPage'))
+const ProfilePage = page(() => import('./pages/customer/account/ProfilePage'))
+const MyWatchesPage = page(() => import('./pages/customer/account/MyWatchesPage'))
+const MyRequestPage = page(() => import('./pages/customer/account/SupportPages'), 'MyRequestPage')
+const MyRequestsPage = page(() => import('./pages/customer/account/SupportPages'), 'MyRequestsPage')
+const OrderDetailPage = page(() => import('./pages/customer/account/OrderDetailPage'))
+const OrdersPage = page(() => import('./pages/customer/account/OrdersPage'))
+const MyReviewsPage = page(() => import('./pages/customer/account/MyReviewsPage'))
+const WishlistPage = page(() => import('./pages/customer/account/WishlistPage'))
+const ContactPage = page(() => import('./pages/customer/CommunityPages'), 'ContactPage')
+const GalleryPage = page(() => import('./pages/customer/CommunityPages'), 'GalleryPage')
+const UnsubscribePage = page(() => import('./pages/customer/CommunityPages'), 'UnsubscribePage')
+const ForgotPasswordPage = page(() => import('./pages/customer/EmailLinkPages'), 'ForgotPasswordPage')
+const ResetPasswordPage = page(() => import('./pages/customer/EmailLinkPages'), 'ResetPasswordPage')
+const VerifyEmailPage = page(() => import('./pages/customer/EmailLinkPages'), 'VerifyEmailPage')
+const CheckoutPage = page(() => import('./pages/customer/CheckoutPage'))
+const MockPaymentPage = page(() => import('./pages/customer/MockPaymentPage'))
+const BlogListPage = page(() => import('./pages/customer/ContentPages'), 'BlogListPage')
+const BlogPostPage = page(() => import('./pages/customer/ContentPages'), 'BlogPostPage')
+const CmsPage = page(() => import('./pages/customer/ContentPages'), 'CmsPage')
+const FaqPage = page(() => import('./pages/customer/ContentPages'), 'FaqPage')
+const WatchesIndexPage = page(() => import('./pages/customer/WatchPages'), 'WatchesIndexPage')
+const WatchPage = page(() => import('./pages/customer/WatchPages'), 'WatchPage')
+const ComparePage = page(() => import('./pages/customer/ComparePage'))
+const BundlesPage = page(() => import('./pages/customer/BundlePages'), 'BundlesPage')
+const BundlePage = page(() => import('./pages/customer/BundlePages'), 'BundlePage')
+const LugWidthGuidePage = page(() => import('./pages/customer/LugWidthGuidePage'))
 
 // The admin panel is a separate bundle, downloaded only by admins.
 const AdminApp = lazy(() => import('./admin/AdminApp'))

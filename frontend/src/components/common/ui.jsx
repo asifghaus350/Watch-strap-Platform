@@ -54,6 +54,15 @@ export function Spinner({ className = 'size-5' }) {
   )
 }
 
+/** Shown while a page's code downloads (pages that load on first visit). */
+export function PageLoading() {
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center text-muted">
+      <Spinner />
+    </div>
+  )
+}
+
 export function Skeleton({ className = '' }) {
   return <div className={`animate-pulse rounded-md bg-sand ${className}`} aria-hidden="true" />
 }

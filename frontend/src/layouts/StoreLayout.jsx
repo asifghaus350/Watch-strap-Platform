@@ -1,9 +1,11 @@
-import { useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 
 import Footer from '../components/layout/Footer'
 import CompareBar from '../components/product/CompareBar'
 import Header from '../components/layout/Header'
+import OfflineBanner from '../components/layout/OfflineBanner'
+import { PageLoading } from '../components/common/ui'
 
 /** Scrolls to the top on page changes (not on filter changes within a page). */
 function ScrollToTop() {
@@ -27,8 +29,11 @@ export default function StoreLayout() {
       </a>
       <ScrollToTop />
       <Header />
+      <OfflineBanner />
       <main id="main" className="flex-1">
-        <Outlet />
+        <Suspense fallback={<PageLoading />}>
+          <Outlet />
+        </Suspense>
       </main>
       <Footer />
       <CompareBar />
