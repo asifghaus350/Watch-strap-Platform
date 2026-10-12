@@ -65,7 +65,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
   - `LugWidth.unit` has no enum in the schema.
   - Counter documents grow every day, and the activity log has no retention.
   - **Decision:** should a returned order give its coupon use back?
-- [ ] **C34. Update nodemon** (dev-only `braces` audit warning).
+- [ ] **C34. Dev dependency audit:** `braces` and `sprintf-js` inside jest and nodemon (dev only; the fix needs major upgrades).
 - [ ] **C35. Rate limits in Redis** once the app runs on more than one server.
 - [ ] **C36. Image processing:** resize, thumbnails and compression on upload.
 - [ ] **C37. CMS:**
@@ -73,6 +73,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
   - `sitemap.xml` and `robots.txt`;
   - scheduled blog posts;
   - images inside the text.
+- [ ] **C41. Smaller storefront bundle:** the main JavaScript file is 545 kB (160 kB gzipped); load rarely used pages (account, content, community) lazily like the admin panel.
 - [ ] **C38. Testing:**
   - move the browser (Playwright) journeys into the repo and run them in GitHub CI;
   - run an accessibility audit (axe) and a performance check (Lighthouse).

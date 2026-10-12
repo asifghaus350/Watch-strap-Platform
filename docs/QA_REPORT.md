@@ -1,5 +1,33 @@
 # QA report
 
+## M8 QA (account extras)
+
+M8 Part 3, run on 12 October 2026 on the `watch-strap-dev` branch, against a freshly seeded separate database (`watch_strap_m8_qa`, dropped afterwards). The API ran with a placeholder `GOOGLE_CLIENT_ID` so Google's button appears.
+
+| Check | How | Result |
+|---|---|---|
+| Automated tests | `npm test` in `backend/` (453 API tests) and `frontend/` (209 component tests), `npm run lint` and `npm run build` | Pass |
+| API contract | The Postman collection with newman: 197 requests, 204 assertions | Pass |
+| Dependencies | `npm audit` in both apps | Pass after fix 1 (production dependencies: 0 known vulnerabilities) |
+| Every page | The browser sweep of 52 pages (24 storefront including forgot and reset password and email verification, 7 account, 21 admin) at 1440px, 390px and 360px: 156 page loads, checking overflow, console errors, failed requests, 5xx, leftover skeletons, blank pages and one `h1` | Pass |
+| Password reset | On a 360px phone: forgot password, test-mode link, new password, signed in at My account; the same link refused a second time; the other device signed out | Pass |
+| Email verification | Sign up, reminder in My account, "send again" too soon is refused with the wait, link confirmed, reminder gone, Profile shows "Verified" | Pass |
+| Sessions | Sign-out on one device: that token gets 401 at once, the other device keeps working. "Sign out of all devices": every token gets 401 and the account goes to sign in | Pass |
+| Mobile sign-in | New number with name, existing number, wrong code, resend too soon, admin search by mobile | Pass |
+| Google sign-in | Button on sign-in, sign-up and the sign-in box at 1440px and 360px without layout problems. The token checks (signature, audience, issuer, expiry, verified email, linking) are covered by API tests with a test key; a real Google login needs a real client id | Pass (button and API) |
+| Error states | Forgot password and email verification with the API failing, and an unknown verification link | Each shows the server message |
+| Security | Reset and verification links stored only as hashes, one-time, replaced by newer links; the same answer for unknown emails; the link is never in a production response (API test); revoked tokens and older `tokenVersion` refused | Pass |
+
+### M8 bugs found and fixed
+
+| # | Problem | Fix | Test |
+|---|---|---|---|
+| 1 | `npm audit`: nodemailer 7 (added in M8 Part 1) had several high-severity advisories, Express's `proxy-addr` had a critical one, and the frontend build's `source-map-js` a high one | nodemailer 10.1.0, `proxy-addr` 2.0.8 and `source-map-js` updated through `npm audit fix` | All suites and newman pass on the new versions |
+
+Still open: dev-only audit warnings (`braces`, `sprintf-js` inside jest and nodemon, backlog C34) and the storefront's main JavaScript file being 545 kB before gzip (160 kB gzipped), over Vite's 500 kB hint (backlog C41).
+
+---
+
 ## M7 QA (Tier 2)
 
 M7 Part 5, run on 9 October 2026 on the `watch-strap-dev` branch, against a freshly seeded separate database (`watch_strap_m7_qa`, dropped afterwards).

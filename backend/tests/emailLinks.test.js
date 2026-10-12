@@ -99,6 +99,23 @@ describe("forgot and reset password", () => {
     expect((await api().post("/api/auth/forgot-password").send({ email: "not-an-email" })).status).toBe(400);
   });
 
+  it("never returns the link in production, where it is only emailed", async () => {
+    await createUser({ email: "asha@example.com" });
+    process.env.NODE_ENV = "production";
+    // A different address from the mailer test below, so neither reuses the other's transport.
+    process.env.SMTP_URL = "smtp://localhost:2526";
+    const nodemailer = require("nodemailer");
+    const sendMail = jest.fn().mockResolvedValue({});
+    jest.spyOn(nodemailer, "createTransport").mockReturnValue({ sendMail });
+
+    const res = await api().post("/api/auth/forgot-password").send({ email: "asha@example.com" });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({});
+    expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ to: "asha@example.com", subject: "Reset your Watch Strap Co. password" }));
+    expect(sendMail.mock.calls[0][0].text).toMatch(/\/reset-password\?token=[a-f0-9]{64}/);
+    jest.restoreAllMocks();
+  });
+
   it("refuses politely in production when no email service is set up", async () => {
     process.env.NODE_ENV = "production";
     const res = await api().post("/api/auth/forgot-password").send({ email: "asha@example.com" });

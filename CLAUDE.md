@@ -27,10 +27,10 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
     - `admin/components/` DataTable, fields, PageHeader and StatusPill.
     - `admin/hooks/useListParams` (filters kept in the URL).
   - Watch phone width (390px): content inside a `sr-only` element must not widen the page.
-- Tests: `cd backend && npm test` (452 tests) · `cd frontend && npm test && npm run lint` (209 tests). The Postman collection is built by `docs/postman/build-collection.js` (197 requests, run with newman; refresh its examples with `record-examples.js`).
+- Tests: `cd backend && npm test` (453 tests) · `cd frontend && npm test && npm run lint` (209 tests). The Postman collection is built by `docs/postman/build-collection.js` (197 requests, run with newman; refresh its examples with `record-examples.js`).
 - Demo logins after seeding: `admin@watchstrap.local / Admin@12345`, `asha@example.com / Customer@123`, `rahul@example.com / Customer@123`.
 
-## Where the project is (2026-10-09)
+## Where the project is (2026-10-12)
 
 | Milestone | Status |
 |---|---|
@@ -46,8 +46,9 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
 | M7 Part 5: CSV exports (customers, inventory, newsletter, promotion usage), out-of-stock filter, M7 QA and docs | Done, see `docs/QA_REPORT.md` |
 | M8 Part 1: email sending (SMTP or dev terminal), forgot and reset password, email verification | Done |
 | M8 Part 2: sign-out revokes the token, sign out of all devices, Google sign-in | Done |
-| **M8 Part 3: M8 QA and docs** | **Next** |
-| M9 shopping extras, M10 launch | Planned (see README roadmap) |
+| M8 Part 3: M8 QA (audit fixes: nodemailer 10, proxy-addr) and docs | Done, see `docs/QA_REPORT.md` |
+| **M9: shopping extras** (My Watches, lug width guide, recently viewed, back-in-stock, compare, search suggestions, bundles) | **Next** |
+| M10 launch | Planned (see README roadmap) |
 
 Everything still to build, fix or decide is listed in `docs/BACKLOG.md` (tick items there when done). Tier 1 is complete. Known gaps worth fixing during M7 are listed at the end of `docs/DATABASE.md` and in the README's "Known limitations".
 
