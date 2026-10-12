@@ -54,8 +54,12 @@ export function CartProvider({ children }) {
     if (!isAuthenticated || guestItems.length === 0 || merging.current) return
 
     merging.current = true
+    const items = guestItems
+    // Forget the stored guest cart before sending it, so a page load in the
+    // middle of the merge cannot send it a second time and double it.
+    writeGuestCart([])
     cartApi
-      .merge(guestItems)
+      .merge(items)
       .then(async (envelope) => {
         // A cart fetch started at login may still be in flight with the
         // pre-merge cart; cancel it so it cannot overwrite the merged one.
@@ -65,6 +69,7 @@ export function CartProvider({ children }) {
       })
       .catch(() => {
         // Keep the guest items; the merge is retried on the next login.
+        writeGuestCart(items)
       })
       .finally(() => {
         merging.current = false

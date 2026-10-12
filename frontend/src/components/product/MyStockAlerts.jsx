@@ -4,12 +4,24 @@ import { Link } from 'react-router-dom'
 import { stockAlertApi } from '../../api/endpoints'
 import { useToast } from '../../context/ToastContext'
 import { formatDate } from '../../utils/orders'
-import { Badge } from '../common/ui'
+import { Badge, ErrorState } from '../common/ui'
 
-/** In the Wishlist: the sold-out straps the customer asked to hear about. Hidden when there are none. */
+/** In the Wishlist: the sold-out straps the customer asked to hear about. Hidden when there are none; shows the error when they cannot be loaded. */
 export default function MyStockAlerts() {
   const toast = useToast()
   const alerts = useQuery({ queryKey: ['stockAlerts'], queryFn: () => stockAlertApi.mine().then((envelope) => envelope.data) })
+  if (alerts.isError) {
+    return (
+      <section aria-labelledby="stock-alerts" className="mt-12">
+        <h2 id="stock-alerts" className="text-xl">
+          Back-in-stock alerts
+        </h2>
+        <div className="mt-4">
+          <ErrorState error={alerts.error} onRetry={alerts.refetch} />
+        </div>
+      </section>
+    )
+  }
   if (!alerts.data?.length) return null
 
   const cancel = async (alert) => {

@@ -4,7 +4,7 @@ A full-stack e-commerce platform for watch straps, built with the MERN stack. It
 
 The platform targets the Indian market (INR, COD + online payments) and is designed as a production-style product, not a CRUD demo.
 
-> **Status:** Tier 1 (the core store) is complete. The storefront, Find My Strap, cart, checkout (COD and a simulated online payment), orders, inventory, the admin back office and verified reviews work end to end and have been through a full QA pass ([QA report](docs/QA_REPORT.md)). Tier 2 (M7) is complete too: promotions, CMS pages, blog and FAQ, customer gallery, newsletter, support requests, store settings, a configurable homepage, an activity log and CSV exports, checked in a second QA pass. The account extras (M8) are done as well: mobile number sign-in, Google sign-in, password reset and email verification by email, a profile page, and signing out that revokes the token on the server. Next are the shopping extras (M9); see the roadmap below.
+> **Status:** Tier 1 (the core store) is complete. The storefront, Find My Strap, cart, checkout (COD and a simulated online payment), orders, inventory, the admin back office and verified reviews work end to end and have been through a full QA pass ([QA report](docs/QA_REPORT.md)). Tier 2 (M7) is complete too: promotions, CMS pages, blog and FAQ, customer gallery, newsletter, support requests, store settings, a configurable homepage, an activity log and CSV exports, checked in a second QA pass. The account extras (M8) are done as well: mobile number sign-in, Google sign-in, password reset and email verification by email, a profile page, and signing out that revokes the token on the server. The shopping extras (M9) are done and checked too: search suggestions, My Watches, recently viewed, back-in-stock alerts, compare, an interactive lug width guide and strap sets. Next is the launch (M10); see the roadmap below.
 
 ![Find My Strap: the straps that fit a Seiko Cocktail Time](docs/screenshots/03-find-my-strap.jpg)
 
@@ -35,7 +35,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Run the store without code changes.** Admins set the store name, contact details, delivery charges, the announcement bar and the new-arrival window, and choose the order, visibility and headings of the homepage sections. Checkout prices delivery from these settings.
 - **Activity log.** Every change an admin makes is recorded in plain words, for example "Moved order WS-261005-0001 to shipped" or "Changed stock of HFL-20-TAN by +25 (Supplier delivery)". The log stores the names of changed fields, never their values, so passwords cannot end up in it.
 - **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
-- **Tested.** 485 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 241 frontend tests; and a 219-request Postman collection covers the same API.
+- **Tested.** 485 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 246 frontend tests; and a 219-request Postman collection covers the same API.
 
 ## 📸 Screenshots
 
@@ -55,6 +55,9 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 | ![Promotions](docs/screenshots/27-admin-promotions.jpg) Automatic promotions | ![Store settings](docs/screenshots/28-admin-settings.jpg) Store settings |
 | ![Homepage sections](docs/screenshots/29-admin-homepage.jpg) Homepage sections: order, show or hide | ![Support inbox](docs/screenshots/30-admin-support.jpg) Support requests inbox |
 | ![Activity log](docs/screenshots/31-admin-activity.jpg) Activity log of admin changes | ![Profile security](docs/screenshots/35-profile-security.jpg) Profile: change password and sign out of all devices |
+| ![Strap set](docs/screenshots/36-strap-set.jpg) Strap set: pick each strap, one price | ![Lug width guide](docs/screenshots/37-lug-width-guide.jpg) Interactive lug width guide |
+| ![Compare](docs/screenshots/38-compare.jpg) Compare straps side by side | ![Search suggestions](docs/screenshots/39-search-suggestions.jpg) Search suggestions while typing |
+| ![Fits my watch](docs/screenshots/40-product-fits-my-watch.jpg) "Fits" for the customer's saved watches | ![Admin sets](docs/screenshots/41-admin-sets.jpg) Admin: strap sets with their sales |
 
 On a phone:
 
@@ -400,8 +403,8 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 | M6 | Verified reviews with photos, QA, documentation | Done |
 | M7 | Tier 2: store settings, homepage sections, activity log, promotions, CMS pages, blog and FAQ, customer gallery, newsletter, support requests, CSV exports, M7 QA | Done |
 | M8 | Account extras: profile page, mobile number sign-in, Google sign-in, forgot password, email verification, sign out everywhere, M8 QA | Done |
-| M9 | Shopping extras: My Watches, lug width guide, recently viewed, back-in-stock alerts, compare, search suggestions, bundles | Next |
-| M10 | Launch: live deploy, PWA, dark mode, WhatsApp updates, strap-on-watch preview | Planned |
+| M9 | Shopping extras: My Watches, lug width guide, recently viewed, back-in-stock alerts, compare, search suggestions, strap sets (bundles) | Done, see the [QA report](docs/QA_REPORT.md) |
+| M10 | Launch: live deploy, PWA, dark mode, WhatsApp updates, strap-on-watch preview | Next |
 
 ## 📚 Documentation
 

@@ -133,4 +133,21 @@ describe('after login', () => {
     expect(await screen.findByText('Subtotal (2 items)')).toBeInTheDocument()
     expect(localStorage.getItem('ws_guest_cart')).toBeNull()
   })
+
+  it('forgets the stored guest cart while merging, and keeps it when the merge fails', async () => {
+    localStorage.setItem('ws_token', 'jwt')
+    localStorage.setItem('ws_guest_cart', JSON.stringify([{ variantId: 'v1', quantity: 1 }]))
+    authApi.profile.mockReturnValue(envelope({ user: { name: 'Asha', email: 'asha@example.com', role: 'customer' } }))
+    cartApi.get.mockReturnValue(envelope({ items: [], summary: { itemCount: 0, subtotal: 0, shipping: 0, total: 0 } }))
+    let fail
+    // A page load during this request must not find the guest cart and send it again.
+    cartApi.merge.mockReturnValue(new Promise((resolve, reject) => (fail = reject)))
+
+    renderWithProviders(<CartPage />, { url: '/cart' })
+
+    await waitFor(() => expect(cartApi.merge).toHaveBeenCalled())
+    expect(localStorage.getItem('ws_guest_cart')).toBeNull()
+    fail(new Error('Network error'))
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('ws_guest_cart'))).toEqual([{ variantId: 'v1', quantity: 1 }]))
+  })
 })

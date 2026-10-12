@@ -18,3 +18,6 @@ export const accountContact = (user) => user?.email || formatPhone(user?.phone)
 
 /** 12 → "12 reviews", 1 → "1 review" */
 export const pluralize = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`
+
+/** How an applied offer reads in the cart and on orders: a strap set says so. */
+export const offerTitle = (promotion) => (promotion.type === 'set' ? `Set: ${promotion.title}` : promotion.title)

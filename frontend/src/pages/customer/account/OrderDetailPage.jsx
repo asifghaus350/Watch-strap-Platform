@@ -7,7 +7,7 @@ import { Badge, Button, ErrorState, Skeleton } from '../../../components/common/
 import { useToast } from '../../../context/ToastContext'
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle'
 import { useCancelOrder, useOrder } from '../../../hooks/useOrders'
-import { formatPrice } from '../../../utils/format'
+import { formatPrice, offerTitle } from '../../../utils/format'
 import { ORDER_STATUS, PAYMENT_METHOD, formatDateTime, paymentLabel } from '../../../utils/orders'
 import { Modal } from '../../../components/common/Modal'
 import ReviewForm from '../../../components/reviews/ReviewForm'
@@ -128,7 +128,7 @@ function Totals({ order }) {
         .filter((promotion) => promotion.discount > 0)
         .map((promotion) => (
           <div key={promotion.promotionId} className="flex justify-between gap-3 text-forest">
-            <dt>{promotion.title}</dt>
+            <dt>{offerTitle(promotion)}</dt>
             <dd className="shrink-0">−{formatPrice(promotion.discount)}</dd>
           </div>
         ))}

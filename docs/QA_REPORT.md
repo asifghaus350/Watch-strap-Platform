@@ -1,5 +1,37 @@
 # QA report
 
+## M9 QA (shopping extras)
+
+M9 Part 4, run on 12 October 2026 on the `watch-strap-dev` branch, against a freshly seeded separate database (`watch_strap_m9_qa`, dropped afterwards).
+
+| Check | How | Result |
+|---|---|---|
+| Automated tests | `npm test` in `backend/` (485 API tests) and `frontend/` (246 component tests), `npm run lint` and `npm run build` | Pass |
+| API contract | The Postman collection with newman on fresh data: 219 requests, 226 assertions | Pass |
+| Dependencies | `npm audit` in both apps | Production dependencies: 0 known vulnerabilities. Dev-only warnings unchanged (C34) |
+| Every page | The browser sweep of 61 pages (31 storefront including sets, a missing set, the lug width guide and compare; 8 account including My Watches; 22 admin including Sets) at 1440px, 390px and 360px: 183 page loads, checking overflow, console errors, failed requests, 5xx, leftover skeletons, blank pages and one `h1` | Pass after fix 1 |
+| Search suggestions | "presage", "fenix" (finds "fēnix"), "20mm", "cordovan"; arrow key and Enter open the chosen suggestion; with the suggestions API down, Enter still searches the shop | Pass |
+| Recently viewed and compare | Third product lists the two before it; the list is cleared on sign-out. A fifth strap to compare is refused; the four picked survive a reload | Pass |
+| Strap sets with other offers | Guest adds a set: set saving plus the free gift over ₹4,999 and free delivery. Sign-in moves the cart into the account. Two complete sets with coupon FLAT200 at checkout: ₹10,196 − ₹1,596 (set) − ₹200 (coupon) = ₹8,400, gift line at ₹0, stock down by 2 for each strap, the order page shows "Set: Desk to Weekend" and the coupon, admin Sets counts the order | Pass after fixes 2–4 |
+| My Watches | Save a watch from Find My Strap; the product page says "Fits" for it | Pass |
+| Back-in-stock | Alert on a sold-out strap, two restocks: exactly one email | Pass |
+| Error states | Sets list, a set, the lug width guide, search suggestions, My Watches, back-in-stock alerts and compare with their API failing | Each shows the server message with **Try again**, or carries on without the missing part, after fixes 5–6 |
+
+### M9 bugs found and fixed
+
+| # | Problem | Fix | Test |
+|---|---|---|---|
+| 1 | The compare page had no `h1` while nothing was picked | "Compare straps" heading on the empty page too | `AlertsAndCompare.test.jsx`, browser sweep |
+| 2 | Signing in and loading a page straight away could merge the guest cart twice (quantities doubled): the server merged it, but the browser still had the guest cart stored when the page reloaded | The stored guest cart is cleared before the merge request and put back only if the merge fails | `CartPage.test.jsx`, reproduced and re-checked in the browser |
+| 3 | "One lug width for every strap" on a set kept a colour that was sold out in that size, so the set could not be added although other colours were in stock | It keeps the colour when it is in stock in that size, otherwise picks one that is | `Bundles.test.jsx` |
+| 4 | In the cart and on orders a set's saving showed only its name, like any offer | Shown as "Set: Desk to Weekend" (customer cart and order pages, admin order page) | `utils.test.js` |
+| 5 | With the lug widths unavailable, the lug width guide said "We do not make 19 mm straps yet" for every size | Nothing is said about stock until the sizes we sell have loaded | `LugWidthGuide.test.jsx` |
+| 6 | When back-in-stock alerts could not be loaded, the section on the wishlist page silently disappeared | It shows the error with **Try again** | `AlertsAndCompare.test.jsx` |
+
+Still open: the storefront's main JavaScript file is now 600 kB before gzip (174 kB gzipped) with M9's pages (backlog C41), and the dev-only audit warnings (C34). During the QA run the development rate limit (3,000 API requests in 15 minutes) was reached once after several scripted runs in a row; a fresh run was clean.
+
+---
+
 ## M8 QA (account extras)
 
 M8 Part 3, run on 12 October 2026 on the `watch-strap-dev` branch, against a freshly seeded separate database (`watch_strap_m8_qa`, dropped afterwards). The API ran with a placeholder `GOOGLE_CLIENT_ID` so Google's button appears.
