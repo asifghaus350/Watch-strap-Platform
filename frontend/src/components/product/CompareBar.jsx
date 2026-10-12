@@ -14,7 +14,7 @@ export default function CompareBar() {
       <div
         role="region"
         aria-label="Straps to compare"
-        className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full bg-ink py-2 pl-5 pr-2 text-sm text-paper shadow-xl"
+        className="theme-fixed pointer-events-auto flex max-w-full items-center gap-2 rounded-full bg-ink py-2 pl-5 pr-2 text-sm text-paper shadow-xl"
       >
         <span className="truncate">
           {items.length} of {MAX_COMPARE} straps picked

@@ -9,7 +9,7 @@ function Step({ number, title, done, summary, onReset, children }) {
         <h2 className="flex items-center gap-3 font-sans text-sm font-semibold">
           <span
             className={`flex size-7 items-center justify-center rounded-full text-xs ${
-              done ? 'bg-forest text-white' : 'bg-sand text-ink'
+              done ? 'bg-brand text-white' : 'bg-sand text-ink'
             }`}
           >
             {done ? <Icon name="check" className="size-4" /> : number}

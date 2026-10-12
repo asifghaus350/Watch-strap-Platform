@@ -43,7 +43,7 @@ function OptionList({ name, options, value, onChange }) {
               />
               {option.swatch ? (
                 <span
-                  className="size-4 rounded-full border border-ink/10"
+                  className="size-4 rounded-full border border-ink/10 dark:border-ink/40"
                   style={{ backgroundColor: option.swatch }}
                   aria-hidden="true"
                 />

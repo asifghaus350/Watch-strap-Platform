@@ -20,7 +20,9 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Checkout that cannot oversell.** Stock is taken with one atomic check-and-decrement per item, and the whole order (stock, stock ledger, coupon use, order, payment, emptied cart) is written all-or-nothing. A retried checkout with the same `Idempotency-Key` returns the first order instead of placing a second one.
 - **Order lifecycle with side effects.** Placed → confirmed → packed → shipped → delivered, with cancellation and returns that put stock back, refund paid orders and release coupon uses. Every stock change is recorded in an append-only ledger.
 - **An admin panel to run the store.** Dashboard and sales reports, order fulfilment, products with photo uploads and variants, stock with a full history, customers and staff accounts, coupons, the watch catalogue and strap compatibility, all without touching the API by hand. It loads as a separate bundle, so shoppers never download it.
-- **Fast first load.** Only the shopping path (home, shop, product, Find My Strap, cart, sign in) is in the main file (130 kB); every other page downloads the first time it is opened, and libraries sit in their own file that browsers keep cached across releases.
+- **Fast first load.** Only the shopping path (home, shop, product, Find My Strap, cart, sign in) is in the main file (142 kB); every other page downloads the first time it is opened, and libraries sit in their own file that browsers keep cached across releases.
+- **Dark mode.** A sun/moon button in the header (and a Theme menu in the footer: same as device, light or dark). The first visit follows the device; the choice is remembered, and the right theme is set before the page paints, so it never flashes white. The admin panel follows it too.
+- **See the strap on a watch.** "On a watch" in the product gallery draws the chosen strap on a watch: its colour, its material (leather stitching, suede nap, rubber gloss, nylon weave, sailcloth or canvas pattern) and its real lug width, on a square case for Apple Watch bands. Customers pick a steel, gold or black case and a black, white or blue dial; it stays open while they try other colours and sizes.
 - **Installable app (PWA).** Customers can add the store to their phone's home screen ("Install the app" in the footer, or Share → Add to Home Screen on iPhone). It opens full screen with its own icon and shortcuts (Find my strap, My orders, Cart). Built files are cached so it opens quickly; prices, stock and orders always come live from the API, never from a cache. Offline, a strip says so, and a new page shows an offline screen that reloads itself when the connection returns.
 - **Automatic promotions.** Six kinds of offers, with no code to type:
   - second strap off,
@@ -37,7 +39,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Run the store without code changes.** Admins set the store name, contact details, delivery charges, the announcement bar and the new-arrival window, and choose the order, visibility and headings of the homepage sections. Checkout prices delivery from these settings.
 - **Activity log.** Every change an admin makes is recorded in plain words, for example "Moved order WS-261005-0001 to shipped" or "Changed stock of HFL-20-TAN by +25 (Supplier delivery)". The log stores the names of changed fields, never their values, so passwords cannot end up in it.
 - **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
-- **Tested.** 485 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 255 frontend tests; and a 219-request Postman collection covers the same API.
+- **Tested.** 485 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 263 frontend tests; and a 219-request Postman collection covers the same API.
 
 ## 📸 Screenshots
 
@@ -60,6 +62,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 | ![Strap set](docs/screenshots/36-strap-set.jpg) Strap set: pick each strap, one price | ![Lug width guide](docs/screenshots/37-lug-width-guide.jpg) Interactive lug width guide |
 | ![Compare](docs/screenshots/38-compare.jpg) Compare straps side by side | ![Search suggestions](docs/screenshots/39-search-suggestions.jpg) Search suggestions while typing |
 | ![Fits my watch](docs/screenshots/40-product-fits-my-watch.jpg) "Fits" for the customer's saved watches | ![Admin sets](docs/screenshots/41-admin-sets.jpg) Admin: strap sets with their sales |
+| ![Dark mode](docs/screenshots/42-dark-mode.jpg) Dark mode | ![Strap on a watch](docs/screenshots/43-strap-on-watch.jpg) The chosen strap drawn on a watch |
 
 On a phone:
 
@@ -408,7 +411,7 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 | M7 | Tier 2: store settings, homepage sections, activity log, promotions, CMS pages, blog and FAQ, customer gallery, newsletter, support requests, CSV exports, M7 QA | Done |
 | M8 | Account extras: profile page, mobile number sign-in, Google sign-in, forgot password, email verification, sign out everywhere, M8 QA | Done |
 | M9 | Shopping extras: My Watches, lug width guide, recently viewed, back-in-stock alerts, compare, search suggestions, strap sets (bundles) | Done, see the [QA report](docs/QA_REPORT.md) |
-| M10 | Launch: smaller first load and installable app (Part 1, done), dark mode and strap-on-watch preview (Part 2), WhatsApp order updates (Part 3), live deployment and launch QA (Part 4) | In progress |
+| M10 | Launch: smaller first load and installable app (Part 1, done), dark mode and strap-on-watch preview (Part 2, done), WhatsApp order updates (Part 3), live deployment and launch QA (Part 4) | In progress |
 
 ## 📚 Documentation
 

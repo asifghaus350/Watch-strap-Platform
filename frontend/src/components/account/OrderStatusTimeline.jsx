@@ -36,7 +36,7 @@ export default function OrderStatusTimeline({ status, history, showActor = false
               <span
                 aria-hidden="true"
                 className={`absolute left-3.5 top-8 h-[calc(100%-0.5rem)] w-px ${
-                  index < currentIndex ? 'bg-forest' : 'bg-line'
+                  index < currentIndex ? 'bg-brand' : 'bg-line'
                 }`}
               />
             ) : null}
@@ -45,7 +45,7 @@ export default function OrderStatusTimeline({ status, history, showActor = false
                 isEnd
                   ? 'border-sale bg-sale text-white'
                   : done
-                    ? 'border-forest bg-forest text-white'
+                    ? 'border-forest bg-brand text-white'
                     : 'border-line bg-surface text-muted'
               }`}
             >

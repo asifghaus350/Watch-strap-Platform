@@ -40,9 +40,9 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 ### M10: Launch
 - [ ] B23. Live deployment (domain, HTTPS, MongoDB Atlas).
 - [x] B24. PWA (install on a phone). Done 2026-10-13 (M10 Part 1): manifest, icons, service worker (built files cached, API never), offline screen and strip, "Install the app" in the footer.
-- [ ] B25. Dark mode.
+- [x] B25. Dark mode. Done 2026-10-13 (M10 Part 2): header toggle and footer Theme menu (device, light, dark), no flash on load, admin included.
 - [ ] B26. Order updates on WhatsApp.
-- [ ] B27. Strap-on-watch preview.
+- [x] B27. Strap-on-watch preview. Done 2026-10-13 (M10 Part 2): "On a watch" in the product gallery: colour, material texture and real lug width on a round or Apple Watch case, with case and dial choices.
 
 ## C. Fixes and improvements (technical)
 

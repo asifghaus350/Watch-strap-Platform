@@ -232,7 +232,7 @@ export default function OrderDetailPage() {
                   <div className="min-w-0 flex-1 text-sm">
                     <p className="font-medium">
                       {item.isGift ? (
-                        <span className="mr-2 inline-block rounded-full bg-forest px-2 py-0.5 align-middle text-[11px] font-semibold uppercase tracking-wide text-white">
+                        <span className="mr-2 inline-block rounded-full bg-brand px-2 py-0.5 align-middle text-[11px] font-semibold uppercase tracking-wide text-white">
                           Free gift
                         </span>
                       ) : null}

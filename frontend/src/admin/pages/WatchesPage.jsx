@@ -287,7 +287,7 @@ function Column({ level, query, selectedId, onSelect, onAdd, onEdit, onToggle, d
                       title={record.isActive ? 'Active: click to deactivate' : 'Inactive: click to activate'}
                       aria-label={`${record.isActive ? 'Deactivate' : 'Activate'} ${name}`}
                       className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition ${
-                        record.isActive ? (selected ? 'bg-paper/80' : 'bg-forest') : selected ? 'bg-white/25' : 'bg-line'
+                        record.isActive ? (selected ? 'bg-paper/80' : 'bg-brand') : selected ? 'bg-white/25' : 'bg-line'
                       }`}
                     >
                       <span

@@ -48,7 +48,7 @@ export function GiftLine({ gift, compact = false }) {
         {gift.image ? <img src={gift.image} alt="" className="size-full object-cover" /> : null}
       </div>
       <div className="min-w-0 flex-1">
-        <span className="inline-block rounded-full bg-forest px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">
+        <span className="inline-block rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">
           Free gift
         </span>
         <p className="mt-1 truncate font-medium">{gift.product?.name}</p>

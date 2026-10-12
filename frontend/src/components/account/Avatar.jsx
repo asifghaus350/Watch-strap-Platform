@@ -11,7 +11,7 @@ export default function Avatar({ user, className = 'size-20 text-2xl' }) {
     <img src={user.avatar} alt="" className={`${className} shrink-0 rounded-full object-cover`} />
   ) : (
     <span
-      className={`${className} flex shrink-0 items-center justify-center rounded-full bg-forest font-display text-white`}
+      className={`${className} flex shrink-0 items-center justify-center rounded-full bg-brand font-display text-white`}
       aria-hidden="true"
     >
       {initials}

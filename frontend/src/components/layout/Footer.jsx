@@ -10,12 +10,13 @@ import { useSettings } from '../../hooks/useSettings'
 import Icon from '../common/Icon'
 import NewsletterForm from '../common/NewsletterForm'
 import InstallApp from './InstallApp'
+import { ThemeSelect } from './ThemeToggle'
 
 const TRUST_ICONS = ['shield', 'truck', 'check']
 
 export function TrustBlocks({ title = 'Why shop with us' }) {
   return (
-    <section className="bg-forest text-white" aria-labelledby="trust-heading">
+    <section className="bg-brand text-white" aria-labelledby="trust-heading">
       <h2 id="trust-heading" className="sr-only">
         {title}
       </h2>
@@ -104,7 +105,7 @@ export default function Footer() {
     : null
 
   return (
-    <footer className="bg-ink text-sand">
+    <footer className="theme-fixed bg-ink text-sand">
       <div className="container-page grid gap-10 py-14 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-[1.2fr_0.85fr_1fr_1.6fr_1fr_1fr] lg:gap-8">
         <div className="sm:col-span-2 md:col-span-3 lg:col-span-1">
           <p className="font-display text-2xl text-white">{settings.storeName}</p>
@@ -233,6 +234,7 @@ export default function Footer() {
             <p>
               © {new Date().getFullYear()} {settings.storeName} · Prices in INR, inclusive of taxes
             </p>
+            <ThemeSelect />
             <InstallApp />
           </div>
           {pageLinks('policy').length ? (

@@ -133,7 +133,7 @@ function StrapPicker({ product, variant, onPick }) {
                     title={color.name}
                     className={`size-8 rounded-full border-2 p-0.5 transition ${active ? 'border-ink' : 'border-transparent hover:border-line'}`}
                   >
-                    <span className="block size-full rounded-full border border-ink/10" style={{ backgroundColor: color.hexCode }} />
+                    <span className="block size-full rounded-full border border-ink/10 dark:border-ink/40" style={{ backgroundColor: color.hexCode }} />
                   </button>
                 )
               })}

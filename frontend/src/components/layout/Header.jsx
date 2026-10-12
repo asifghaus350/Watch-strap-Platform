@@ -11,6 +11,7 @@ import Icon from '../common/Icon'
 import MegaMenu from './MegaMenu'
 import MobileMenu from './MobileMenu'
 import SearchBox from './SearchBox'
+import { ThemeToggle } from './ThemeToggle'
 
 function AnnouncementBar() {
   const settings = useSettings()
@@ -18,7 +19,7 @@ function AnnouncementBar() {
   if (!isVisible || !messages.length) return null
 
   return (
-    <div className="bg-forest text-xs text-forest-soft">
+    <div className="bg-brand text-xs text-forest-soft">
       <ul className="container-page flex h-9 items-center justify-center gap-8 overflow-hidden">
         {messages.map((text, index) => (
           <li key={`${index}-${text}`} className={index > 0 ? 'hidden md:block' : ''}>
@@ -112,7 +113,7 @@ function AccountLink() {
             <Link
               to="/admin"
               onClick={() => setOpen(false)}
-              className="mb-1 block rounded-md bg-forest px-3 py-2 text-sm font-medium text-white hover:bg-forest/90"
+              className="mb-1 block rounded-md bg-brand px-3 py-2 text-sm font-medium text-white hover:bg-brand/90"
             >
               Admin panel
             </Link>
@@ -198,11 +199,12 @@ export default function Header() {
         <div className="ml-auto flex items-center gap-1">
           <Link
             to="/find-my-strap"
-            className="mr-2 hidden items-center gap-2 rounded-full bg-forest px-4 py-2.5 text-sm font-medium text-white hover:bg-forest/90 lg:inline-flex"
+            className="mr-2 hidden items-center gap-2 rounded-full bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand/90 lg:inline-flex"
           >
             <Icon name="watch" className="size-4" />
             Find my strap
           </Link>
+          <ThemeToggle />
           <AccountLink />
           <CartLink />
         </div>

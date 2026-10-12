@@ -94,7 +94,7 @@ export default function AdminLayout() {
       </a>
 
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col gap-8 overflow-y-auto bg-ink px-3 py-6 lg:flex">
+      <aside className="theme-fixed fixed inset-y-0 left-0 z-40 hidden w-64 flex-col gap-8 overflow-y-auto bg-ink px-3 py-6 lg:flex">
         <Brand />
         <div className="flex-1">
           <Navigation />
@@ -103,7 +103,7 @@ export default function AdminLayout() {
       </aside>
 
       {/* Phone top bar */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-ink px-4 text-paper lg:hidden">
+      <header className="theme-fixed sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-ink px-4 text-paper lg:hidden">
         <button
           type="button"
           onClick={() => setMenuOpen(true)}
@@ -124,8 +124,8 @@ export default function AdminLayout() {
       {/* Phone menu */}
       {menuOpen ? (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Admin menu">
-          <button type="button" aria-label="Close admin menu" onClick={close} className="absolute inset-0 bg-ink/50" />
-          <div className="relative flex h-full w-72 max-w-[85vw] flex-col gap-8 overflow-y-auto bg-ink px-3 py-6">
+          <button type="button" aria-label="Close admin menu" onClick={close} className="absolute inset-0 bg-black/50" />
+          <div className="theme-fixed relative flex h-full w-72 max-w-[85vw] flex-col gap-8 overflow-y-auto bg-ink px-3 py-6">
             <div className="flex items-start justify-between">
               <Brand />
               <button type="button" onClick={close} aria-label="Close admin menu" className="rounded-full p-1.5 text-paper hover:bg-white/10">

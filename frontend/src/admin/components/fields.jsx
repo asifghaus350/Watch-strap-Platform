@@ -90,7 +90,7 @@ export function ToggleField({ id, label, description, checked, onChange, disable
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition disabled:opacity-50 ${
-          checked ? 'bg-forest' : 'bg-line'
+          checked ? 'bg-brand' : 'bg-line'
         }`}
       >
         <span
