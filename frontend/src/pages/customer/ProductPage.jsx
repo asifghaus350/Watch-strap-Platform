@@ -6,6 +6,7 @@ import QuantityStepper from '../../components/common/QuantityStepper'
 import { Badge, Button, ErrorState, Skeleton } from '../../components/common/ui'
 import FitsList from '../../components/product/FitsList'
 import ProductSets from '../../components/product/ProductSets'
+import StrapPreview from '../../components/product/StrapPreview'
 import BackInStock from '../../components/product/BackInStock'
 import { CompareToggle } from '../../components/product/ProductCard'
 import RecentlyViewed from '../../components/product/RecentlyViewed'
@@ -24,16 +25,24 @@ import { formatPrice } from '../../utils/format'
 import { colorOf, colorOptions, initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from '../../utils/variants'
 import NotFoundPage from './NotFoundPage'
 
-function Gallery({ images, name }) {
-  const [index, setIndex] = useState(0)
+/** Product photos, plus the strap drawn on a watch ("On a watch") when a variant is selected. */
+function Gallery({ images, name, preview, onWatch = false, onWatchChange = () => {} }) {
+  // The gallery restarts for each variant; "On a watch" stays open across colours and sizes.
+  const [index, setIndexState] = useState(onWatch && preview ? images.length : 0)
+  const setIndex = (next) => {
+    setIndexState(next)
+    onWatchChange(next === images.length)
+  }
+  const showPreview = Boolean(preview) && index === images.length
   const current = images[Math.min(index, images.length - 1)]
+  const thumbs = images.length > 1 || preview
 
   return (
     <div>
       <div className="aspect-square overflow-hidden rounded-card bg-sand">
-        {current ? <img src={current} alt={name} className="size-full object-cover" /> : null}
+        {showPreview ? preview : current ? <img src={current} alt={name} className="size-full object-cover" /> : null}
       </div>
-      {images.length > 1 ? (
+      {thumbs ? (
         <div className="mt-3 grid grid-cols-5 gap-2">
           {images.map((image, i) => (
             <button
@@ -49,6 +58,20 @@ function Gallery({ images, name }) {
               <img src={image} alt="" className="size-full object-cover" />
             </button>
           ))}
+          {preview ? (
+            <button
+              type="button"
+              onClick={() => setIndex(images.length)}
+              aria-label="See this strap on a watch"
+              aria-current={showPreview}
+              className={`flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border-2 bg-surface text-[11px] font-medium text-ink-soft ${
+                showPreview ? 'border-ink' : 'border-line hover:border-ink/40'
+              }`}
+            >
+              <Icon name="watch" className="size-6" />
+              On a watch
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -202,6 +225,7 @@ function ProductDetail({ product }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const variants = product.variants
   const variant = initialVariant(variants, searchParams.get('variant'))
+  const [onWatch, setOnWatch] = useState(false)
 
   useDocumentTitle(product.name)
   useEffect(() => rememberViewed(product._id), [product._id])
@@ -245,7 +269,14 @@ function ProductDetail({ product }) {
       </nav>
 
       <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
-        <Gallery key={variant?._id} images={images} name={product.name} />
+        <Gallery
+          key={variant?._id}
+          images={images}
+          name={product.name}
+          preview={variant ? <StrapPreview product={product} variant={variant} /> : null}
+          onWatch={onWatch}
+          onWatchChange={setOnWatch}
+        />
 
         <div>
           <div className="flex flex-wrap gap-2">
@@ -302,7 +333,7 @@ function ProductDetail({ product }) {
                         active ? 'border-ink' : 'border-transparent hover:border-line'
                       }`}
                     >
-                      <span className="block size-full rounded-full border border-ink/10" style={{ backgroundColor: color.hexCode }} />
+                      <span className="block size-full rounded-full border border-ink/10 dark:border-ink/40" style={{ backgroundColor: color.hexCode }} />
                     </button>
                   )
                 })}

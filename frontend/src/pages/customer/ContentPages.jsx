@@ -78,7 +78,7 @@ function PostCard({ post }) {
           {post.coverImage ? (
             <img src={post.coverImage} alt="" className="size-full object-cover transition group-hover:scale-[1.02]" />
           ) : (
-            <div className="flex size-full items-center justify-center bg-forest text-white">
+            <div className="flex size-full items-center justify-center bg-brand text-white">
               <Icon name="watch" className="size-10 opacity-60" strokeWidth={1.25} />
             </div>
           )}

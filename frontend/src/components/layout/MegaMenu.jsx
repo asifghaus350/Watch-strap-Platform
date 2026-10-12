@@ -18,7 +18,7 @@ export function MenuLinks({ links, onNavigate, columns = true }) {
           >
             {link.swatch ? (
               <span
-                className="size-4 shrink-0 rounded-full border border-ink/10"
+                className="size-4 shrink-0 rounded-full border border-ink/10 dark:border-ink/40"
                 style={{ backgroundColor: link.swatch }}
                 aria-hidden="true"
               />

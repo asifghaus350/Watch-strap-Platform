@@ -27,7 +27,7 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
     - `admin/components/` DataTable, fields, PageHeader and StatusPill.
     - `admin/hooks/useListParams` (filters kept in the URL).
   - Watch phone width (390px): content inside a `sr-only` element must not widen the page.
-- Tests: `cd backend && npm test` (485 tests) · `cd frontend && npm test && npm run lint` (255 tests). The Postman collection is built by `docs/postman/build-collection.js` (219 requests, run with newman; refresh its examples with `record-examples.js`).
+- Tests: `cd backend && npm test` (485 tests) · `cd frontend && npm test && npm run lint` (263 tests). The Postman collection is built by `docs/postman/build-collection.js` (219 requests, run with newman; refresh its examples with `record-examples.js`).
 - Demo logins after seeding: `admin@watchstrap.local / Admin@12345`, `asha@example.com / Customer@123`, `rahul@example.com / Customer@123`.
 
 ## Where the project is (2026-10-12)
@@ -52,8 +52,9 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
 | M9 Part 3: interactive lug width guide, strap sets (bundles) | Done |
 | M9 Part 4: M9 QA (6 bugs fixed) and docs | Done, see `docs/QA_REPORT.md` |
 | M10 Part 1: smaller first load (lazy pages, vendor file), installable app (PWA) | Done |
-| **M10 Part 2: dark mode, strap-on-watch preview** | **Next** |
-| M10 Part 3: WhatsApp order updates · Part 4: live deployment and launch QA | Planned |
+| M10 Part 2: dark mode, strap-on-watch preview | Done |
+| **M10 Part 3: WhatsApp order updates** | **Next** |
+| M10 Part 4: live deployment and launch QA | Planned |
 
 Everything still to build, fix or decide is listed in `docs/BACKLOG.md` (tick items there when done). Tier 1 is complete. Known gaps worth fixing during M7 are listed at the end of `docs/DATABASE.md` and in the README's "Known limitations".
 
@@ -83,5 +84,7 @@ Everything still to build, fix or decide is listed in `docs/BACKLOG.md` (tick it
 - Browser QA scripts: the development rate limit is 3,000 API requests per 15 minutes; restart the check API between long scripted runs.
 - Pages: only the shopping path is imported directly in `App.jsx`; every other page is `page(() => import(...))` (lazy), with `Suspense` in `StoreLayout` and `AccountLayout`. Keep shared pieces out of page modules (a page module imported by another page cannot be split).
 - PWA: `public/manifest.webmanifest`, `public/icons/`, `public/sw.js` (never caches `/api/` or `/uploads/`; bump `VERSION` when caching changes), `public/offline.html`; registered in production builds only (`src/pwa/registerServiceWorker.js`). Check it with `npm run build && npx vite preview --port 5180`.
+- Dark mode: tokens are re-pointed under `:root[data-theme="dark"]` in `index.css`; choice in `src/theme/theme.js` (localStorage `ws_theme`, inline script in `index.html` sets it before paint). Use `bg-brand` (not `bg-forest`) for deep green panels with white text; `forest` is a text colour and gets lighter in dark mode. Parts that stay dark in both themes use `theme-fixed` (footer, admin sidebar, compare bar; every `bg-brand` gets it automatically). Overlays use `bg-black/40`, not `bg-ink`.
+- Strap preview: `components/product/StrapPreview.jsx` (SVG) with helpers in `utils/strapPreview.js`; shown from the product gallery's "On a watch" thumbnail.
 - Activity-log tests wait and clear the log first, because entries are written after the response.
 - In bash heredocs, avoid apostrophes in the text (the tool breaks on them); write a small Python script with the Write tool instead.

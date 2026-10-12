@@ -16,6 +16,17 @@
       rel="stylesheet"
     />
     <title>Watch Strap Co.</title>
+    <script>
+      // Light or dark before the first paint (same rules as src/theme/theme.js).
+      try {
+        var choice = localStorage.getItem('ws_theme')
+        var theme = choice === 'light' || choice === 'dark' ? choice : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = theme
+        if (theme === 'dark') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#141311')
+      } catch (error) {
+        document.documentElement.dataset.theme = 'light'
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

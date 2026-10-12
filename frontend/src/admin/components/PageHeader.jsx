@@ -31,7 +31,7 @@ export function StatusPill({ active }) {
         active ? 'bg-forest-soft text-forest' : 'bg-sand text-muted'
       }`}
     >
-      <span className={`size-1.5 rounded-full ${active ? 'bg-forest' : 'bg-muted'}`} aria-hidden="true" />
+      <span className={`size-1.5 rounded-full ${active ? 'bg-brand' : 'bg-muted'}`} aria-hidden="true" />
       {active ? 'Active' : 'Inactive'}
     </span>
   )

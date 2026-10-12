@@ -64,7 +64,7 @@ export function FilterDrawer({ open, onClose, resultCount, children }) {
 
   return (
     <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Filters">
-      <button type="button" className="absolute inset-0 bg-ink/40" aria-label="Close filters" onClick={onClose} />
+      <button type="button" className="absolute inset-0 bg-black/40" aria-label="Close filters" onClick={onClose} />
       <div className="absolute inset-y-0 right-0 flex w-[90%] max-w-sm flex-col bg-surface">
         <div className="flex h-16 items-center justify-between border-b border-line px-5">
           <span className="font-display text-lg">Filters</span>

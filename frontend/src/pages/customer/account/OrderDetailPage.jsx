@@ -43,7 +43,7 @@ function PlacedBanner({ order }) {
   const paid = order.paymentStatus === 'paid'
 
   return (
-    <div className="rounded-card bg-forest px-6 py-6 text-white sm:px-8">
+    <div className="rounded-card bg-brand px-6 py-6 text-white sm:px-8">
       <div className="flex items-start gap-4">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/15">
           <Icon name="check" className="size-5" strokeWidth={2.5} />
@@ -217,7 +217,7 @@ export default function OrderDetailPage() {
                 </div>
                 <div className="min-w-0 flex-1 text-sm">
                   {item.isGift ? (
-                    <span className="mr-2 inline-block rounded-full bg-forest px-2 py-0.5 align-middle text-[11px] font-semibold uppercase tracking-wide text-white">
+                    <span className="mr-2 inline-block rounded-full bg-brand px-2 py-0.5 align-middle text-[11px] font-semibold uppercase tracking-wide text-white">
                       Free gift
                     </span>
                   ) : null}

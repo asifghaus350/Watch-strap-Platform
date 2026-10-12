@@ -116,7 +116,7 @@ function PaymentSplit({ rows, revenue }) {
               </span>
             </div>
             <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-sand" aria-hidden="true">
-              <div className="h-full rounded-full bg-forest" style={{ width: `${share}%` }} />
+              <div className="h-full rounded-full bg-brand" style={{ width: `${share}%` }} />
             </div>
             <p className="mt-1 text-xs text-muted">{pluralize(row.orders, 'order')}</p>
           </li>

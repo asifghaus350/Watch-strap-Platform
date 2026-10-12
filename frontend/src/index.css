@@ -23,11 +23,75 @@
 
   --color-forest: #22362c;
   --color-forest-soft: #e3ebe5;
+  /* Deep green panels (announcement bar, banners): dark in both themes, white text on top. */
+  --color-brand: #22362c;
 
   --color-sale: #b3261e;
   --color-success: #2e6b3f;
 
   --radius-card: 0.75rem;
+}
+
+/* `dark:` utilities follow the chosen theme, not only the system setting. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Dark theme: the same tokens, re-pointed. Text colours get lighter so they
+ * stay readable on dark surfaces; `brand` stays a deep green behind white text.
+ * Chosen in the header (theme toggle) or from the system setting; the
+ * inline script in index.html sets data-theme before the first paint.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-paper: #141311;
+  --color-surface: #1d1b18;
+  --color-sand: #29251f;
+  --color-line: #3a342c;
+
+  --color-ink: #f2ede5;
+  --color-ink-soft: #cdc5b8;
+  --color-muted: #9b9184;
+
+  --color-cognac: #c27c47;
+  --color-cognac-dark: #e0a06c;
+  --color-cognac-soft: #3a2a1d;
+
+  --color-forest: #8cc4a2;
+  --color-forest-soft: #1c2b23;
+  --color-brand: #24402f;
+
+  --color-sale: #e5574e;
+  --color-success: #73c08a;
+}
+
+/*
+ * Parts that are dark in both themes (footer, admin sidebar, compare bar,
+ * and every deep green `bg-brand` panel) keep the light theme's tokens, so
+ * their background and the "paper", "sand" or "forest-soft" text on it look
+ * the same in dark mode.
+ */
+.theme-fixed,
+:root[data-theme="dark"] .bg-brand {
+  --color-paper: #faf7f2;
+  --color-surface: #ffffff;
+  --color-sand: #efe8dc;
+  --color-line: #e2d9ca;
+  --color-ink: #1d1b18;
+  --color-ink-soft: #4a453e;
+  --color-muted: #7a7166;
+  --color-cognac: #9c5a2e;
+  --color-cognac-dark: #7c4521;
+  --color-cognac-soft: #f4e7dc;
+  --color-forest: #22362c;
+  --color-forest-soft: #e3ebe5;
+  --color-sale: #b3261e;
+  --color-success: #2e6b3f;
+}
+
+:root[data-theme="dark"] .theme-fixed {
+  /* Dark panels a touch darker than the dark page, so they still stand out. */
+  --color-ink: #0c0b0a;
 }
 
 @layer base {

@@ -213,7 +213,7 @@ function SmartwatchBrands({ title, eyebrow }) {
           <Link
             key={brand._id}
             to={`/watches/${brand.slug}`}
-            className="group flex items-center justify-between rounded-card bg-forest px-5 py-6 text-white transition hover:bg-forest/90"
+            className="group flex items-center justify-between rounded-card bg-brand px-5 py-6 text-white transition hover:bg-brand/90"
           >
             <span className="font-display text-xl">{brand.name}</span>
             <Icon name="arrowRight" className="size-5 transition group-hover:translate-x-1" />
@@ -285,7 +285,7 @@ function CustomerReviews({ title, eyebrow }) {
 /** Newsletter sign-up. */
 function Newsletter({ title, eyebrow }) {
   return (
-    <section className="bg-forest text-white">
+    <section className="bg-brand text-white">
       <div className="container-page grid gap-8 py-14 lg:grid-cols-2 lg:items-center">
         <div>
           {eyebrow ? <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-forest-soft">{eyebrow}</p> : null}

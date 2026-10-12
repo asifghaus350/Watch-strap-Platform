@@ -95,7 +95,7 @@ export function Badge({ tone = 'neutral', children }) {
   const tones = {
     neutral: 'bg-surface/90 text-ink',
     sale: 'bg-sale text-white',
-    new: 'bg-forest text-white',
+    new: 'bg-brand text-white',
     muted: 'bg-sand text-ink-soft',
     info: 'bg-cognac-soft text-cognac-dark',
   }

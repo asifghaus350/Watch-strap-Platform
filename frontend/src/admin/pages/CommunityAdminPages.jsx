@@ -412,7 +412,7 @@ export function SupportRequestAdminPage() {
             {data.messages.map((item) => (
               <li
                 key={item._id}
-                className={`max-w-[90%] rounded-card p-4 text-sm ${item.from === 'staff' ? 'ml-auto bg-forest text-white' : 'border border-line bg-surface'}`}
+                className={`max-w-[90%] rounded-card p-4 text-sm ${item.from === 'staff' ? 'ml-auto bg-brand text-white' : 'border border-line bg-surface'}`}
               >
                 <p className={`text-xs font-medium ${item.from === 'staff' ? 'text-white/70' : 'text-cognac'}`}>
                   {item.from === 'staff' ? (item.authorId?.name ?? 'Staff') : data.name} · {formatDateTime(item.createdAt)}

@@ -129,7 +129,7 @@ export function MyRequestPage() {
         {data.messages.map((item) => (
           <li
             key={item._id}
-            className={`max-w-[85%] rounded-card p-4 text-sm ${item.from === 'staff' ? 'border border-line bg-surface' : 'ml-auto bg-forest text-white'}`}
+            className={`max-w-[85%] rounded-card p-4 text-sm ${item.from === 'staff' ? 'border border-line bg-surface' : 'ml-auto bg-brand text-white'}`}
           >
             <p className={`text-xs font-medium ${item.from === 'staff' ? 'text-cognac' : 'text-white/70'}`}>
               {item.from === 'staff' ? `${storeName} team` : 'You'} · {formatDateTime(item.createdAt)}
