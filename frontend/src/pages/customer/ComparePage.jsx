@@ -97,7 +97,8 @@ export default function ComparePage() {
 
   if (!items.length) {
     return (
-      <div className="container-page py-16">
+      <div className="container-page py-10">
+        <h1 className="mb-6 text-3xl sm:text-4xl">Compare straps</h1>
         <EmptyState
           title="Nothing to compare yet"
           text={`Tap "Compare" on up to ${MAX_COMPARE} straps in the shop to see them side by side.`}

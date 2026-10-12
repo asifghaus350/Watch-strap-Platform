@@ -202,7 +202,10 @@ function SetDetail({ bundle }) {
       Object.fromEntries(
         bundle.products.map((product) => {
           const now = current[product._id]
-          return [product._id, pickVariant(product.variants, { colorId: colorOf(now)?._id, size }, 'size') || now]
+          const same = pickVariant(product.variants, { colorId: colorOf(now)?._id, size }, 'size')
+          // Keep the colour when it is in stock in that size; otherwise another colour that is.
+          const inStock = same?.stock > 0 ? same : product.variants.find((variant) => sizeOf(variant) === size && variant.stock > 0)
+          return [product._id, inStock || same || now]
         }),
       ),
     )

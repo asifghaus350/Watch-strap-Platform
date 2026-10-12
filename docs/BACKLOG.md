@@ -73,7 +73,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
   - `sitemap.xml` and `robots.txt`;
   - scheduled blog posts;
   - images inside the text.
-- [ ] **C41. Smaller storefront bundle:** the main JavaScript file is 545 kB (160 kB gzipped); load rarely used pages (account, content, community) lazily like the admin panel.
+- [ ] **C41. Smaller storefront bundle:** the main JavaScript file is 600 kB (174 kB gzipped) after M9; load rarely used pages (account, content, community) lazily like the admin panel.
 - [ ] **C38. Testing:**
   - move the browser (Playwright) journeys into the repo and run them in GitHub CI;
   - run an accessibility audit (axe) and a performance check (Lighthouse).

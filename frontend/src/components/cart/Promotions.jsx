@@ -1,5 +1,5 @@
 import Icon from '../common/Icon'
-import { formatPrice } from '../../utils/format'
+import { formatPrice, offerTitle } from '../../utils/format'
 
 /** Summary rows for the offers that apply, under the subtotal. */
 export function PromotionRows({ summary }) {
@@ -11,7 +11,7 @@ export function PromotionRows({ summary }) {
       <dt className="min-w-0">
         <span className="flex items-start gap-1.5">
           <Icon name="tag" className="mt-0.5 size-4 shrink-0" />
-          <span>{promotion.title}</span>
+          <span>{offerTitle(promotion)}</span>
         </span>
       </dt>
       <dd className="shrink-0">

@@ -74,6 +74,15 @@ describe('back in stock', () => {
   })
 })
 
+it('shows when the alerts cannot be loaded, with a retry', async () => {
+  stockAlertApi.mine.mockRejectedValue(new ApiError('Server error', 500))
+  renderWithProviders(<MyStockAlerts />)
+
+  expect(await screen.findByRole('heading', { name: 'Back-in-stock alerts' })).toBeInTheDocument()
+  expect(await screen.findByText('Server error')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+})
+
 describe('compare straps', () => {
   it('picks straps from cards, up to four, and shows the compare bar', async () => {
     const user = userEvent.setup()
@@ -147,6 +156,7 @@ describe('compare straps', () => {
 
   it('explains an empty comparison', () => {
     renderWithProviders(<ComparePage />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Compare straps' })).toBeInTheDocument()
     expect(screen.getByText('Nothing to compare yet')).toBeInTheDocument()
   })
 })

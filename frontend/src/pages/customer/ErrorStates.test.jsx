@@ -22,6 +22,8 @@ vi.mock('../../api/endpoints', () => ({
   compatibilityApi: { search: vi.fn() },
   orderApi: { list: vi.fn() },
   wishlistApi: { get: vi.fn(), add: vi.fn(), remove: vi.fn() },
+  // The wishlist also lists back-in-stock alerts (none here).
+  stockAlertApi: { mine: vi.fn(() => Promise.resolve({ success: true, data: [] })), cancel: vi.fn() },
   addressApi: { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), setDefault: vi.fn() },
 }))
 

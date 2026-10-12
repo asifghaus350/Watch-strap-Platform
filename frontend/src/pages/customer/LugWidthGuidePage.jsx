@@ -72,6 +72,8 @@ function ShopSize({ size, widths }) {
     staleTime: 5 * 60 * 1000,
   })
 
+  // Until the sizes we sell have loaded, say nothing about stock.
+  if (!widths.length) return null
   if (!width) return <p className="text-sm text-ink-soft">We do not make {size} mm straps yet.</p>
   return (
     <Button to={`/shop?lugWidth=${width.label}`}>
@@ -112,7 +114,7 @@ function MeasurementAdvice({ widths, onSize }) {
               {advice.certain ? `Your lug width is ${advice.size} mm.` : `Between ${advice.between[0]} and ${advice.between[1]} mm: most likely ${advice.size} mm.`}
             </p>
             {!advice.certain ? <p className="text-ink-soft">Most watches use even sizes. Measure once more, from the inside of one lug to the inside of the other.</p> : null}
-            {!advice.stocked ? (
+            {!advice.stocked && values.length ? (
               <p className="text-ink-soft">
                 We do not make {advice.size} mm straps yet.
                 {advice.larger ? ` A soft ${advice.larger} mm leather strap often squeezes in.` : ''}

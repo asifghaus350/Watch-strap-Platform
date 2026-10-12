@@ -92,6 +92,18 @@ describe('strap sets', () => {
     ])
   })
 
+  it('picks another colour in stock when one size for all would hit a sold-out colour', async () => {
+    const user = userEvent.setup()
+    const grey = { ...variant('r22g', 259900, 'grey', '22mm'), colorId: { _id: 'grey', name: 'Grey', hexCode: '#888888' } }
+    bundleApi.bySlug.mockReturnValue(envelope({ ...detail, products: [detail.products[0], { ...detail.products[1], variants: [...detail.products[1].variants, grey] }] }))
+    renderWithProviders(<BundlePage />, { url: '/sets/desk-to-weekend', path: '/sets/:slug' })
+
+    await user.click(await screen.findByRole('button', { name: '22mm' }))
+    expect(screen.getByRole('button', { name: 'Regatta Sailcloth: Grey' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Regatta Sailcloth: 22mm' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Add the set to cart' })).toBeEnabled()
+  })
+
   it('adds the set to a signed-in cart in one request and shows a refusal', async () => {
     const user = userEvent.setup()
     localStorage.setItem('ws_token', 'jwt')

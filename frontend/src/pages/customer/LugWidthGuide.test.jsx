@@ -78,6 +78,17 @@ describe('LugWidthGuidePage', () => {
     expect(screen.getByText(/That does not look like a lug width/)).toBeInTheDocument()
   })
 
+  it('says nothing about stock while the sizes we sell cannot be loaded', async () => {
+    const user = userEvent.setup()
+    catalogApi.lugWidths.mockRejectedValue(new Error('Server error'))
+    renderWithProviders(<LugWidthGuidePage />)
+
+    await user.type(screen.getByLabelText('Your measurement (mm)'), '19')
+    expect(screen.getByText('Your lug width is 19 mm.')).toBeInTheDocument()
+    expect(screen.queryByText(/We do not make/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Shop/ })).not.toBeInTheDocument()
+  })
+
   it('sets the screen ruler with a card and remembers it', async () => {
     const user = userEvent.setup()
     renderWithProviders(<LugWidthGuidePage />)

@@ -255,7 +255,7 @@ export default function OrderDetailPage() {
               {(order.promotions ?? [])
                 .filter((promotion) => promotion.discount > 0)
                 .map((promotion) => (
-                  <Row key={promotion.promotionId} label={`Offer: ${promotion.title}`}>
+                  <Row key={promotion.promotionId} label={`${promotion.type === 'set' ? 'Set' : 'Offer'}: ${promotion.title}`}>
                     −{formatPrice(promotion.discount)}
                   </Row>
                 ))}

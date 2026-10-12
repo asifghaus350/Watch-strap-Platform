@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { countActiveFilters, readFilters, updateFilters } from './filters'
-import { formatPrice, pluralize } from './format'
+import { formatPrice, offerTitle, pluralize } from './format'
 import { initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from './variants'
 import { validateLogin, validateRegister } from './validators'
 
@@ -16,6 +16,13 @@ describe('formatPrice', () => {
   it('pluralizes', () => {
     expect(pluralize(1, 'review')).toBe('1 review')
     expect(pluralize(3, 'review')).toBe('3 reviews')
+  })
+})
+
+describe('offerTitle', () => {
+  it('names a strap set as a set and leaves other offers as they are', () => {
+    expect(offerTitle({ type: 'set', title: 'Desk to Weekend' })).toBe('Set: Desk to Weekend')
+    expect(offerTitle({ type: 'second_item_discount', title: 'Second strap 20% off' })).toBe('Second strap 20% off')
   })
 })
 
