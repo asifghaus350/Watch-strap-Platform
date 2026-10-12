@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 
 import { fillAnnouncement, useSettings } from '../../hooks/useSettings'
 import { useAuth } from '../../context/AuthContext'
@@ -10,6 +10,7 @@ import AuthModal from '../auth/AuthModal'
 import Icon from '../common/Icon'
 import MegaMenu from './MegaMenu'
 import MobileMenu from './MobileMenu'
+import SearchBox from './SearchBox'
 
 function AnnouncementBar() {
   const settings = useSettings()
@@ -29,35 +30,6 @@ function AnnouncementBar() {
   )
 }
 
-function SearchForm({ id, className = '' }) {
-  const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const [term, setTerm] = useState(searchParams.get('search') || '')
-
-  const submit = (event) => {
-    event.preventDefault()
-    const query = term.trim()
-    navigate(query ? `/shop?search=${encodeURIComponent(query)}` : '/shop')
-  }
-
-  return (
-    <form role="search" onSubmit={submit} className={`relative ${className}`}>
-      <label htmlFor={id} className="sr-only">
-        Search straps
-      </label>
-      <input
-        id={id}
-        type="search"
-        value={term}
-        onChange={(event) => setTerm(event.target.value)}
-        placeholder="Search leather, 20mm, Apple Watch…"
-        className="h-11 w-full rounded-full border border-line bg-paper pl-11 pr-4 text-sm placeholder:text-muted focus:border-ink focus:outline-none"
-      />
-      <Icon name="search" className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted" />
-    </form>
-  )
-}
-
 const GUEST_LINKS = [
   ['Track my order', '/account/orders'],
   ['Wishlist', '/account/wishlist'],
@@ -69,6 +41,7 @@ const ACCOUNT_LINKS = [
   ['My account', '/account'],
   ['My orders', '/account/orders'],
   ['Wishlist', '/account/wishlist'],
+  ['My watches', '/account/watches'],
   ['Addresses', '/account/addresses'],
   ['My requests', '/account/support'],
   ['Profile', '/account/profile'],
@@ -220,7 +193,7 @@ export default function Header() {
           {storeName}
         </Link>
 
-        <SearchForm id="site-search" className="hidden flex-1 md:block lg:max-w-xl" />
+        <SearchBox id="site-search" className="hidden flex-1 md:block lg:max-w-xl" />
 
         <div className="ml-auto flex items-center gap-1">
           <Link
@@ -236,7 +209,7 @@ export default function Header() {
       </div>
 
       <div className="container-page pb-3 md:hidden">
-        <SearchForm id="site-search-mobile" />
+        <SearchBox id="site-search-mobile" />
       </div>
 
       <MegaMenu sections={sections} />

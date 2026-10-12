@@ -76,6 +76,21 @@ export const productApi = {
   variantFits: (variantId) => request({ url: `/product-variants/${variantId}/compatibility` }),
 }
 
+export const myWatchesApi = {
+  list: () => request({ url: '/my-watches' }),
+  /** { nickname?, brand?, series?, model?, size?, lugWidth? } */
+  add: (body) => request({ method: 'post', url: '/my-watches', data: body }),
+  rename: (id, nickname) => request({ method: 'patch', url: `/my-watches/${id}`, data: { nickname } }),
+  remove: (id) => request({ method: 'delete', url: `/my-watches/${id}` }),
+  /** Does this variant fit each saved watch? [{ watch, fits: true | false | null }] */
+  fits: (variantId) => request({ url: '/my-watches/fits', params: { variantId } }),
+}
+
+export const searchApi = {
+  /** { products, watches, categories, lugWidths } for the search box. */
+  suggest: (q, signal) => request({ url: '/search/suggest', params: { q }, signal }),
+}
+
 export const watchApi = {
   brands: () => request({ url: '/watch-brands' }),
   series: (brandId) => request({ url: `/watch-brands/${brandId}/series` }),

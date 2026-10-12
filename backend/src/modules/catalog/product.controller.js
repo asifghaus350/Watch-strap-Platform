@@ -27,6 +27,8 @@ const readListParams = (req) => {
   if (req.query.maxPrice !== undefined) params.maxPrice = rupeesToPaise(req.query.maxPrice);
   if (req.query.minRating !== undefined) params.minRating = Number(req.query.minRating);
 
+  if (typeof req.query.ids === "string") params.ids = [...new Set(req.query.ids.split(",").filter(Boolean))];
+
   params.includeInactive = wantsInactive(req);
   params.page = Number(req.query.page) || 1;
   params.limit = Number(req.query.limit) || 10;

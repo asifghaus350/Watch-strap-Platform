@@ -33,7 +33,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Run the store without code changes.** Admins set the store name, contact details, delivery charges, the announcement bar and the new-arrival window, and choose the order, visibility and headings of the homepage sections. Checkout prices delivery from these settings.
 - **Activity log.** Every change an admin makes is recorded in plain words, for example "Moved order WS-261005-0001 to shipped" or "Changed stock of HFL-20-TAN by +25 (Supplier delivery)". The log stores the names of changed fields, never their values, so passwords cannot end up in it.
 - **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
-- **Tested.** 453 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 209 frontend tests; and a 197-request Postman collection covers the same API.
+- **Tested.** 460 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 220 frontend tests; and a 204-request Postman collection covers the same API.
 
 ## 📸 Screenshots
 
@@ -244,7 +244,7 @@ Sign in as the admin and you land on **http://localhost:5173/admin** (staff also
 ### Postman
 
 Import the collection [`docs/postman/Watch-Strap-Platform.postman_collection.json`](docs/postman/Watch-Strap-Platform.postman_collection.json) and the environment [`Watch-Strap-Platform.postman_environment.json`](docs/postman/Watch-Strap-Platform.postman_environment.json), then pick the **Watch Strap Platform (local)** environment.
-- It has one folder per module (22 folders, 197 requests).
+- It has one folder per module (23 folders, 204 requests).
 - Every request has a saved example response.
 - Run **Auth → Login as admin** and **Login as customer** first. Tokens and ids are saved into collection variables automatically, so the folders can be run top to bottom.
 - The environment only sets `baseUrl`. Change it there if your API is not on port 5000.
@@ -316,6 +316,7 @@ Base URL: `/api`. Write routes marked **admin** need an admin JWT (`Authorizatio
 | Uploads | `POST /uploads` (admin; multipart field `images`: 1–10 jpg/png/webp files, 5 MB each) · `POST /uploads/avatar` (signed in, one photo) |
 | Exports (admin, CSV) | `GET /admin/exports/customers` · `GET /admin/exports/inventory` · `GET /admin/exports/subscribers` · `GET /admin/exports/promotion-usage` (each with its screen's filters; every download is in the activity log) |
 | Newsletter | `POST /newsletter/subscribe` · `POST /newsletter/unsubscribe` (public) · `GET /newsletter/subscribers` · `PATCH /newsletter/subscribers/:id/status` (admin) |
+| Search and My Watches | `GET /search/suggest?q=` (public) · `GET /products?ids=` (recently viewed) · `GET /my-watches` · `POST /my-watches` · `PATCH /my-watches/:id` · `DELETE /my-watches/:id` · `GET /my-watches/fits?variantId=` (customer) |
 | Gallery | `GET /gallery` (public, approved) · `POST /uploads/gallery` · `POST /gallery` · `GET /gallery/mine` · `GET /gallery/my-straps` · `DELETE /gallery/:id` (customer) · `GET /gallery/manage` · `PATCH /gallery/:id/status` (admin) |
 | Support | `POST /support` (contact form, guests too) · `GET /support/mine` · `GET /support/mine/:id` · `POST /support/mine/:id/replies` (customer) · `GET /support` · `GET /support/:id` · `POST /support/:id/replies` · `PATCH /support/:id/status` (admin) |
 | Addresses (customer) | `GET /addresses` · `POST` · `GET /:id` · `PUT /:id` · `PATCH /:id/default` · `DELETE /:id` |
@@ -405,7 +406,7 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 | [API reference](docs/API.md) | Every endpoint with its access, parameters, limits and errors |
 | [Database notes](docs/DATABASE.md) | Collections, fields, relationships and indexes |
 | [QA report](docs/QA_REPORT.md) | The acceptance checklist, how each item was tested, and bugs fixed |
-| [Postman collection](docs/postman/) | 197 requests in 22 folders, with an environment and example responses |
+| [Postman collection](docs/postman/) | 204 requests in 23 folders, with an environment and example responses |
 
 ## 👤 Author
 

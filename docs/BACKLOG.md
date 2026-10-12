@@ -29,12 +29,12 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 - [x] B15. Mobile OTP sign-in. Done 2026-10-08 (account menu, sign-in box, mobile tab on /login). Still needed before launch: an SMS provider and DLT registration (see D items).
 
 ### M9: Shopping
-- [ ] B16. My Watches: customers save their watches; Find My Strap in one click.
+- [x] B16. My Watches: customers save their watches; Find My Strap in one click. Done 2026-10-12 (M9 Part 1), with "does it fit my watches?" on product pages.
 - [ ] B17. Interactive lug width guide.
-- [ ] B18. Recently viewed.
+- [x] B18. Recently viewed. Done 2026-10-12 (M9 Part 1): product page and My account, kept in the browser.
 - [ ] B19. Back-in-stock alerts.
 - [ ] B20. Compare straps.
-- [ ] B21. Search suggestions while typing.
+- [x] B21. Search suggestions while typing. Done 2026-10-12 (M9 Part 1): watches, lug widths, strap types and straps, with keyboard support.
 - [ ] B22. Bundles.
 
 ### M10: Launch

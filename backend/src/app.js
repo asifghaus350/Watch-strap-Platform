@@ -34,6 +34,8 @@ const reviewRoutes = require("./modules/reviews/review.routes");
 const newsletterRoutes = require("./modules/newsletter/newsletter.routes");
 const galleryRoutes = require("./modules/gallery/gallery.routes");
 const supportRoutes = require("./modules/support/support.routes");
+const myWatchesRoutes = require("./modules/myWatches/myWatches.routes");
+const searchRoutes = require("./modules/search/search.routes");
 const settingsRoutes = require("./modules/settings/settings.routes");
 const promotionRoutes = require("./modules/promotions/promotion.routes");
 const contentRoutes = require("./modules/content/content.routes");
@@ -117,6 +119,8 @@ app.use("/api/reviews", reviewRoutes);
 app.use("/api/newsletter", newsletterRoutes);
 app.use("/api/gallery", galleryRoutes);
 app.use("/api/support", supportRoutes);
+app.use("/api/my-watches", myWatchesRoutes);
+app.use("/api/search", searchRoutes);
 
 // Content: pages, blog and FAQ
 app.use("/api/pages", contentRoutes.pages);

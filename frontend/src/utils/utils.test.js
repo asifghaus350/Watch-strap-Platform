@@ -82,3 +82,14 @@ describe('form validation', () => {
     })
   })
 })
+
+describe('watchLabel', () => {
+  it('joins brand, series, model and size without repeating words', async () => {
+    const { watchLabel } = await import('./watchLabel')
+    expect(watchLabel({ brand: 'Apple', series: 'Apple Watch Series 9', model: 'Series 9', size: '45mm' })).toBe('Apple Watch Series 9 45mm')
+    expect(watchLabel({ brand: 'Apple', series: 'Apple Watch SE', model: 'SE (2nd gen)' })).toBe('Apple Watch SE (2nd gen)')
+    expect(watchLabel({ brand: 'Samsung', series: 'Galaxy Watch', model: 'Galaxy Watch6 Classic' })).toBe('Samsung Galaxy Watch6 Classic')
+    expect(watchLabel({ brand: 'Seiko', series: 'Presage', model: 'Cocktail Time', size: '40.5mm' })).toBe('Seiko Presage Cocktail Time 40.5mm')
+    expect(watchLabel({ brand: 'Seiko' })).toBe('Seiko')
+  })
+})

@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router-dom'
 
 import { SortSelect } from '../../components/catalog/ListingToolbar'
 import WatchPicker, { ChoicesError } from '../../components/compatibility/WatchPicker'
+import YourWatches from '../../components/watches/YourWatches'
 import Icon from '../../components/common/Icon'
 import Pagination from '../../components/common/Pagination'
 import { Button, EmptyState, ErrorState } from '../../components/common/ui'
@@ -175,6 +176,8 @@ export default function FindMyStrapPage() {
         <h1 className="mt-2 text-3xl sm:text-4xl">Straps that fit your watch</h1>
         <p className="mt-3 text-ink-soft">Tell us your watch and we will only show straps that fit it.</p>
       </div>
+
+      <YourWatches selection={filters} canSave={ready} />
 
       <div className="mt-8 inline-flex rounded-full bg-sand p-1" role="tablist" aria-label="Search by">
         {[

@@ -380,8 +380,40 @@ const getVariantCompatibility = async (variantId) => {
   };
 };
 
+/**
+ * Does one variant fit one watch? The same rules as Find My Strap:
+ * smartwatch brands by explicit mapping, other watches by lug width.
+ *
+ * @param {{ lugWidthId, fitting }} variant
+ * @param {{ brand?, series?, model?, size? }} watch resolved documents
+ * @param {string} [lugWidthInput] a lug width the customer gave, e.g. "20mm"
+ * @returns {Promise<boolean | null>} null when the lug width is not known
+ */
+const variantFitsWatch = async (variant, watch, lugWidthInput) => {
+  const mode = watch.brand ? watch.brand.compatibilityMode : "lugWidth";
+
+  if (mode === "lugWidth") {
+    let width;
+    try {
+      width = await resolveLugWidthForWatch(watch, lugWidthInput);
+    } catch {
+      return null;
+    }
+    return variant.fitting === "standard" && String(variant.lugWidthId) === String(width._id);
+  }
+
+  const query = { watchBrandId: watch.brand._id, isActive: true, variantId: variant._id };
+  if (watch.series) query.watchSeriesId = { $in: [watch.series._id, null] };
+  if (watch.model) query.watchModelId = { $in: [watch.model._id, null] };
+  if (watch.size) query.watchSizeId = { $in: [watch.size._id, null] };
+  return Boolean(await CompatibilityMapping.exists(query));
+};
+
 module.exports = {
   SORTS,
   findStraps,
   getVariantCompatibility,
+  resolveWatch,
+  findLugWidth,
+  variantFitsWatch,
 };

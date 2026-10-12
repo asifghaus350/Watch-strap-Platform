@@ -635,6 +635,7 @@ Storefront and admin listing with search, filters, sorting and pagination.
 | Name | In | Type | Notes |
 |---|---|---|---|
 | search | query | string | 1 to 100 characters, case-insensitive. Matches the product name or short description, a variant SKU, or the name of a category, collection, material or colour |
+| ids | query | string | Up to 24 product ids, comma-separated: only those products (used by "Recently viewed"; the order is the API's, the storefront re-orders) |
 | category | query | slug | Unknown or inactive slug → `404 Category not found` |
 | collection | query | slug | Unknown slug → `404` |
 | material | query | slug | Variant-level filter. Unknown slug → `404` |
@@ -2441,6 +2442,37 @@ The store's own settings live in one document. Anything an admin has not saved y
 |---|---|
 | Any rule above, with `errors` naming the field (for example `homepageSections[0].limit`) | 400 |
 | No token / customer token | 401 / 403 |
+
+---
+
+## Search suggestions
+
+### GET /search/suggest?q=
+
+**Access:** Public. `q`: 2 to 60 characters. Answers `Cache-Control: public, max-age=60`.
+
+Suggestions for the search box while typing. Every word must appear, in any order.
+
+| Key | Contents |
+|---|---|
+| `watches` | Up to 5, general to specific: `{ kind: "brand", label, brand, smart }`, `{ kind: "series", label, brand, series }`, `{ kind: "model", label, brand, series, model }`. Matched on the full name ("presage" also finds Presage models), ignoring accents ("fenix" finds "fēnix"). Labels do not repeat words ("Apple Watch Series 9", not "Apple Apple Watch Series 9 Series 9") |
+| `lugWidths` | For a query like `20` or `20mm`: `[{ label: "20mm" }]` |
+| `categories` | Up to 3 strap types: `{ _id, name, slug }` |
+| `products` | Up to 5 active straps by name, best sellers first: `{ _id, name, slug, image, fromPrice }` |
+
+---
+
+## My Watches
+
+**Access:** Signed in (customer's own watches). Up to 10 per customer.
+
+| Route | Notes |
+|---|---|
+| `GET /my-watches` | Oldest first. Each: `{ _id, nickname, label, brand, series, model, size, lugWidth, finder, available }`. `finder` is the Find My Strap query for that watch (`{ brand, series, model, size }` or `{ lugWidth }`); `available` is false when part of the watch has been taken out of the catalogue |
+| `POST /my-watches` | `{ nickname?, brand?, series?, model?, size?, lugWidth? }`: slugs (size by label) as far down as the customer knows, or only `lugWidth` ("20mm") for a watch we do not list. Each level must belong to the one above (`404` otherwise). `201`; `409 This watch is already in My Watches`; `400` past 10 |
+| `PATCH /my-watches/:id` | `{ nickname }` (up to 60 characters) |
+| `DELETE /my-watches/:id` | Someone else's watch is `404` |
+| `GET /my-watches/fits?variantId=` | For each saved watch: `{ watch, fits }`, with `fits` true, false, or null when the lug width is not known (for example a model with several sizes and none chosen). Same rules as Find My Strap: smartwatch brands by explicit mapping, other watches by lug width and standard fitting |
 
 ---
 

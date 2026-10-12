@@ -9,6 +9,7 @@ import StoreLayout from './layouts/StoreLayout'
 import AccountOverviewPage from './pages/customer/account/AccountOverviewPage'
 import AddressesPage from './pages/customer/account/AddressesPage'
 import ProfilePage from './pages/customer/account/ProfilePage'
+import MyWatchesPage from './pages/customer/account/MyWatchesPage'
 import { MyRequestPage, MyRequestsPage } from './pages/customer/account/SupportPages'
 import { ContactPage, GalleryPage, UnsubscribePage } from './pages/customer/CommunityPages'
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/customer/EmailLinkPages'
@@ -86,6 +87,7 @@ export default function App() {
             <Route path="wishlist" element={<WishlistPage />} />
             <Route path="addresses" element={<AddressesPage />} />
             <Route path="profile" element={<ProfilePage />} />
+            <Route path="watches" element={<MyWatchesPage />} />
             <Route path="support" element={<MyRequestsPage />} />
             <Route path="support/:id" element={<MyRequestPage />} />
           </Route>

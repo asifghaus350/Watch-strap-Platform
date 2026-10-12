@@ -48,6 +48,7 @@ const VARIABLES = [
   ["galleryPhotoId", ""],
   ["supportRequestId", ""],
   ["subscriberId", ""],
+  ["savedWatchId", ""],
   ["pageId", ""],
   ["postId", ""],
   ["faqId", ""],
@@ -1001,6 +1002,38 @@ const collection = {
         statusTest: statusIs(404),
         description: "The real token is only in the email link; it is never listed by the API.",
       }),
+    ]),
+
+    folder("Shopping extras", [
+      request("Search suggestions", "GET", "/api/search/suggest", {
+        auth: "none",
+        query: [["q", "presage"]],
+        description: "While typing (2 to 60 characters): watches (brand, series, model; accents ignored), lug widths, strap types and straps. Every word must match.",
+      }),
+      request("Products by id (recently viewed)", "GET", "/api/products", {
+        auth: "none",
+        query: [["ids", "{{productId}}"], ["limit", "12"]],
+        description: "Up to 24 ids, comma-separated. The storefront keeps the ids of recently viewed straps in the browser.",
+      }),
+      request("Save a watch to My Watches", "POST", "/api/my-watches", {
+        auth: "customer",
+        body: { nickname: "Daily", brand: "seiko", series: "presage", model: "cocktail-time", size: "40.5mm" },
+        statusTest: statusIs(201, 409),
+        description: "A brand (and as far down as known) or, for a watch we do not list, just lugWidth. Up to 10 per customer; 409 if already saved.",
+        tests: [save("savedWatchId", "pm.response.json().data._id")],
+      }),
+      request("My Watches", "GET", "/api/my-watches", {
+        auth: "customer",
+        description: "Each watch with its label, lug width and the Find My Strap query (finder).",
+        tests: ['if (!pm.collectionVariables.get("savedWatchId")) { pm.collectionVariables.set("savedWatchId", pm.response.json().data[0]._id); }'],
+      }),
+      request("Does a strap fit my watches?", "GET", "/api/my-watches/fits", {
+        auth: "customer",
+        query: [["variantId", "{{variantId}}"]],
+        description: "fits: true, false, or null when the lug width is not known.",
+      }),
+      request("Rename a saved watch", "PATCH", "/api/my-watches/{{savedWatchId}}", { auth: "customer", body: { nickname: "Weekend" } }),
+      request("Remove a saved watch", "DELETE", "/api/my-watches/{{savedWatchId}}", { auth: "customer" }),
     ]),
 
     folder("Uploads (admin)", [

@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import Icon from '../../components/common/Icon'
 import QuantityStepper from '../../components/common/QuantityStepper'
 import { Badge, Button, ErrorState, Skeleton } from '../../components/common/ui'
 import FitsList from '../../components/product/FitsList'
+import RecentlyViewed from '../../components/product/RecentlyViewed'
+import MyWatchFit from '../../components/watches/MyWatchFit'
+import { rememberViewed } from '../../utils/recentlyViewed'
 import ProductReviews from '../../components/product/ProductReviews'
 import RatingStars from '../../components/product/RatingStars'
 import { useAuth } from '../../context/AuthContext'
@@ -194,6 +197,7 @@ function ProductDetail({ product }) {
   const variant = initialVariant(variants, searchParams.get('variant'))
 
   useDocumentTitle(product.name)
+  useEffect(() => rememberViewed(product._id), [product._id])
 
   const select = (changes, changed) => {
     const next = pickVariant(
@@ -331,6 +335,7 @@ function ProductDetail({ product }) {
             <div className="mt-6 space-y-4">
               <StockStatus variant={variant} />
               <PurchaseBox key={variant._id} variant={variant} product={product} />
+              <MyWatchFit variantId={variant._id} />
               <FitsList variantId={variant._id} />
             </div>
           ) : (
@@ -361,6 +366,7 @@ function ProductDetail({ product }) {
       </div>
 
       <ProductReviews productId={product._id} />
+      <RecentlyViewed excludeId={product._id} />
     </div>
   )
 }

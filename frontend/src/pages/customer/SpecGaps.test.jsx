@@ -72,7 +72,7 @@ describe('watch pages', () => {
     compatibilityApi.search.mockReturnValue(found([card('heritage', 'Heritage Leather')]))
     renderWithProviders(<WatchPage />, { url: '/watches/seiko/presage/cocktail-time', path: '/watches/:brand/:series/:model' })
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Cocktail Time straps' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Seiko Presage Cocktail Time straps' })).toBeInTheDocument()
     expect(await screen.findByText(/has 20mm lugs/)).toBeInTheDocument()
     expect(await screen.findByText('Heritage Leather')).toBeInTheDocument()
     expect(compatibilityApi.search).toHaveBeenCalledWith(

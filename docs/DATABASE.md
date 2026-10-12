@@ -749,6 +749,23 @@ The schema sets `versionKey: false` and has no timestamps.
 
 ---
 
+## SavedWatch
+
+A watch in a customer's "My Watches" (`modules/myWatches`).
+
+| Field | Type | Notes |
+|---|---|---|
+| `userId` | ObjectId → User | Required. |
+| `nickname` | String | Up to 60 characters. |
+| `brandId`, `seriesId`, `modelId`, `sizeId` | ObjectId | As far down the watch hierarchy as the customer chose; each belongs to the one above. |
+| `lugWidthId` | ObjectId → LugWidth | For a watch we do not list (then no brand). |
+
+**Indexes:** `{ userId: 1, createdAt: 1 }`. The labels shown ("Apple Watch Series 9 45mm") come from `utils/watchLabel.js`, which joins the names without repeated words.
+
+"Recently viewed" is not stored on the server: the storefront keeps up to 12 product ids in the browser (`localStorage`, cleared on sign-out).
+
+---
+
 ## Subscriber
 
 A newsletter subscriber (`modules/newsletter`).

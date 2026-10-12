@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import { onUnauthorized, tokenStorage } from '../api/client'
 import { authApi } from '../api/endpoints'
+import { clearRecent } from '../utils/recentlyViewed'
 
 const AuthContext = createContext(null)
 
@@ -21,7 +22,8 @@ export function AuthProvider({ children }) {
     setStatus('guest')
     // Drop the previous account's private data so the next visitor on this
     // browser never sees it.
-    for (const key of ['me', 'cart', 'wishlist', 'addresses', 'orders', 'order', 'checkoutQuote', 'myReviews', 'admin']) {
+    clearRecent()
+    for (const key of ['me', 'cart', 'wishlist', 'addresses', 'orders', 'order', 'checkoutQuote', 'myReviews', 'myWatches', 'myWatchFits', 'admin']) {
       queryClient.removeQueries({ queryKey: [key] })
     }
   }, [queryClient])

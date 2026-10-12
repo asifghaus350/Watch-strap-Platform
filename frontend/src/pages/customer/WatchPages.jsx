@@ -8,6 +8,7 @@ import { ProductGrid } from '../../components/product/ProductCard'
 import { useStrapSearch, useWatchBrands, useWatchModels, useWatchSeries, useWatchSizes } from '../../hooks/queries'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import NotFoundPage from './NotFoundPage'
+import { watchLabel } from '../../utils/watchLabel'
 
 const PAGE_SIZE = 12
 
@@ -184,13 +185,9 @@ export function WatchPage() {
   const sizes = useWatchSizes(model?._id)
 
   const explicit = brand?.compatibilityMode === 'explicit'
-  const heading = model
-    ? `${model.name} straps`
-    : series
-      ? `${brand.name} ${series.name} straps`
-      : brand
-        ? `${brand.name} straps`
-        : ''
+  // "Apple Watch Series 9", not "Apple Apple Watch Series 9 Series 9".
+  const watchName = brand ? watchLabel({ brand: brand.name, series: series?.name, model: model?.name }) : ''
+  const heading = watchName ? `${watchName} straps` : ''
   useDocumentTitle(heading || 'Watch straps')
 
   const levels = [brands, seriesSlug ? seriesList : null, modelSlug ? models : null].filter(Boolean)
@@ -270,7 +267,7 @@ export function WatchPage() {
       <h1 className="mt-2 text-3xl sm:text-4xl">{heading}</h1>
       <p className="mt-3 max-w-2xl text-ink-soft">
         {explicit
-          ? `Every band here is made for ${model ? model.name : series ? `${brand.name} ${series.name}` : brand.name}${size ? ` (${size.label} case)` : ''}, so it locks in without adapters.`
+          ? `Every band here is made for ${watchName}${size ? ` (${size.label} case)` : ''}, so it locks in without adapters.`
           : model && size?.lugWidthId
             ? `The ${size.label} ${model.name} has ${size.lugWidthId.label} lugs. Every strap below is ${size.lugWidthId.label} wide and fits with standard spring bars.`
             : `${brand.name} straps fit by lug width. Choose your ${series ? 'model' : 'series'} and we show the straps that fit it.`}
