@@ -25,6 +25,8 @@ import MockPaymentPage from './pages/customer/MockPaymentPage'
 import FindMyStrapPage from './pages/customer/FindMyStrapPage'
 import { WatchesIndexPage, WatchPage } from './pages/customer/WatchPages'
 import ComparePage from './pages/customer/ComparePage'
+import { BundlePage, BundlesPage } from './pages/customer/BundlePages'
+import LugWidthGuidePage from './pages/customer/LugWidthGuidePage'
 import HomePage from './pages/customer/HomePage'
 import NotFoundPage from './pages/customer/NotFoundPage'
 import ProductPage from './pages/customer/ProductPage'
@@ -59,6 +61,9 @@ export default function App() {
         <Route path="shop" element={<ShopPage />} />
         <Route path="products/:slug" element={<ProductPage />} />
         <Route path="find-my-strap" element={<FindMyStrapPage />} />
+        <Route path="lug-width-guide" element={<LugWidthGuidePage />} />
+        <Route path="sets" element={<BundlesPage />} />
+        <Route path="sets/:slug" element={<BundlePage />} />
         <Route path="watches" element={<WatchesIndexPage />} />
         <Route path="watches/:brand" element={<WatchPage />} />
         <Route path="watches/:brand/:series" element={<WatchPage />} />

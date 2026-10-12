@@ -27,6 +27,7 @@ const { nextOrderNumber } = require("../src/modules/orders/orderNumber");
 const reviewService = require("../src/modules/reviews/review.service");
 const Review = require("../src/models/Review");
 const Promotion = require("../src/models/Promotion");
+const Bundle = require("../src/models/Bundle");
 const CmsPage = require("../src/models/CmsPage");
 const BlogPost = require("../src/models/BlogPost");
 const Faq = require("../src/models/Faq");
@@ -424,6 +425,47 @@ const seedPromotions = async (ref) => {
   return promotions.length;
 };
 
+/**
+ * Demo sets: two straps each, priced about 15% below buying them
+ * separately (rounded down to whole hundreds of rupees).
+ */
+const seedBundles = async (users) => {
+  const admin = users.find((user) => user.role === "admin");
+  const sets = [
+    {
+      name: "Desk to Weekend",
+      slug: "desk-to-weekend",
+      description: "A full-grain leather strap for the office and a sailcloth strap for the weekend. Pick a size and colour for each.",
+      products: ["Heritage Full-Grain Leather", "Regatta Sailcloth"],
+    },
+    {
+      name: "Monsoon Duo",
+      slug: "monsoon-duo",
+      description: "Rain-ready straps: FKM rubber for the downpour and a quick-drying nylon for every day.",
+      products: ["Diver FKM Rubber", "NATO Stripe Nylon"],
+    },
+  ];
+
+  const created = [];
+  for (const [index, set] of sets.entries()) {
+    const products = await Promise.all(set.products.map((name) => Product.findOne({ name }).select("minPrice").lean()));
+    if (products.some((product) => !product?.minPrice)) continue;
+    const separately = products.reduce((sum, product) => sum + product.minPrice, 0);
+    created.push(
+      await Bundle.create({
+        name: set.name,
+        slug: set.slug,
+        description: set.description,
+        productIds: products.map((product) => product._id),
+        price: Math.floor((separately * 0.85) / 10000) * 10000,
+        sortOrder: index,
+        createdBy: admin._id,
+      })
+    );
+  }
+  return created.length;
+};
+
 /** Published demo pages, blog posts (by the admin) and FAQs. */
 const seedContent = async (users) => {
   const DAY_MS = 24 * 60 * 60 * 1000;
@@ -575,6 +617,7 @@ const seedDatabase = async () => {
   const orderCount = await seedOrders(users);
   const reviewCount = await seedReviews(users);
   const promotionCount = await seedPromotions(ref);
+  const bundleCount = await seedBundles(users);
   const contentCounts = await seedContent(users);
   const communityCounts = await seedCommunity(users);
 
@@ -585,6 +628,7 @@ const seedDatabase = async () => {
     orders: orderCount,
     reviews: reviewCount,
     promotions: promotionCount,
+    bundles: bundleCount,
     ...contentCounts,
     ...communityCounts,
     watchBrands: watch.brands.size,

@@ -749,6 +749,28 @@ The schema sets `versionKey: false` and has no timestamps.
 
 ---
 
+## Bundle
+
+A strap set (`modules/bundles`): a few straps sold together for one price.
+
+| Field | Type | Notes |
+|---|---|---|
+| `name` | String | Required, up to 80. |
+| `slug` | String | Required, unique. The page is `/sets/<slug>`. |
+| `description` | String | Up to 500. |
+| `image` | String | Optional cover; without it the storefront shows the straps' photos. |
+| `productIds` | [ObjectId → Product] | 2 to 4 different products, in display order. |
+| `price` | Number | Paise, for one strap of each product. Checked to be below their cheapest variants added up when saved. |
+| `isActive`, `startAt`, `endAt` | | Live when on and inside the dates (either can be empty). |
+| `sortOrder` | Number | Order on the sets page; also the set's priority in the promotion engine. |
+| `createdBy` | ObjectId → User | |
+
+**Indexes:** `{ isActive: 1, sortOrder: 1 }` (live sets, on every cart pricing); `{ productIds: 1 }` (sets on a product page).
+
+Orders record a set like a promotion: `promotions: [{ promotionId: <bundle id>, title, type: "set", discount }]`. The admin list counts its orders from there.
+
+---
+
 ## StockAlert
 
 "Tell me when it's back" (`modules/stockAlerts`).

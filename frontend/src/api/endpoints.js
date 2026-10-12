@@ -86,6 +86,12 @@ export const myWatchesApi = {
   fits: (variantId) => request({ url: '/my-watches/fits', params: { variantId } }),
 }
 
+/** Strap sets: a few straps for one price. */
+export const bundleApi = {
+  list: (params) => request({ url: '/bundles', params: cleanParams(params) }),
+  bySlug: (slug) => request({ url: `/bundles/slug/${encodeURIComponent(slug)}` }),
+}
+
 export const stockAlertApi = {
   /** Email me when this sold-out variant is back; email only for guests and accounts without one. */
   create: (variantId, email) => request({ method: 'post', url: '/stock-alerts', data: email ? { variantId, email } : { variantId } }),
@@ -112,6 +118,8 @@ export const compatibilityApi = {
 export const cartApi = {
   get: () => request({ url: '/cart' }),
   add: (variantId, quantity) => request({ method: 'post', url: '/cart/items', data: { variantId, quantity } }),
+  /** A set: [{ variantId, quantity }], all added or none. */
+  addMany: (items) => request({ method: 'post', url: '/cart/items/bulk', data: { items } }),
   update: (variantId, quantity) => request({ method: 'put', url: `/cart/items/${variantId}`, data: { quantity } }),
   remove: (variantId) => request({ method: 'delete', url: `/cart/items/${variantId}` }),
   clear: () => request({ method: 'delete', url: '/cart' }),
@@ -256,6 +264,15 @@ export const adminPromotionApi = {
   update: (id, body) => request({ method: 'put', url: `/promotions/${id}`, data: body }),
   setStatus: (id, isActive) => request({ method: 'patch', url: `/promotions/${id}/status`, data: { isActive } }),
   variantBySku: (sku) => request({ url: `/product-variants/sku/${encodeURIComponent(sku)}` }),
+}
+
+export const adminBundleApi = {
+  list: (params) => request({ url: '/bundles/all', params: cleanParams(params) }),
+  get: (id) => request({ url: `/bundles/${id}` }),
+  create: (body) => request({ method: 'post', url: '/bundles', data: body }),
+  update: (id, body) => request({ method: 'put', url: `/bundles/${id}`, data: body }),
+  setStatus: (id, isActive) => request({ method: 'patch', url: `/bundles/${id}/status`, data: { isActive } }),
+  remove: (id) => request({ method: 'delete', url: `/bundles/${id}` }),
 }
 
 export const contentApi = {

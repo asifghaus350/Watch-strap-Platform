@@ -29,11 +29,13 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
   - free gift.
 
   Only the best discount applies, free delivery and a gift can come on top, and a coupon works on what is left. The cart nudges customers towards offers they almost qualify for. A free gift ships as a ₹0 line that takes stock but never counts as a sale.
+- **Strap sets.** Admins put 2 to 4 straps together for one price ("Desk to Weekend": leather + sailcloth). Customers pick each strap's size and colour (or one lug width for all) and add the whole set in one click; the cart applies the set price like a promotion, so only the best discount wins.
+- **Lug width guide.** An interactive page: a diagram that follows a slider, advice for any measurement (between two sizes, or a size we do not stock), a real-size ruler on the screen once it is matched to a bank card, and a link to the straps in that size.
 - **Content.** CMS pages (about, guides, policies), a journal with topics and related posts, and a searchable FAQ, all written in the admin panel with a live preview. Pages are linked from the footer automatically, and amounts such as the free-delivery threshold are filled in from store settings, so they never go stale. The text format is rendered without raw HTML, so content cannot inject scripts.
 - **Run the store without code changes.** Admins set the store name, contact details, delivery charges, the announcement bar and the new-arrival window, and choose the order, visibility and headings of the homepage sections. Checkout prices delivery from these settings.
 - **Activity log.** Every change an admin makes is recorded in plain words, for example "Moved order WS-261005-0001 to shipped" or "Changed stock of HFL-20-TAN by +25 (Supplier delivery)". The log stores the names of changed fields, never their values, so passwords cannot end up in it.
 - **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
-- **Tested.** 466 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 226 frontend tests; and a 207-request Postman collection covers the same API.
+- **Tested.** 485 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 241 frontend tests; and a 219-request Postman collection covers the same API.
 
 ## 📸 Screenshots
 
@@ -201,7 +203,7 @@ Point `VITE_API_BASE_URL` in `frontend/.env` at another backend if yours does no
 
 ### Demo data
 
-`npm run seed` wipes the database and loads 8 watch brands (Apple, Google, Garmin, Samsung, Seiko, Casio, Titan, Fossil), 24 products with 2–6 variants each (110 in all), compatibility mappings, a saved address for each customer, 3 coupons, 5 promotions (two live, one scheduled, one off, plus a free gift over ₹4,999), 7 pages (about, guides and policies), 3 journal posts, 12 FAQs, 9 orders in different states (placed through the real checkout, so stock and the stock ledger match) and 8 verified reviews of the delivered ones (6 approved, 1 waiting for moderation, 1 rejected). Product ratings are calculated from the approved reviews, never typed in. It only runs when `NODE_ENV=development`. Watch lug widths and products are illustrative demo data, not manufacturer specifications.
+`npm run seed` wipes the database and loads 8 watch brands (Apple, Google, Garmin, Samsung, Seiko, Casio, Titan, Fossil), 24 products with 2–6 variants each (110 in all), compatibility mappings, a saved address for each customer, 3 coupons, 5 promotions (two live, one scheduled, one off, plus a free gift over ₹4,999), 2 strap sets, 7 pages (about, guides and policies), 3 journal posts, 12 FAQs, 9 orders in different states (placed through the real checkout, so stock and the stock ledger match) and 8 verified reviews of the delivered ones (6 approved, 1 waiting for moderation, 1 rejected). Product ratings are calculated from the approved reviews, never typed in. It only runs when `NODE_ENV=development`. Watch lug widths and products are illustrative demo data, not manufacturer specifications.
 
 Coupons to try at checkout: `FLAT200` (₹200 off above ₹1,499), `FESTIVE15` (15% off above ₹2,499, up to ₹500) and `WELCOME10` (10% off, once per customer; Asha has already used it).
 
@@ -224,6 +226,7 @@ Sign in as the admin and you land on **http://localhost:5173/admin** (staff also
 | Orders | Filter by status, payment, date or customer; confirm → pack → ship → deliver with notes the customer sees; cancel or mark returned (stock comes back, paid orders are refunded) |
 | Customers | Search accounts with their orders and spend; create customer or staff accounts; change names and roles; deactivate an account (signs it out everywhere). Admins cannot deactivate or demote themselves. Download the filtered list as CSV |
 | Coupons | Percentage or fixed codes with a cap, minimum order, total and per-customer limits and dates; see each code's status and use |
+| Sets | Strap sets: pick 2 to 4 straps, the set price (checked against buying them separately), an optional cover and dates; see each set's state and orders, turn it off or delete it |
 | Promotions | Automatic offers (second strap off, buy X get Y, bundle price, first order, free delivery, free gift), limited to strap types or collections, with a minimum spend, dates and priority. See each offer's state and how many orders used it, and download which orders used which offer (CSV) |
 | Reviews | Publish, reject or hide customer reviews, with a reason the customer sees; filter by status, stars or product |
 | Support requests | The contact form inbox: requests that need a reply first, filter by topic or search; reply in the conversation and mark in progress or resolved |
@@ -244,7 +247,7 @@ Sign in as the admin and you land on **http://localhost:5173/admin** (staff also
 ### Postman
 
 Import the collection [`docs/postman/Watch-Strap-Platform.postman_collection.json`](docs/postman/Watch-Strap-Platform.postman_collection.json) and the environment [`Watch-Strap-Platform.postman_environment.json`](docs/postman/Watch-Strap-Platform.postman_environment.json), then pick the **Watch Strap Platform (local)** environment.
-- It has one folder per module (23 folders, 207 requests).
+- It has one folder per module (24 folders, 219 requests).
 - Every request has a saved example response.
 - Run **Auth → Login as admin** and **Login as customer** first. Tokens and ids are saved into collection variables automatically, so the folders can be run top to bottom.
 - The environment only sets `baseUrl`. Change it there if your API is not on port 5000.
@@ -317,11 +320,12 @@ Base URL: `/api`. Write routes marked **admin** need an admin JWT (`Authorizatio
 | Exports (admin, CSV) | `GET /admin/exports/customers` · `GET /admin/exports/inventory` · `GET /admin/exports/subscribers` · `GET /admin/exports/promotion-usage` (each with its screen's filters; every download is in the activity log) |
 | Newsletter | `POST /newsletter/subscribe` · `POST /newsletter/unsubscribe` (public) · `GET /newsletter/subscribers` · `PATCH /newsletter/subscribers/:id/status` (admin) |
 | Back-in-stock alerts | `POST /stock-alerts` (guests too) · `GET /stock-alerts/mine` · `DELETE /stock-alerts/:id` (customer) |
+| Strap sets | `GET /bundles` · `GET /bundles/slug/:slug` (public) · `POST /cart/items/bulk` (customer, a whole set) · `GET /bundles/all` · `POST` · `GET /:id` · `PUT /:id` · `PATCH /:id/status` · `DELETE /:id` (admin) |
 | Search and My Watches | `GET /search/suggest?q=` (public) · `GET /products?ids=` (recently viewed) · `GET /my-watches` · `POST /my-watches` · `PATCH /my-watches/:id` · `DELETE /my-watches/:id` · `GET /my-watches/fits?variantId=` (customer) |
 | Gallery | `GET /gallery` (public, approved) · `POST /uploads/gallery` · `POST /gallery` · `GET /gallery/mine` · `GET /gallery/my-straps` · `DELETE /gallery/:id` (customer) · `GET /gallery/manage` · `PATCH /gallery/:id/status` (admin) |
 | Support | `POST /support` (contact form, guests too) · `GET /support/mine` · `GET /support/mine/:id` · `POST /support/mine/:id/replies` (customer) · `GET /support` · `GET /support/:id` · `POST /support/:id/replies` · `PATCH /support/:id/status` (admin) |
 | Addresses (customer) | `GET /addresses` · `POST` · `GET /:id` · `PUT /:id` · `PATCH /:id/default` · `DELETE /:id` |
-| Cart | `POST /cart/preview` (guest, public) · `GET /cart` · `POST /cart/items` · `PUT /cart/items/:variantId` · `DELETE /cart/items/:variantId` · `DELETE /cart` · `POST /cart/merge` |
+| Cart | `POST /cart/preview` (guest, public) · `GET /cart` · `POST /cart/items` · `POST /cart/items/bulk` · `PUT /cart/items/:variantId` · `DELETE /cart/items/:variantId` · `DELETE /cart` · `POST /cart/merge` |
 | Wishlist (customer) | `GET /wishlist` · `POST /wishlist/:productId` · `DELETE /wishlist/:productId` |
 | Promotions | `GET /promotions/live` (public) · `GET /promotions?state=&type=&search=` · `POST` · `GET /:id` · `PUT /:id` · `PATCH /:id/status` (admin) |
 | Coupons | `POST /coupons/validate` (customer) · `GET /coupons` · `POST` · `GET /:id` · `PUT /:id` · `PATCH /:id/status` (admin) |
@@ -407,7 +411,7 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 | [API reference](docs/API.md) | Every endpoint with its access, parameters, limits and errors |
 | [Database notes](docs/DATABASE.md) | Collections, fields, relationships and indexes |
 | [QA report](docs/QA_REPORT.md) | The acceptance checklist, how each item was tested, and bugs fixed |
-| [Postman collection](docs/postman/) | 207 requests in 23 folders, with an environment and example responses |
+| [Postman collection](docs/postman/) | 219 requests in 24 folders, with an environment and example responses |
 
 ## 👤 Author
 

@@ -17,6 +17,7 @@ import OrdersPage from './pages/OrdersPage'
 import ProductEditorPage from './pages/ProductEditorPage'
 import ProductsPage from './pages/ProductsPage'
 import PromotionsPage from './pages/PromotionsPage'
+import BundlesPage from './pages/BundlesPage'
 import ReportsPage from './pages/ReportsPage'
 import ReviewsPage from './pages/ReviewsPage'
 import StoreSettingsPage from './pages/StoreSettingsPage'
@@ -49,6 +50,7 @@ export default function AdminApp() {
         <Route path="customers/:id" element={<CustomerDetailPage />} />
         <Route path="coupons" element={<CouponsPage />} />
         <Route path="promotions" element={<PromotionsPage />} />
+        <Route path="sets" element={<BundlesPage />} />
         <Route path="reviews" element={<ReviewsPage />} />
         <Route path="support" element={<SupportInboxPage />} />
         <Route path="support/:id" element={<SupportRequestAdminPage />} />

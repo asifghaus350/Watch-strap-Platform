@@ -2,6 +2,7 @@ const ProductVariant = require("../../models/ProductVariant");
 const commerce = require("../../config/commerce");
 const { getShippingRules } = require("../settings/settings.service");
 const promotionService = require("../promotions/promotion.service");
+const bundleService = require("../bundles/bundle.service");
 const { evaluate } = require("../promotions/promotion.engine");
 
 /**
@@ -102,13 +103,15 @@ const buildSummary = (lines, rules, { promotions = NO_PROMOTIONS, discount = 0, 
 };
 
 /**
- * Runs the promotion engine for priced lines. Signup offers need to know
+ * Runs the promotion engine for priced lines, with the live sets as offers
+ * of type "set" next to the promotions. Signup offers need to know
  * whether a signed-in customer has ordered before; guests never get them.
  * A gift is offered only while one can be spared after the quantity of the
  * same variant already in the cart.
  */
 const applyPromotions = async (lines, byId, { userId } = {}) => {
-  const live = await promotionService.getLivePromotions();
+  const [promotions, sets] = await Promise.all([promotionService.getLivePromotions(), bundleService.getLiveSets()]);
+  const live = [...promotions, ...sets];
   const buyable = lines.filter((line) => !line.issue);
   if (!live.length || !buyable.length) return { ...NO_PROMOTIONS, gift: null };
 

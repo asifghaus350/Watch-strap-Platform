@@ -14,6 +14,11 @@ const addItem = async (req, res) => {
   sendSuccess(res, { status: 201, message: "Added to cart", data });
 };
 
+const addItems = async (req, res) => {
+  const data = await cartService.addItems(req.user.userId, req.body.items);
+  sendSuccess(res, { status: 201, message: "Added to cart", data });
+};
+
 const updateItem = async (req, res) => {
   const data = await cartService.updateItem(req.user.userId, req.params.variantId, req.body.quantity);
   sendSuccess(res, { message: "Cart updated", data });
@@ -45,6 +50,7 @@ const previewCart = async (req, res) => {
 module.exports = {
   getCart,
   addItem,
+  addItems,
   updateItem,
   removeItem,
   clearCart,

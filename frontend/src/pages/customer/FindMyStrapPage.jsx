@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { SortSelect } from '../../components/catalog/ListingToolbar'
 import WatchPicker, { ChoicesError } from '../../components/compatibility/WatchPicker'
@@ -29,7 +29,10 @@ function WidthPicker({ value, onChange }) {
     <section className="rounded-card border border-line bg-surface p-5">
       <h2 className="font-sans text-sm font-semibold">Your watch's lug width</h2>
       <p className="mt-1 text-sm text-muted">
-        The gap between the lugs, often engraved on the case back or listed in the manual.
+        The gap between the lugs, often engraved on the case back or listed in the manual.{' '}
+        <Link to="/lug-width-guide" className="font-medium text-ink underline underline-offset-4">
+          How to measure it
+        </Link>
       </p>
       {lugWidths.isError ? (
         <div className="mt-4">

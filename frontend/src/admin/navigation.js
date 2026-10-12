@@ -11,6 +11,7 @@ export const ADMIN_NAV = [
       { to: '/admin/customers', label: 'Customers', icon: 'users' },
       { to: '/admin/coupons', label: 'Coupons', icon: 'tag' },
       { to: '/admin/promotions', label: 'Promotions', icon: 'gift' },
+      { to: '/admin/sets', label: 'Sets', icon: 'layers' },
       { to: '/admin/reviews', label: 'Reviews', icon: 'sparkle' },
       { to: '/admin/reports', label: 'Reports', icon: 'chart' },
     ],

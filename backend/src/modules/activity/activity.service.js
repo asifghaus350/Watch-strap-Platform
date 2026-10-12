@@ -27,6 +27,7 @@ const RESOURCES = {
   "/api/compatibility": { type: "compatibilityMapping", noun: "compatibility mapping" },
   "/api/coupons": { type: "coupon", noun: "coupon", skip: ["/validate"] },
   "/api/promotions": { type: "promotion", noun: "promotion" },
+  "/api/bundles": { type: "bundle", noun: "set", hardDelete: true },
   "/api/pages": { type: "page", noun: "page" },
   "/api/blog": { type: "blogPost", noun: "blog post" },
   "/api/faqs": { type: "faq", noun: "question" },
@@ -130,6 +131,9 @@ const describe = async (seen) => {
     const fields = seen.changedFields ?? Object.keys(sent);
     summary = type === "settings" ? (fields.length ? "Updated store settings" : "Saved store settings (no changes)") : `Updated ${name}`;
     details = { fields };
+  } else if (seen.method === "DELETE" && resource.hardDelete) {
+    action = `${type}.delete`;
+    summary = `Deleted ${name}`;
   } else if (seen.method === "DELETE") {
     action = `${type}.deactivate`;
     summary = `Deactivated ${name}`;

@@ -50,6 +50,12 @@ const VARIABLES = [
   ["subscriberId", ""],
   ["savedWatchId", ""],
   ["stockAlertId", ""],
+  ["bundleSlug", "desk-to-weekend"],
+  ["setProduct1", ""],
+  ["setProduct2", ""],
+  ["setVariant1", ""],
+  ["setVariant2", ""],
+  ["adminBundleId", ""],
   ["pageId", ""],
   ["postId", ""],
   ["faqId", ""],
@@ -1054,6 +1060,67 @@ const collection = {
         description: "404 when the alert was already sent or removed.",
       }),
     ]),
+
+    folder(
+      "Strap sets",
+      [
+        request("Live sets", "GET", "/api/bundles", {
+          auth: "none",
+          description: "Each set with its straps, price (paise), separately (cheapest strap of each) and saving.",
+          tests: ['if (pm.response.json().data[0]) { pm.collectionVariables.set("bundleSlug", pm.response.json().data[0].slug); }'],
+        }),
+        request("Sets with a strap (product page)", "GET", "/api/bundles", {
+          auth: "none",
+          query: [["productId", "{{productId}}"]],
+        }),
+        request("One set with sizes and colours", "GET", "/api/bundles/slug/{{bundleSlug}}", {
+          auth: "none",
+          description: "products[] are full product details with their active variants, to pick a size and colour for each strap.",
+          tests: [
+            "const products = pm.response.json().data.products;",
+            "const pick = (product) => (product.variants.find((variant) => variant.stock > 0) || product.variants[0])._id;",
+            'pm.collectionVariables.set("setProduct1", products[0]._id);',
+            'pm.collectionVariables.set("setProduct2", products[1]._id);',
+            'pm.collectionVariables.set("setVariant1", pick(products[0]));',
+            'pm.collectionVariables.set("setVariant2", pick(products[1]));',
+          ],
+        }),
+        request("Add a set to the cart", "POST", "/api/cart/items/bulk", {
+          auth: "customer",
+          body: { items: [{ variantId: "{{setVariant1}}", quantity: 1 }, { variantId: "{{setVariant2}}", quantity: 1 }] },
+          statusTest: statusIs(201, 409),
+          description:
+            "All or nothing: every strap is checked first (409 names the strap that cannot be bought). The set price shows in summary.promotions with type \"set\".",
+        }),
+        request("Create set", "POST", "/api/bundles", {
+          body: {
+            name: "Postman set {{$timestamp}}",
+            slug: "postman-set-{{$timestamp}}",
+            productIds: ["{{setProduct1}}", "{{setProduct2}}"],
+            price: 100000,
+            isActive: false,
+          },
+          tests: [save("adminBundleId", "pm.response.json().data._id")],
+          description: "2 to 4 different straps; price in paise, below buying them separately. Optional: description, image, startAt, endAt, sortOrder.",
+        }),
+        request("Reject a set priced above its straps", "POST", "/api/bundles", {
+          body: { name: "Too dear", slug: "too-dear-{{$timestamp}}", productIds: ["{{setProduct1}}", "{{setProduct2}}"], price: 100000000 },
+          statusTest: statusIs(400),
+        }),
+        request("List sets (admin, with sales)", "GET", "/api/bundles/all", {
+          query: [["limit", "20"]],
+          description: "state: live, scheduled, ended or off. usage counts orders that were not cancelled.",
+        }),
+        request("Get set", "GET", "/api/bundles/{{adminBundleId}}"),
+        request("Update set (partial)", "PUT", "/api/bundles/{{adminBundleId}}", { body: { price: 90000 } }),
+        request("Turn set off", "PATCH", "/api/bundles/{{adminBundleId}}/status", { body: { isActive: false } }),
+        request("Customer cannot manage sets", "GET", "/api/bundles/all", { auth: "customer", statusTest: statusIs(403) }),
+        request("Delete set", "DELETE", "/api/bundles/{{adminBundleId}}", {
+          description: "Orders keep the set's name and saving.",
+        }),
+      ],
+      "A few straps sold together for one price. The cart applies a set like a promotion (type set): only the best discount wins."
+    ),
 
     folder("Uploads (admin)", [
       request("Upload images", "POST", "/api/uploads", {

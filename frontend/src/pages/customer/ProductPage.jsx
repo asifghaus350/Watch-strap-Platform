@@ -21,6 +21,7 @@ import { useWishlist } from '../../hooks/useWishlist'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { formatPrice } from '../../utils/format'
 import { colorOf, colorOptions, initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from '../../utils/variants'
+import { ProductSets } from './BundlePages'
 import NotFoundPage from './NotFoundPage'
 
 function Gallery({ images, name }) {
@@ -277,6 +278,7 @@ function ProductDetail({ product }) {
           ) : null}
 
           <ProductOffers product={product} />
+          <ProductSets product={product} />
 
           {product.shortDescription ? <p className="mt-5 text-ink-soft">{product.shortDescription}</p> : null}
 
@@ -310,7 +312,14 @@ function ProductDetail({ product }) {
 
           {sizes.length > 1 ? (
             <div className="mt-6">
-              <p className="text-sm font-medium">{variant?.optionLabel ? 'Size' : 'Lug width'}</p>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <p className="text-sm font-medium">{variant?.optionLabel ? 'Size' : 'Lug width'}</p>
+                {variant?.optionLabel ? null : (
+                  <Link to="/lug-width-guide" className="text-xs text-ink-soft underline underline-offset-4 hover:text-ink">
+                    Which size? Lug width guide
+                  </Link>
+                )}
+              </div>
               <div className="mt-2 flex flex-wrap gap-2">
                 {sizes.map((size) => {
                   const active = sizeOf(variant) === size

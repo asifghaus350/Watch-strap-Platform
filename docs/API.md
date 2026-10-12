@@ -1504,6 +1504,20 @@ Sets the line's quantity.
 
 Errors: `404 This strap is not in your cart`, plus the same `400` and `409` stock errors as add.
 
+### POST /cart/items/bulk
+
+**Access:** Signed in.
+
+Adds several straps at once (a strap set). Every strap is checked first, so either all of them are added or none are. Quantities add to lines already in the cart.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| items | body | array | yes | 1 to 10 `{ variantId, quantity }` (quantity 1 to 10) |
+
+**Response 201:** the priced cart.
+
+Errors: the same as `POST /cart/items`, with the strap's name in front, for example `409 Regatta Sailcloth: This strap is out of stock`. Nothing is added.
+
 ### DELETE /cart/items/:variantId
 
 **Access:** Signed in.
@@ -2391,6 +2405,32 @@ Each item adds `state` and `usage: { orders, discount }`, counted from orders th
 ### GET /promotions/:id · PUT /promotions/:id · PATCH /promotions/:id/status
 
 **Access:** Admin. `PUT` is partial, and its result is checked again as a whole. `PATCH` takes `{ isActive }`. Unknown id: 404.
+
+---
+
+## Strap sets
+
+A few straps (2 to 4 products) sold together for one price, one strap of each in any size and colour. Stored as `Bundle` (`modules/bundles`).
+
+**In the cart:** every live set runs in the promotion engine as an offer of type `set`, next to the promotions. A set applies once per complete set in the cart (one unit of each of its products; the dearest units are grouped first). It is a discount offer, so the **best discount wins** rule applies: a set never adds to another discount. The cart shows it in `summary.promotions` (`{ promotionId: <set id>, title: <set name>, type: "set", discount }`) and hints at a missing strap (`Add Regatta Sailcloth to get: Desk to Weekend`). Orders keep that entry. A set is shown and priced only while all its straps are active.
+
+| Route | Access | Notes |
+|---|---|---|
+| `GET /bundles?productId=` | Public | Live sets, or the live sets that include one product. Each: `{ _id, name, slug, description, image, price, endAt, products: [{ _id, name, slug, image, minPrice, maxPrice }], separately, saving }`. `separately` is the cheapest variant of each strap added up; `saving = separately − price` (never below 0) |
+| `GET /bundles/slug/:slug` | Public | One live set; `products` are full product details with their active variants (as `GET /products/slug/:slug`). `404 Set not found` when it is off, outside its dates, or one of its straps is hidden |
+| `GET /bundles/all?search=&state=&page=&limit=` | Admin | Every set with `state` (`live`, `scheduled`, `ended`, `off`), `products`, `separately`, `saving` and `usage: { orders, discount }` (orders that were not cancelled) |
+| `POST /bundles` | Admin | `{ name, slug, productIds: [2–4 ids], price (paise), description?, image?, isActive?, startAt?, endAt?, sortOrder? }`. `201` |
+| `GET /bundles/:id` | Admin | One set, as in the admin list |
+| `PUT /bundles/:id` | Admin | Partial update, same fields |
+| `PATCH /bundles/:id/status` | Admin | `{ isActive }` |
+| `DELETE /bundles/:id` | Admin | Deletes the set. Orders keep its name and saving |
+
+| Error | Status |
+|---|---|
+| `The set price must be below buying the straps separately (from ₹X)` | 400 |
+| `A strap can be in the set only once` · `A set needs 2 to 4 straps` · `A strap in the set was not found` · `<name> has no sizes on sale yet` | 400 |
+| `The end date must be after the start date` | 400 |
+| `Another set already uses this address` | 409 |
 
 ---
 

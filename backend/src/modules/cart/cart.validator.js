@@ -16,6 +16,13 @@ const addItemRules = [
   quantityRule(body("quantity").optional()),
 ];
 
+// POST /api/cart/items/bulk — a set: up to 10 straps at once
+const addItemsRules = [
+  body("items").isArray({ min: 1, max: 10 }).withMessage("items must be a list of 1 to 10 straps"),
+  body("items.*.variantId").isMongoId().withMessage("Each item needs a valid variantId"),
+  quantityRule(body("items.*.quantity")),
+];
+
 // PUT /api/cart/items/:variantId
 const updateItemRules = [
   variantParam,
@@ -35,6 +42,7 @@ const guestItemsRules = [
 
 module.exports = {
   addItemRules,
+  addItemsRules,
   updateItemRules,
   variantParamRules,
   guestItemsRules,

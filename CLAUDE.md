@@ -27,7 +27,7 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
     - `admin/components/` DataTable, fields, PageHeader and StatusPill.
     - `admin/hooks/useListParams` (filters kept in the URL).
   - Watch phone width (390px): content inside a `sr-only` element must not widen the page.
-- Tests: `cd backend && npm test` (466 tests) · `cd frontend && npm test && npm run lint` (226 tests). The Postman collection is built by `docs/postman/build-collection.js` (207 requests, run with newman; refresh its examples with `record-examples.js`).
+- Tests: `cd backend && npm test` (485 tests) · `cd frontend && npm test && npm run lint` (241 tests). The Postman collection is built by `docs/postman/build-collection.js` (219 requests, run with newman; refresh its examples with `record-examples.js`).
 - Demo logins after seeding: `admin@watchstrap.local / Admin@12345`, `asha@example.com / Customer@123`, `rahul@example.com / Customer@123`.
 
 ## Where the project is (2026-10-12)
@@ -49,8 +49,8 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
 | M8 Part 3: M8 QA (audit fixes: nodemailer 10, proxy-addr) and docs | Done, see `docs/QA_REPORT.md` |
 | M9 Part 1: My Watches (with "fits my watches" on product pages), recently viewed, search suggestions | Done |
 | M9 Part 2: back-in-stock alerts (emailed on restock), compare straps | Done |
-| **M9 Part 3: interactive lug width guide, bundles** | **Next** |
-| M9 Part 4: M9 QA and docs | Planned |
+| M9 Part 3: interactive lug width guide, strap sets (bundles) | Done |
+| **M9 Part 4: M9 QA and docs** | **Next** |
 | M10 launch | Planned (see README roadmap) |
 
 Everything still to build, fix or decide is listed in `docs/BACKLOG.md` (tick items there when done). Tier 1 is complete. Known gaps worth fixing during M7 are listed at the end of `docs/DATABASE.md` and in the README's "Known limitations".
@@ -75,5 +75,7 @@ Everything still to build, fix or decide is listed in `docs/BACKLOG.md` (tick it
 - Watch names: always build them with `watchLabel` (`backend/src/utils/watchLabel.js`, `frontend/src/utils/watchLabel.js`), never by joining brand + series + model, which repeats words ("Apple Apple Watch Series 9").
 - M9: My Watches (`modules/myWatches`, `SavedWatch`; fit check `variantFitsWatch` in `finder.service.js`), search suggestions (`modules/search`, matched in JS with `fold` for accents; frontend `components/layout/SearchBox.jsx`), recently viewed (`utils/recentlyViewed.js`, browser only).
 - Back-in-stock: `moveStock` (inventory.service) schedules `notifyBackInStock` when stock goes from 0 to more; it re-checks stock before emailing. Tests call `settleAlerts()` to wait for it. Compare is browser-only (`hooks/useCompare.js`, `useSyncExternalStore`).
+- Strap sets: `Bundle` model, `modules/bundles`; `getLiveSets()` turns live sets into engine offers of type `set` (pricing.js loads them next to the promotions), so a set competes with promotions and orders store it in `promotions` with the set's id. `POST /cart/items/bulk` adds a whole set (all or nothing). Storefront `/sets`, `/sets/:slug`, `ProductSets` on product pages; admin `/admin/sets`. The admin product list gives prices as `fromPrice`, not `minPrice`.
+- Lug width guide: `/lug-width-guide` (`pages/customer/LugWidthGuidePage.jsx`, helpers in `utils/lugWidth.js`; the ruler scale is kept in localStorage `ws_ruler_scale`).
 - Activity-log tests wait and clear the log first, because entries are written after the response.
 - In bash heredocs, avoid apostrophes in the text (the tool breaks on them); write a small Python script with the Write tool instead.

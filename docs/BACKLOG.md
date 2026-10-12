@@ -30,12 +30,12 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 
 ### M9: Shopping
 - [x] B16. My Watches: customers save their watches; Find My Strap in one click. Done 2026-10-12 (M9 Part 1), with "does it fit my watches?" on product pages.
-- [ ] B17. Interactive lug width guide.
+- [x] B17. Interactive lug width guide. Done 2026-10-12 (M9 Part 3): /lug-width-guide with a diagram, advice for any measurement, and a ruler set with a bank card; linked from the menu, product pages, sets and Find My Strap.
 - [x] B18. Recently viewed. Done 2026-10-12 (M9 Part 1): product page and My account, kept in the browser.
 - [x] B19. Back-in-stock alerts. Done 2026-10-12 (M9 Part 2): email once on restock, guests too; waiting counts in admin inventory.
 - [x] B20. Compare straps. Done 2026-10-12 (M9 Part 2): up to 4 straps from cards or the product page, /compare table.
 - [x] B21. Search suggestions while typing. Done 2026-10-12 (M9 Part 1): watches, lug widths, strap types and straps, with keyboard support.
-- [ ] B22. Bundles.
+- [x] B22. Bundles. Done 2026-10-12 (M9 Part 3): strap sets (2 to 4 straps for one price) at /sets, "Save with a set" on product pages, the whole set to the cart in one click, admin Sets screen; priced by the promotion engine (type set).
 
 ### M10: Launch
 - [ ] B23. Live deployment (domain, HTTPS, MongoDB Atlas).
