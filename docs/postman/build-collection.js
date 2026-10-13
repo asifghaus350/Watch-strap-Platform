@@ -602,9 +602,10 @@ const collection = {
         request("Place COD order", "POST", "/api/orders", {
           auth: "customer",
           headers: [["Idempotency-Key", "{{checkoutKey}}"]],
-          body: { addressId: "{{addressId}}", paymentMethod: "cod", notes: "Please call before delivery" },
+          body: { addressId: "{{addressId}}", paymentMethod: "cod", notes: "Please call before delivery", whatsappUpdates: true },
           tests: [save("orderId", "pm.response.json().data._id")],
-          description: "Stock is taken, the cart emptied and a pending COD payment created, all at once.",
+          description:
+            "Stock is taken, the cart emptied and a pending COD payment created, all at once. whatsappUpdates: true sends order updates on WhatsApp to the delivery phone (printed in the API terminal in development).",
         }),
         request("Retry the same checkout", "POST", "/api/orders", {
           auth: "customer",
@@ -617,6 +618,16 @@ const collection = {
         request("Order detail", "GET", "/api/orders/{{orderId}}", {
           auth: "customer",
           description: "Includes the status timeline, the payment and actions (canCancel, canPay).",
+        }),
+        request("Stop WhatsApp updates for an order", "PATCH", "/api/orders/{{orderId}}/whatsapp", {
+          auth: "customer",
+          body: { enabled: false },
+          description: "{ enabled: true } turns them back on, to the delivery phone. order.whatsappUpdates lists what was sent.",
+        }),
+        request("WhatsApp updates for new orders (profile)", "PUT", "/api/auth/profile", {
+          auth: "customer",
+          body: { whatsappUpdates: true },
+          description: "The customer's preference; it pre-ticks the box at checkout.",
         }),
         request("Cancel my order", "PATCH", "/api/orders/{{orderId}}/cancel", {
           auth: "customer",
@@ -691,6 +702,11 @@ const collection = {
           body: { status: "shipped", note: "Shipped with Delhivery, AWB 1234567890" },
         }),
         request("Mark delivered", "PATCH", "/api/orders/{{mockOrderId}}/status", { body: { status: "delivered" } }),
+        request("Send a WhatsApp update again", "POST", "/api/orders/{{mockOrderId}}/whatsapp/shipped/resend", {
+          statusTest: statusIs(200, 400, 404),
+          description:
+            "Only a failed or skipped update can be sent again (400 when it already went out or updates are off, 404 when it was never due).",
+        }),
         request("Customer reviews the delivered strap", "POST", "/api/reviews", {
           auth: "customer",
           body: {

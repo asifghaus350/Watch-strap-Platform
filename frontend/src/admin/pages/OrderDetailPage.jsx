@@ -8,7 +8,7 @@ import { Badge, Button, ErrorState, Skeleton } from '../../components/common/ui'
 import { useToast } from '../../context/ToastContext'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { formatPhone, formatPrice, pluralize } from '../../utils/format'
-import { ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS, formatDateTime } from '../../utils/orders'
+import { ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS, WHATSAPP_EVENT, WHATSAPP_STATUS, formatDateTime } from '../../utils/orders'
 import { TextAreaField } from '../components/fields'
 import { ConfirmDialog } from '../components/Modal'
 import PageHeader, { Panel } from '../components/PageHeader'
@@ -145,6 +145,54 @@ function EndOrder({ order, onChange }) {
   )
 }
 
+const STATUS_TONE = { sent: 'text-success', logged: 'text-muted', sending: 'text-muted', failed: 'text-sale', skipped: 'text-sale' }
+
+/** The WhatsApp updates of an order: where they go, each one's outcome, and "Send again". */
+function WhatsAppPanel({ order, onResend }) {
+  const [sending, setSending] = useState(null)
+  const updates = order.whatsappUpdates ?? []
+  const phone = order.whatsapp?.phone
+
+  const resend = async (event) => {
+    setSending(event)
+    try {
+      await onResend(event)
+    } finally {
+      setSending(null)
+    }
+  }
+
+  return (
+    <Panel title="WhatsApp updates">
+      <p className="text-sm text-ink-soft">{phone ? `To ${formatPhone(phone)}` : 'Off: the customer did not ask for them, or turned them off.'}</p>
+      {updates.length ? (
+        <ul className="mt-3 space-y-3 text-sm">
+          {updates.map((update) => (
+            <li key={update._id}>
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-medium">{WHATSAPP_EVENT[update.event]}</span>
+                <span className={`text-xs ${STATUS_TONE[update.status]}`}>{WHATSAPP_STATUS[update.status]}</span>
+              </div>
+              <p className="text-xs text-muted">
+                {formatDateTime(update.sentAt || update.createdAt)}
+                {update.attempts > 1 ? ` · ${update.attempts} tries` : ''}
+              </p>
+              {update.error ? <p className="mt-1 break-words text-xs text-sale">{update.error}</p> : null}
+              {phone && ['failed', 'skipped'].includes(update.status) ? (
+                <Button size="sm" variant="outline" className="mt-2" loading={sending === update.event} onClick={() => resend(update.event)}>
+                  Send again <span className="sr-only">{WHATSAPP_EVENT[update.event]}</span>
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : phone ? (
+        <p className="mt-2 text-xs text-muted">Nothing sent yet.</p>
+      ) : null}
+    </Panel>
+  )
+}
+
 function Row({ label, children }) {
   return (
     <div className="flex justify-between gap-4 py-1.5 text-sm">
@@ -164,6 +212,16 @@ export default function OrderDetailPage() {
     queryFn: () => orderApi.get(id).then((envelope) => envelope.data),
   })
   useDocumentTitle(order ? `${order.orderNumber} · Admin` : 'Order · Admin')
+
+  const resendWhatsApp = async (event) => {
+    try {
+      const { data, message } = await orderApi.resendWhatsApp(id, event)
+      queryClient.setQueryData(['admin', 'order', id], data)
+      toast.show(message)
+    } catch (err) {
+      toast.show(err.message, { tone: 'error' })
+    }
+  }
 
   const changeStatus = async (status, note) => {
     const { data, message } = await orderApi.setStatus(id, status, note || undefined)
@@ -326,6 +384,8 @@ export default function OrderDetailPage() {
               ) : null}
             </dl>
           </Panel>
+
+          <WhatsAppPanel order={order} onResend={resendWhatsApp} />
         </div>
       </div>
     </div>

@@ -41,7 +41,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 - [ ] B23. Live deployment (domain, HTTPS, MongoDB Atlas).
 - [x] B24. PWA (install on a phone). Done 2026-10-13 (M10 Part 1): manifest, icons, service worker (built files cached, API never), offline screen and strip, "Install the app" in the footer.
 - [x] B25. Dark mode. Done 2026-10-13 (M10 Part 2): header toggle and footer Theme menu (device, light, dark), no flash on load, admin included.
-- [ ] B26. Order updates on WhatsApp.
+- [x] B26. Order updates on WhatsApp. Done 2026-10-13 (M10 Part 3): opt-in at checkout and in the profile, placed/shipped/delivered/cancelled/returned templates through the WhatsApp Cloud API, once each, admin log and resend. Needs a WhatsApp Business account and approved templates before launch.
 - [x] B27. Strap-on-watch preview. Done 2026-10-13 (M10 Part 2): "On a watch" in the product gallery: colour, material texture and real lug width on a round or Apple Watch case, with case and dial choices.
 
 ## C. Fixes and improvements (technical)

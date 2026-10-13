@@ -1,6 +1,7 @@
 const express = require("express");
 
 const settingsService = require("./settings.service");
+const { canSendWhatsApp } = require("../notifications/whatsapp");
 const { updateSettingsRules } = require("./settings.validator");
 const validate = require("../../middleware/validate");
 const { adminOnly } = require("../../middleware/auth");
@@ -9,10 +10,10 @@ const { sendSuccess } = require("../../utils/response");
 const router = express.Router();
 
 // GET /api/settings — public: store name, contact, announcement bar,
-// shipping rules and homepage sections
+// shipping rules and homepage sections, plus `features` the server has set up
 router.get("/", async (req, res) => {
   const data = await settingsService.getSettings();
-  sendSuccess(res, { message: "Store settings retrieved", data });
+  sendSuccess(res, { message: "Store settings retrieved", data: { ...data, features: { whatsappUpdates: canSendWhatsApp() } } });
 });
 
 // PUT /api/settings — admin, partial. homepageSections (when sent) is the

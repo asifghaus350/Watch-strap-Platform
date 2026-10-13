@@ -10,6 +10,7 @@ import { Button } from '../../../components/common/ui'
 import { useAuth } from '../../../context/AuthContext'
 import { useToast } from '../../../context/ToastContext'
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle'
+import { useSettings } from '../../../hooks/useSettings'
 import { formatPhone } from '../../../utils/format'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -318,6 +319,36 @@ function PasswordSection({ hasPassword, onChanged }) {
   )
 }
 
+/** Pre-ticks "Send order updates on WhatsApp" at checkout. */
+function WhatsAppSection({ user, onSaved }) {
+  const settings = useSettings()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  if (!settings.features?.whatsappUpdates) return null
+
+  const change = async (whatsappUpdates) => {
+    setBusy(true)
+    try {
+      const { data } = await authApi.updateProfile({ whatsappUpdates })
+      onSaved(data.user)
+      toast.show(whatsappUpdates ? 'WhatsApp updates will be on for new orders' : 'WhatsApp updates will be off for new orders')
+    } catch (error) {
+      toast.show(error.message, { tone: 'error' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Section title="Order updates on WhatsApp" description="Messages when an order is placed, shipped and delivered, to the mobile number of its delivery address. You can also choose for each order.">
+      <label className="flex cursor-pointer items-center gap-3 text-sm">
+        <input type="checkbox" checked={Boolean(user.whatsappUpdates)} disabled={busy} onChange={(event) => change(event.target.checked)} className="size-4 accent-ink" />
+        Send me WhatsApp updates for new orders
+      </label>
+    </Section>
+  )
+}
+
 function SessionsSection() {
   const { logoutEverywhere } = useAuth()
   const navigate = useNavigate()
@@ -367,6 +398,7 @@ export default function ProfilePage() {
           profile.refetch()
         }}
       />
+      <WhatsAppSection user={user} onSaved={saved} />
       <SessionsSection />
     </div>
   )

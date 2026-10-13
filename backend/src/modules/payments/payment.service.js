@@ -4,6 +4,7 @@ const Order = require("../../models/Order");
 const Payment = require("../../models/Payment");
 const AppError = require("../../errors/AppError");
 const { runAtomic } = require("../../utils/atomic");
+const { notifyOrder } = require("../notifications/orderUpdates.service");
 
 /*
  * A simulated online payment gateway ("mockpay"). The flow mirrors a real
@@ -134,6 +135,9 @@ const verifyPayment = async (userId, { paymentId, providerOrderId, outcome }) =>
       throw new AppError("This order can no longer be paid", 400);
     }
   });
+
+  // Paid: now the order counts as placed (sent once, even if verified twice).
+  notifyOrder(payment.orderId, "placed");
 
   return paidResult(await findOwnedPayment(paymentId, { userId, role: "customer" }));
 };

@@ -11,6 +11,8 @@ const inventoryService = require("../inventory/inventory.service");
 const { priceItems, withDiscount } = require("../cart/pricing");
 const { nextOrderNumber } = require("./orderNumber");
 const { runAtomic } = require("../../utils/atomic");
+const User = require("../../models/User");
+const { notifyOrder } = require("../notifications/orderUpdates.service");
 
 /**
  * Prices the customer's cart, with a coupon when one is given. The quote
@@ -87,7 +89,7 @@ const isIdempotencyClash = (error) => error?.code === 11000 && Boolean(error.key
  *
  * @returns {{ order, created: boolean }}
  */
-const placeOrder = async (userId, { addressId, paymentMethod, couponCode, notes }, idempotencyKey) => {
+const placeOrder = async (userId, { addressId, paymentMethod, couponCode, notes, whatsappUpdates }, idempotencyKey) => {
   const replay = await findReplay(userId, idempotencyKey);
   if (replay) return { order: replay, created: false };
 
@@ -141,6 +143,8 @@ const placeOrder = async (userId, { addressId, paymentMethod, couponCode, notes 
           paymentMethod,
           notes,
           idempotencyKey: idempotencyKey || undefined,
+          // Updates go to the delivery phone, only when the customer asked.
+          whatsapp: whatsappUpdates ? { phone: address.phone, optedInAt: new Date() } : { phone: null, optedInAt: null },
           statusHistory: [{ status: "pending", by: userId, note: "Order placed" }],
         },
       ]);
@@ -170,6 +174,11 @@ const placeOrder = async (userId, { addressId, paymentMethod, couponCode, notes 
 
       return created;
     });
+
+    // Remember the choice for the next checkout.
+    if (typeof whatsappUpdates === "boolean") await User.updateOne({ _id: userId }, { $set: { whatsappUpdates } });
+    // An online order says "placed" once its payment succeeds (payment.service).
+    if (paymentMethod === "cod") notifyOrder(order._id, "placed");
 
     return { order, created: true };
   } catch (error) {

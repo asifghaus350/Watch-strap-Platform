@@ -21,6 +21,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Order lifecycle with side effects.** Placed → confirmed → packed → shipped → delivered, with cancellation and returns that put stock back, refund paid orders and release coupon uses. Every stock change is recorded in an append-only ledger.
 - **An admin panel to run the store.** Dashboard and sales reports, order fulfilment, products with photo uploads and variants, stock with a full history, customers and staff accounts, coupons, the watch catalogue and strap compatibility, all without touching the API by hand. It loads as a separate bundle, so shoppers never download it.
 - **Fast first load.** Only the shopping path (home, shop, product, Find My Strap, cart, sign in) is in the main file (142 kB); every other page downloads the first time it is opened, and libraries sit in their own file that browsers keep cached across releases.
+- **Order updates on WhatsApp.** At checkout customers tick "Send order updates on WhatsApp" (pre-ticked from their last choice or their profile). They get a message when the order is placed (online orders once paid), shipped (with the courier note), delivered, cancelled or returned, to the delivery phone, each one only once. They can stop them from the order page. Admins see each message's outcome on the order and can send a failed one again. It uses the WhatsApp Business Cloud API with approved templates; a slow or failing WhatsApp never delays or breaks an order.
 - **Dark mode.** A sun/moon button in the header (and a Theme menu in the footer: same as device, light or dark). The first visit follows the device; the choice is remembered, and the right theme is set before the page paints, so it never flashes white. The admin panel follows it too.
 - **See the strap on a watch.** "On a watch" in the product gallery draws the chosen strap on a watch: its colour, its material (leather stitching, suede nap, rubber gloss, nylon weave, sailcloth or canvas pattern) and its real lug width, on a square case for Apple Watch bands. Customers pick a steel, gold or black case and a black, white or blue dial; it stays open while they try other colours and sizes.
 - **Installable app (PWA).** Customers can add the store to their phone's home screen ("Install the app" in the footer, or Share → Add to Home Screen on iPhone). It opens full screen with its own icon and shortcuts (Find my strap, My orders, Cart). Built files are cached so it opens quickly; prices, stock and orders always come live from the API, never from a cache. Offline, a strip says so, and a new page shows an offline screen that reloads itself when the connection returns.
@@ -39,7 +40,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Run the store without code changes.** Admins set the store name, contact details, delivery charges, the announcement bar and the new-arrival window, and choose the order, visibility and headings of the homepage sections. Checkout prices delivery from these settings.
 - **Activity log.** Every change an admin makes is recorded in plain words, for example "Moved order WS-261005-0001 to shipped" or "Changed stock of HFL-20-TAN by +25 (Supplier delivery)". The log stores the names of changed fields, never their values, so passwords cannot end up in it.
 - **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
-- **Tested.** 485 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 263 frontend tests; and a 219-request Postman collection covers the same API.
+- **Tested.** 498 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 268 frontend tests; and a 222-request Postman collection covers the same API.
 
 ## 📸 Screenshots
 
@@ -257,7 +258,7 @@ Sign in as the admin and you land on **http://localhost:5173/admin** (staff also
 ### Postman
 
 Import the collection [`docs/postman/Watch-Strap-Platform.postman_collection.json`](docs/postman/Watch-Strap-Platform.postman_collection.json) and the environment [`Watch-Strap-Platform.postman_environment.json`](docs/postman/Watch-Strap-Platform.postman_environment.json), then pick the **Watch Strap Platform (local)** environment.
-- It has one folder per module (24 folders, 219 requests).
+- It has one folder per module (24 folders, 222 requests).
 - Every request has a saved example response.
 - Run **Auth → Login as admin** and **Login as customer** first. Tokens and ids are saved into collection variables automatically, so the folders can be run top to bottom.
 - The environment only sets `baseUrl`. Change it there if your API is not on port 5000.
@@ -292,6 +293,9 @@ After changing endpoints:
 | `EMAIL_FROM` | `Watch Strap Co. <hello@yourdomain.in>`, the sender of those emails | no |
 | `APP_URL` | the storefront address used in emailed links (default: the first `CLIENT_URL`) | no |
 | `GOOGLE_CLIENT_ID` | the OAuth client id from Google Cloud Console ("Web application", with the storefront address as an authorised JavaScript origin). When set, "Continue with Google" appears on sign-in and sign-up | no |
+| `WHATSAPP_TOKEN` | a permanent access token of a system user in Meta Business Manager, with the WhatsApp Business account. With `WHATSAPP_PHONE_NUMBER_ID`, order updates are sent on WhatsApp to customers who ask for them. Without them, development prints the messages in the API terminal and production sends nothing | no |
+| `WHATSAPP_PHONE_NUMBER_ID` | the id of the business phone number (WhatsApp Manager → API setup) | no |
+| `WHATSAPP_API_VERSION` · `WHATSAPP_TEMPLATE_LANGUAGE` · `WHATSAPP_TEMPLATE_PREFIX` | Graph API version (default `v21.0`), template language (default `en`) and template name prefix (default `order_`) | no |
 | `SMS_PROVIDER` | not used yet. Sign-in by mobile number works in development (the code is printed in the API terminal and shown in the sign-in box) and is refused in production until an SMS provider is connected in `modules/auth/sms.js` | no |
 
 The server refuses to start when a required variable is missing.
@@ -387,7 +391,17 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 ## ⚠️ Known limitations
 
 - **Online payment is simulated.** The mock gateway follows a real gateway's create → pay → verify steps, but takes no money and checks no signature. Razorpay is planned for Tier 3.
-- **Emails need an SMTP account.** Password reset and email verification are built; set `SMTP_URL` and `EMAIL_FROM` before going live (until then, development prints the emails in the API terminal). Order updates are not emailed yet: they appear in My orders. Newsletter subscribers are collected but no newsletter is sent, and a guest who uses the contact form cannot read staff replies on the site: staff must also answer by email or phone.
+- **Emails need an SMTP account.** Password reset and email verification are built; set `SMTP_URL` and `EMAIL_FROM` before going live (until then, development prints the emails in the API terminal). Order updates are not emailed yet: they appear in My orders, and on WhatsApp for customers who ask (see below). Newsletter subscribers are collected but no newsletter is sent, and a guest who uses the contact form cannot read staff replies on the site: staff must also answer by email or phone.
+- **WhatsApp updates need a WhatsApp Business account before launch.** Set `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`, and create these five templates in WhatsApp Manager (category Utility, language English) with exactly these bodies; until they are approved, sends fail and show as "Not delivered" on the admin order page, where they can be sent again. Without the variables, production sends nothing and checkout hides the option.
+
+| Template name | Body |
+|---|---|
+| `order_placed` | Hi {{1}}, thank you for your order {{2}} of {{3}} from Watch Strap Co. We will message you when it ships. Track it here: {{4}} |
+| `order_shipped` | Hi {{1}}, your Watch Strap Co. order {{2}} has shipped. {{3}} Track it here: {{4}} |
+| `order_delivered` | Hi {{1}}, your Watch Strap Co. order {{2}} has been delivered. We hope you love it. Tell us how it fits: {{3}} |
+| `order_cancelled` | Hi {{1}}, your Watch Strap Co. order {{2}} has been cancelled. {{3}} Details: {{4}} |
+| `order_returned` | Hi {{1}}, we have received the return of your Watch Strap Co. order {{2}}. {{3}} Details: {{4}} |
+
 - **Mobile number sign-in needs an SMS provider before launch.** The account menu's "Login / Sign up" sends a 6-digit code to a mobile number. No SMS is sent yet: in development the code is printed in the API terminal and shown under the code box, and production refuses mobile sign-in (503) until a provider such as MSG91 is connected. In India this also needs a DLT-registered sender ID and message template. Accounts made by mobile number have no email or password; email sign-in keeps working for everyone else.
 - **Images are stored on the server's disk by default** (`backend/uploads`). Set `CLOUDINARY_URL` to store new uploads on Cloudinary instead (tested with a mocked Cloudinary; try one real upload after adding the key). Images already on disk are not moved.
 - **No guest checkout.** Guests can fill a cart, but must sign in to check out. Their cart moves into their account when they sign in.
@@ -411,7 +425,7 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 | M7 | Tier 2: store settings, homepage sections, activity log, promotions, CMS pages, blog and FAQ, customer gallery, newsletter, support requests, CSV exports, M7 QA | Done |
 | M8 | Account extras: profile page, mobile number sign-in, Google sign-in, forgot password, email verification, sign out everywhere, M8 QA | Done |
 | M9 | Shopping extras: My Watches, lug width guide, recently viewed, back-in-stock alerts, compare, search suggestions, strap sets (bundles) | Done, see the [QA report](docs/QA_REPORT.md) |
-| M10 | Launch: smaller first load and installable app (Part 1, done), dark mode and strap-on-watch preview (Part 2, done), WhatsApp order updates (Part 3), live deployment and launch QA (Part 4) | In progress |
+| M10 | Launch: smaller first load and installable app (Part 1, done), dark mode and strap-on-watch preview (Part 2, done), WhatsApp order updates (Part 3, done), live deployment and launch QA (Part 4) | In progress |
 
 ## 📚 Documentation
 
@@ -421,7 +435,7 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 | [API reference](docs/API.md) | Every endpoint with its access, parameters, limits and errors |
 | [Database notes](docs/DATABASE.md) | Collections, fields, relationships and indexes |
 | [QA report](docs/QA_REPORT.md) | The acceptance checklist, how each item was tested, and bugs fixed |
-| [Postman collection](docs/postman/) | 219 requests in 24 folders, with an environment and example responses |
+| [Postman collection](docs/postman/) | 222 requests in 24 folders, with an environment and example responses |
 
 ## 👤 Author
 

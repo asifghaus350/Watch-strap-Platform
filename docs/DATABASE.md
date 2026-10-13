@@ -596,6 +596,7 @@ A placed order. It holds snapshots of items and address, the money breakdown, th
 | `tax` | Number (paise) | Default `0`, at least 0. Prices are GST-inclusive. |
 | `total` | Number (paise) | Required, at least 0. |
 | `couponCode` | String | Default `null`. |
+| `whatsapp` | `{ phone, optedInAt }` | Where WhatsApp order updates go: the delivery phone, or `null` when the customer did not ask or turned them off. |
 | `paymentMethod` | String | Required, enum `cod`, `mock` (`PAYMENT_METHODS`). |
 | `paymentStatus` | String | Enum `pending`, `paid`, `failed`, `refunded`. Default `pending`. |
 | `orderStatus` | String | Enum `pending`, `confirmed`, `processing`, `shipped`, `delivered`, `cancelled`, `returned`. Default `pending`. |
@@ -768,6 +769,28 @@ A strap set (`modules/bundles`): a few straps sold together for one price.
 **Indexes:** `{ isActive: 1, sortOrder: 1 }` (live sets, on every cart pricing); `{ productIds: 1 }` (sets on a product page).
 
 Orders record a set like a promotion: `promotions: [{ promotionId: <bundle id>, title, type: "set", discount }]`. The admin list counts its orders from there.
+
+---
+
+## Notification
+
+One WhatsApp order update (`modules/notifications`).
+
+| Field | Type | Notes |
+|---|---|---|
+| `orderId` | ObjectId → Order | Required. |
+| `channel` | String | `whatsapp`. |
+| `event` | String | `placed`, `shipped`, `delivered`, `cancelled`, `returned` (`ORDER_UPDATE_EVENTS`). |
+| `to` | String | The 10-digit mobile number it went to. |
+| `text` | String | The message as the customer reads it. |
+| `status` | String | `sending`, `sent`, `failed`, `logged` (development), `skipped` (not set up in production). |
+| `providerMessageId` | String | WhatsApp's message id (`wamid…`). |
+| `error` | String | Why it failed, for admins. |
+| `attempts`, `sentAt` | Number, Date | |
+
+**Indexes:** `{ orderId: 1, channel: 1, event: 1 }` unique, so each update goes out once per order.
+
+User has `whatsappUpdates` (Boolean, default `false`): the customer's last choice, which pre-ticks the checkout box.
 
 ---
 

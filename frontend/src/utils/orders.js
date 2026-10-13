@@ -28,6 +28,23 @@ export const PAYMENT_METHOD = {
 }
 
 // The happy path an order moves along, for the status timeline.
+/** Order updates sent on WhatsApp. */
+export const WHATSAPP_EVENT = {
+  placed: 'Order placed',
+  shipped: 'Shipped',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+  returned: 'Return received',
+}
+
+export const WHATSAPP_STATUS = {
+  sending: 'Sending',
+  sent: 'Sent',
+  failed: 'Not delivered',
+  logged: 'Test mode (not sent)',
+  skipped: 'Not sent: WhatsApp is not set up',
+}
+
 export const ORDER_STEPS = ['pending', 'confirmed', 'processing', 'shipped', 'delivered']
 
 const dateTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' })

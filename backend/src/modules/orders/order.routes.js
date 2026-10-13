@@ -1,5 +1,5 @@
 const express = require("express");
-const { body, header, query } = require("express-validator");
+const { body, header, param, query } = require("express-validator");
 
 const checkoutService = require("./checkout.service");
 const orderService = require("./order.service");
@@ -7,7 +7,7 @@ const validate = require("../../middleware/validate");
 const { authenticate, authorize } = require("../../middleware/auth");
 const { sendSuccess } = require("../../utils/response");
 const { idParam } = require("../../utils/validators");
-const { ORDER_STATUSES, PAYMENT_STATUSES, PAYMENT_METHODS } = require("../../constants/enums");
+const { ORDER_STATUSES, PAYMENT_STATUSES, PAYMENT_METHODS, ORDER_UPDATE_EVENTS } = require("../../constants/enums");
 const { isValidDay } = require("../../utils/indiaTime");
 
 const placeOrderRules = [
@@ -26,6 +26,7 @@ const placeOrderRules = [
     .trim()
     .isLength({ max: 30 })
     .withMessage("This coupon code is not valid"),
+  body("whatsappUpdates").optional().isBoolean({ strict: true }).withMessage("whatsappUpdates must be true or false"),
   body("notes")
     .optional({ values: "falsy" })
     .isString()
@@ -123,6 +124,27 @@ router.patch("/:id/cancel", validate(cancelRules), async (req, res) => {
   const data = await orderService.cancelOrder(req.params.id, req.body, req.user);
   sendSuccess(res, { message: `Order ${data.orderNumber} cancelled`, data });
 });
+
+// PATCH /api/orders/:id/whatsapp — { enabled } turns this order's WhatsApp updates off (or back on)
+router.patch(
+  "/:id/whatsapp",
+  validate([idParam(), body("enabled").isBoolean({ strict: true }).withMessage("enabled must be true or false")]),
+  async (req, res) => {
+    const data = await orderService.setWhatsAppUpdates(req.params.id, req.body.enabled, req.user);
+    sendSuccess(res, { message: req.body.enabled ? "WhatsApp updates turned on" : "WhatsApp updates turned off", data });
+  }
+);
+
+// POST /api/orders/:id/whatsapp/:event/resend — admin: send a failed update again
+router.post(
+  "/:id/whatsapp/:event/resend",
+  authorize("admin"),
+  validate([idParam(), param("event").isIn(ORDER_UPDATE_EVENTS).withMessage("Unknown update")]),
+  async (req, res) => {
+    const data = await orderService.resendWhatsApp(req.params.id, req.params.event, req.user);
+    sendSuccess(res, { message: "Update sent again", data });
+  }
+);
 
 // PATCH /api/orders/:id/status — { status, note? } (admin)
 router.patch("/:id/status", authorize("admin"), validate(statusRules), async (req, res) => {

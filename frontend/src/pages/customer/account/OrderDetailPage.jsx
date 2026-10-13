@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 
 import OrderStatusTimeline from '../../../components/account/OrderStatusTimeline'
+import WhatsAppUpdates from '../../../components/account/WhatsAppUpdates'
 import Icon from '../../../components/common/Icon'
 import { Badge, Button, ErrorState, Skeleton } from '../../../components/common/ui'
 import { useToast } from '../../../context/ToastContext'
@@ -276,6 +277,8 @@ export default function OrderDetailPage() {
           ) : null}
         </section>
       </div>
+
+      <WhatsAppUpdates order={order} />
 
       {order.actions.canCancel ? <CancelPanel order={order} /> : null}
 
