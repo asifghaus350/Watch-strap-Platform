@@ -22,6 +22,7 @@ const Order = require("../src/models/Order");
 const InventoryTransaction = require("../src/models/InventoryTransaction");
 const checkoutService = require("../src/modules/orders/checkout.service");
 const orderService = require("../src/modules/orders/order.service");
+const { settleOrderUpdates } = require("../src/modules/notifications/orderUpdates.service");
 const paymentService = require("../src/modules/payments/payment.service");
 const { nextOrderNumber } = require("../src/modules/orders/orderNumber");
 const reviewService = require("../src/modules/reviews/review.service");
@@ -236,6 +237,19 @@ const seedOrders = async (users) => {
         },
       }
     );
+  }
+
+  // Background order updates queued by the steps above (none go out: no one opted in yet).
+  await settleOrderUpdates();
+
+  // Asha asked for WhatsApp updates: her checkout pre-ticks the box, and her
+  // latest open order sends one when the admin moves it on.
+  const asha = byEmail.get("asha@example.com");
+  await User.updateOne({ _id: asha._id }, { $set: { whatsappUpdates: true } });
+  const open = await Order.findOne({ userId: asha._id, orderStatus: { $in: ["pending", "confirmed", "processing", "shipped"] } }).sort({ createdAt: -1 });
+  if (open) {
+    open.whatsapp = { phone: open.shippingAddress.phone, optedInAt: open.createdAt };
+    await open.save();
   }
 
   return catalog.orders.length;

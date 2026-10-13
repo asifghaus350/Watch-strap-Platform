@@ -1847,6 +1847,27 @@ Side effects are described under [Order and payment states](#order-and-payment-s
 | Not found | 404 |
 | `This order was just updated by someone else. Refresh and try again.` | 409 |
 
+### WhatsApp order updates
+
+`POST /orders` takes `whatsappUpdates` (boolean, optional). When it is `true`, the order's `whatsapp.phone` is the delivery address's mobile number and the customer gets a WhatsApp message (an approved template) when the order is:
+
+| Event | When |
+|---|---|
+| `placed` | COD: when placed. Online: when the payment succeeds |
+| `shipped` | Moved to shipped; the admin's note (courier, AWB) is part of the message |
+| `delivered` | Moved to delivered |
+| `cancelled` | Cancelled by the customer or the store (says whether a refund is on its way) |
+| `returned` | Marked returned |
+
+Each event is sent at most once per order, in the background after the change is saved; a provider failure never fails the request. The value of `whatsappUpdates` is also saved as the customer's preference (`user.whatsappUpdates`, also changed with `PUT /auth/profile`). `GET /settings` returns `features.whatsappUpdates`: whether the store sends them (set up, or development).
+
+Order detail adds `whatsapp: { phone, optedInAt }` and `whatsappUpdates: [{ _id, event, status, to, sentAt, createdAt, attempts }]` (admins also get `error` and `text`). `status` is `sent`, `failed`, `logged` (development: printed in the API terminal), `skipped` (production without WhatsApp set up) or `sending`.
+
+| Route | Access | Notes |
+|---|---|---|
+| `PATCH /orders/:id/whatsapp` | Owner or admin | `{ enabled }`. Off: no more updates for this order. On again: to the delivery phone (missed updates are not sent later) |
+| `POST /orders/:id/whatsapp/:event/resend` | Admin | Sends a `failed` or `skipped` update again, now. `400 This update has already gone out`, `400 WhatsApp updates are turned off for this order`, `404 This update was never due for this order` |
+
 ### PATCH /orders/:id/status
 
 **Access:** Admin.

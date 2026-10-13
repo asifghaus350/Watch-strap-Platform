@@ -46,6 +46,12 @@ const UserSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // Asked for order updates on WhatsApp (ticked at checkout or in the profile).
+    // Checkout pre-ticks the box from this; each order keeps its own choice.
+    whatsappUpdates: {
+      type: Boolean,
+      default: false,
+    },
     // The Google account ("sub") used to sign in with Google, once linked.
     googleId: {
       type: String,

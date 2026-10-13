@@ -9,6 +9,8 @@ const couponService = require("../coupons/coupon.service");
 const { ORDER_STATUSES, ORDER_TRANSITIONS, CUSTOMER_CANCELLABLE } = require("../../constants/enums");
 const { runAtomic } = require("../../utils/atomic");
 const { istDayStart, addDays } = require("../../utils/indiaTime");
+const orderUpdates = require("../notifications/orderUpdates.service");
+const { ORDER_UPDATE_EVENTS } = require("../../constants/enums");
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -58,6 +60,9 @@ const toDetail = async (order, user) => {
     ]);
     detail.customerOrderCount = await Order.countDocuments({ userId: order.userId });
   }
+
+  // WhatsApp updates sent for this order (admins also see why one failed).
+  detail.whatsappUpdates = await orderUpdates.updatesFor(order._id, { withErrors: user.role === "admin" });
 
   return { ...detail, payment, actions: actionsFor(order, user) };
 };
@@ -262,11 +267,37 @@ const transition = async (order, to, { by, note }) => {
   });
 };
 
+/** Queues the WhatsApp update for a status, when there is one for it. */
+const announce = (order, status) => {
+  if (ORDER_UPDATE_EVENTS.includes(status)) orderUpdates.notifyOrder(order._id, status);
+};
+
 /** Admin: any allowed lifecycle step. */
 const changeStatus = async (orderId, { status, note }, admin) => {
   const order = await findVisible(orderId, admin);
   const updated = await transition(order, status, { by: admin.userId, note });
+  announce(updated, status);
   return toDetail(updated, admin);
+};
+
+/**
+ * Turns this order's WhatsApp updates off, or back on (to the delivery
+ * phone). Updates already sent stay sent; missed ones are not sent later.
+ */
+const setWhatsAppUpdates = async (orderId, enabled, user) => {
+  const order = await findVisible(orderId, user);
+  order.whatsapp = enabled
+    ? { phone: order.shippingAddress.phone, optedInAt: order.whatsapp?.optedInAt || new Date() }
+    : { phone: null, optedInAt: order.whatsapp?.optedInAt || null };
+  await order.save();
+  return toDetail(order, user);
+};
+
+/** Admin: send a failed WhatsApp update again. */
+const resendWhatsApp = async (orderId, event, admin) => {
+  const order = await findVisible(orderId, admin);
+  await orderUpdates.resend(order._id, event);
+  return toDetail(order, admin);
 };
 
 /** Customer: cancel their own order before it is processed. */
@@ -285,6 +316,7 @@ const cancelOrder = async (orderId, { reason }, user) => {
     by: user.userId,
     note: reason ? `${who}: ${reason}` : who,
   });
+  announce(updated, "cancelled");
 
   return toDetail(updated, user);
 };
@@ -294,4 +326,6 @@ module.exports = {
   getOrder,
   changeStatus,
   cancelOrder,
+  setWhatsAppUpdates,
+  resendWhatsApp,
 };

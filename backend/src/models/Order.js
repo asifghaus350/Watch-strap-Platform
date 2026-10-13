@@ -31,6 +31,16 @@ const orderItemSchema = new mongoose.Schema(
   { _id: false }
 );
 
+// Order updates on WhatsApp: the number they go to (the delivery phone),
+// or null when the customer did not ask for them or turned them off.
+const whatsappSchema = new mongoose.Schema(
+  {
+    phone: { type: String, default: null },
+    optedInAt: { type: Date, default: null },
+  },
+  { _id: false }
+);
+
 // The delivery address as it was when the order was placed.
 const shippingAddressSchema = new mongoose.Schema(
   {
@@ -116,6 +126,8 @@ const orderSchema = new mongoose.Schema(
       ],
       default: [],
     },
+
+    whatsapp: { type: whatsappSchema, default: () => ({}) },
 
     paymentMethod: {
       type: String,

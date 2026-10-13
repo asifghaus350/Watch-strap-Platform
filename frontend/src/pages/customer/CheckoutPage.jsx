@@ -5,11 +5,14 @@ import { Link, useNavigate } from 'react-router-dom'
 import { orderApi } from '../../api/endpoints'
 import AddressForm from '../../components/account/AddressForm'
 import { GiftLine, PromotionHints, PromotionRows } from '../../components/cart/Promotions'
+import WhatsAppOptIn from '../../components/checkout/WhatsAppOptIn'
 import Icon from '../../components/common/Icon'
 import { Button, EmptyState, ErrorState, Skeleton } from '../../components/common/ui'
+import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
 import { useAddresses } from '../../hooks/useAddresses'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { useSettings } from '../../hooks/useSettings'
 import { formatPrice, pluralize } from '../../utils/format'
 import { newCheckoutKey } from '../../utils/orders'
 
@@ -120,7 +123,7 @@ function AddressStep({ addresses, selectedId, onSelect, formHandle }) {
   )
 }
 
-function PaymentStep({ method, onChange, notes, onNotesChange }) {
+function PaymentStep({ method, onChange, notes, onNotesChange, children }) {
   return (
     <Section step={2} title="Payment">
       <div className="space-y-3">
@@ -153,6 +156,7 @@ function PaymentStep({ method, onChange, notes, onNotesChange }) {
         placeholder="e.g. Call before delivery, leave with the security desk"
         className="mt-1.5 w-full rounded-lg border border-line bg-surface px-4 py-3 text-sm focus:border-ink focus:outline-none"
       />
+      {children}
     </Section>
   )
 }
@@ -311,6 +315,12 @@ export default function CheckoutPage() {
     null
   const [paymentMethod, setPaymentMethod] = useState('cod')
   const [notes, setNotes] = useState('')
+  // WhatsApp updates: the customer's last choice until they tick or untick the box.
+  const { user } = useAuth()
+  const settings = useSettings()
+  const [whatsappChoice, setWhatsappChoice] = useState(null)
+  const whatsapp = whatsappChoice ?? Boolean(user?.whatsappUpdates)
+  const offerWhatsApp = Boolean(settings.features?.whatsappUpdates)
   const [couponCode, setCouponCode] = useState(null)
   const [placing, setPlacing] = useState(false)
   const [placeError, setPlaceError] = useState('')
@@ -363,7 +373,13 @@ export default function CheckoutPage() {
     setPlacing(true)
     try {
       const { data: order } = await orderApi.place(
-        { addressId: deliverTo, paymentMethod, couponCode: appliedCoupon?.code, notes: notes.trim() || undefined },
+        {
+          addressId: deliverTo,
+          paymentMethod,
+          couponCode: appliedCoupon?.code,
+          notes: notes.trim() || undefined,
+          whatsappUpdates: offerWhatsApp ? whatsapp : undefined,
+        },
         checkoutKey.current
       )
 
@@ -426,7 +442,15 @@ export default function CheckoutPage() {
         <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
           <div className="space-y-6">
             <AddressStep addresses={addresses} selectedId={addressId} onSelect={setAddressId} formHandle={addressForm} />
-            <PaymentStep method={paymentMethod} onChange={setPaymentMethod} notes={notes} onNotesChange={setNotes} />
+            <PaymentStep method={paymentMethod} onChange={setPaymentMethod} notes={notes} onNotesChange={setNotes}>
+              {offerWhatsApp ? (
+                <WhatsAppOptIn
+                  checked={whatsapp}
+                  onChange={setWhatsappChoice}
+                  phone={addresses.items.find((address) => address._id === addressId)?.phone}
+                />
+              ) : null}
+            </PaymentStep>
           </div>
 
           <OrderSummary quote={quote.data} onApplyCoupon={applyCoupon} onRemoveCoupon={() => setCouponCode(null)}>

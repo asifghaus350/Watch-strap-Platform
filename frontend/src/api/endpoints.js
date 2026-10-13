@@ -141,6 +141,10 @@ export const orderApi = {
   list: (params) => request({ url: '/orders', params: cleanParams(params) }),
   get: (id) => request({ url: `/orders/${id}` }),
   cancel: (id, reason) => request({ method: 'patch', url: `/orders/${id}/cancel`, data: reason ? { reason } : {} }),
+  /** Turn this order's WhatsApp updates off (or back on). */
+  setWhatsApp: (id, enabled) => request({ method: 'patch', url: `/orders/${id}/whatsapp`, data: { enabled } }),
+  /** Admin: send a failed WhatsApp update again. */
+  resendWhatsApp: (id, event) => request({ method: 'post', url: `/orders/${id}/whatsapp/${event}/resend` }),
   /** Admin: move an order along its lifecycle. */
   setStatus: (id, status, note) =>
     request({ method: 'patch', url: `/orders/${id}/status`, data: note ? { status, note } : { status } }),

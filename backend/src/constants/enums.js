@@ -131,6 +131,17 @@ const GALLERY_STATUSES = Object.freeze(["pending", "approved", "rejected"]);
  * - resolved:    answered; a new customer message opens it again
  */
 const SUPPORT_STATUSES = Object.freeze(["open", "in_progress", "resolved"]);
+
+/**
+ * Order updates sent to the customer (WhatsApp today). Each event is sent
+ * at most once per order and channel.
+ * - sent: the provider accepted it
+ * - failed: the provider refused it or could not be reached (can be sent again)
+ * - logged: no provider set up; development prints it instead
+ * - skipped: no provider set up in production, so nothing went out
+ */
+const ORDER_UPDATE_EVENTS = Object.freeze(["placed", "shipped", "delivered", "cancelled", "returned"]);
+const NOTIFICATION_STATUSES = Object.freeze(["sending", "sent", "failed", "logged", "skipped"]);
 const SUPPORT_TOPICS = Object.freeze(["order", "product", "fit", "return", "payment", "account", "other"]);
 
 /** FAQ groups, in the order the FAQ page shows them. */
@@ -200,6 +211,8 @@ module.exports = {
   STOCK_ALERT_STATUSES,
   GALLERY_STATUSES,
   SUPPORT_STATUSES,
+  ORDER_UPDATE_EVENTS,
+  NOTIFICATION_STATUSES,
   SUPPORT_TOPICS,
   FAQ_CATEGORIES,
   REVIEW_STATUSES,
