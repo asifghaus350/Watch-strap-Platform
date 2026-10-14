@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 
 import { useToast } from '../../context/ToastContext'
 import { MAX_COMPARE, useCompare } from '../../hooks/useCompare'
+import { promotionsFor, useLivePromotions } from '../../hooks/usePromotions'
 import Icon from '../common/Icon'
 import { Badge, Skeleton } from '../common/ui'
 import { formatPrice } from '../../utils/format'
@@ -56,7 +57,17 @@ export function CompareToggle({ product, compact = false }) {
  * (which add matchingVariantIds; the first one is preselected on the
  * product page).
  */
+/**
+ * Offers aimed at this strap: chosen strap types, collections or products.
+ * Offers for every strap are in the cart and on product pages instead; a
+ * badge on every card would say nothing.
+ */
+const targetedOffers = (product, live) =>
+  promotionsFor(product, live).filter(({ scope = {} }) => scope.categoryIds?.length || scope.collectionIds?.length || scope.productIds?.length)
+
 export default function ProductCard({ product }) {
+  const { data: live = [] } = useLivePromotions()
+  const offers = product.categoryIds ? targetedOffers(product, live) : []
   const variant = product.matchingVariantIds?.[0]
   const href = `/products/${product.slug}${variant ? `?variant=${variant}` : ''}`
 
@@ -76,6 +87,12 @@ export default function ProductCard({ product }) {
           {product.onSale ? <Badge tone="sale">Sale</Badge> : null}
           {product.isNewArrival ? <Badge tone="new">New</Badge> : null}
           {product.isBestSeller ? <Badge>Best seller</Badge> : null}
+          {offers.length ? (
+            <span title={offers.map((offer) => offer.title).join(' · ')}>
+              <Badge tone="info">Offer</Badge>
+              <span className="sr-only">: {offers.map((offer) => offer.title).join(', ')}</span>
+            </span>
+          ) : null}
         </div>
 
         <div className="absolute right-3 top-3">

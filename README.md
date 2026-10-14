@@ -40,7 +40,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Run the store without code changes.** Admins set the store name, contact details, delivery charges, the announcement bar and the new-arrival window, and choose the order, visibility and headings of the homepage sections. Checkout prices delivery from these settings.
 - **Activity log.** Every change an admin makes is recorded in plain words, for example "Moved order WS-261005-0001 to shipped" or "Changed stock of HFL-20-TAN by +25 (Supplier delivery)". The log stores the names of changed fields, never their values, so passwords cannot end up in it.
 - **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
-- **Tested.** 515 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 269 frontend tests; and a 222-request Postman collection covers the same API.
+- **Tested.** 524 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 272 frontend tests; and a 222-request Postman collection covers the same API.
 
 ## 📸 Screenshots
 
@@ -238,7 +238,7 @@ Sign in as the admin and you land on **http://localhost:5173/admin** (staff also
 | Customers | Search accounts with their orders and spend; create customer or staff accounts; change names and roles; deactivate an account (signs it out everywhere). Admins cannot deactivate or demote themselves. Download the filtered list as CSV |
 | Coupons | Percentage or fixed codes with a cap, minimum order, total and per-customer limits and dates; see each code's status and use |
 | Sets | Strap sets: pick 2 to 4 straps, the set price (checked against buying them separately), an optional cover and dates; see each set's state and orders, turn it off or delete it |
-| Promotions | Automatic offers (second strap off, buy X get Y, bundle price, first order, free delivery, free gift), limited to strap types or collections, with a minimum spend, dates and priority. See each offer's state and how many orders used it, and download which orders used which offer (CSV) |
+| Promotions | Automatic offers (second strap off, buy X get Y, bundle price, first order, free delivery, free gift), limited to strap types or collections, with a minimum spend, dates, priority and optional limits (uses in all, uses per customer). See each offer's state and how many orders used it, and download which orders used which offer (CSV) |
 | Reviews | Publish, reject or hide customer reviews, with a reason the customer sees; filter by status, stars or product |
 | Support requests | The contact form inbox: requests that need a reply first, filter by topic or search; reply in the conversation and mark in progress or resolved |
 | Customer gallery | Approve or reject customer photos (with a reason the customer sees) before they appear on /gallery |
@@ -304,7 +304,7 @@ The server refuses to start when a required variable is missing.
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Start with auto-reload |
+| `npm run dev` | Start with auto-reload (Node's own `--watch`) |
 | `npm start` | Start for production |
 | `npm test` | Run the API test suite |
 | `npm run seed` | Replace the database with demo data (development only) |

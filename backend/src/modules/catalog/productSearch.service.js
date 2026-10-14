@@ -244,6 +244,9 @@ const searchProducts = async (params) => {
               isFeatured: 1,
               ratingAvg: 1,
               ratingCount: 1,
+              // For the offer badge: which promotions cover this strap.
+              categoryIds: 1,
+              collectionIds: 1,
               ...(params.includeInactive ? { isActive: 1 } : {}),
             },
           },

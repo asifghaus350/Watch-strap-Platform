@@ -57,6 +57,8 @@ const promotionRules = (partial) => [
   wholeNumber("bundlePrice", "bundlePrice", 100, 100000000),
   wholeNumber("maxDiscount", "maxDiscount", 100, 100000000),
   body("giftVariantId").optional({ values: "null" }).isMongoId().withMessage("giftVariantId must be a valid id"),
+  wholeNumber("usageLimit", "usageLimit", 1, 1000000),
+  wholeNumber("perCustomerLimit", "perCustomerLimit", 1, 100),
 ];
 
 const listPromotionRules = [

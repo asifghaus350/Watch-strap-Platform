@@ -73,6 +73,8 @@ beforeEach(() => {
           giftVariantId: { _id: 'v9', sku: 'PNL-16-BLACK', productId: { name: 'Petite Nylon Loop' } },
           state: 'scheduled',
           usage: { orders: 0, discount: 0 },
+          usageLimit: 20,
+          usedCount: 20,
         }),
       ],
       { page: 1, limit: 20, total: 2, totalPages: 1 }
@@ -90,6 +92,7 @@ describe('PromotionsPage', () => {
     expect(pair).toHaveTextContent('3 orders')
     expect(pair).toHaveTextContent('₹1,497 off')
     expect(pair).toHaveTextContent('Live')
+    expect(gift).toHaveTextContent('Used up')
     expect(gift).toHaveTextContent('Free Petite Nylon Loop (PNL-16-BLACK)')
     expect(gift).toHaveTextContent('over ₹4,999')
     expect(gift).toHaveTextContent('Scheduled')
@@ -115,6 +118,8 @@ describe('PromotionsPage', () => {
     await user.type(within(dialog).getByLabelText('Bundle price (₹)'), '2,999')
     await user.type(within(dialog).getByLabelText('Minimum spend (₹, optional)'), '1000')
     await user.click(within(dialog).getByRole('checkbox', { name: 'Nylon Straps' }))
+    await user.type(within(dialog).getByLabelText('Total uses (optional)'), '50')
+    await user.type(within(dialog).getByLabelText('Uses per customer (optional)'), '1')
     expect(within(dialog).queryByRole('checkbox', { name: 'Old Straps' })).not.toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Create offer' }))
 
@@ -129,6 +134,8 @@ describe('PromotionsPage', () => {
       giftVariantId: null,
       scope: { categoryIds: ['c1'], collectionIds: [], productIds: [] },
       priority: 10,
+      usageLimit: 50,
+      perCustomerLimit: 1,
       isActive: true,
     })
     expect(await screen.findByText('Any 3 nylon created')).toBeInTheDocument()

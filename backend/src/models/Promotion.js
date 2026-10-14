@@ -51,6 +51,13 @@ const promotionSchema = new mongoose.Schema(
     maxDiscount: integer(100, 100000000),
     giftVariantId: { type: mongoose.Schema.Types.ObjectId, ref: "ProductVariant", default: null },
 
+    // Optional limits: how many orders in all, and per customer, may use it.
+    usageLimit: integer(1, 1000000),
+    perCustomerLimit: integer(1, 100),
+    // Orders that used it and were not cancelled (taken at checkout, given
+    // back on cancellation, like a coupon).
+    usedCount: { type: Number, default: 0, min: 0 },
+
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
   },
   { timestamps: true }

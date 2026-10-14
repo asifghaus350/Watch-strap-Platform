@@ -14,11 +14,12 @@ const datePart = (date) => {
 };
 
 const increment = (key) =>
-  Counter.findOneAndUpdate({ _id: key }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: "after" }).lean();
+  Counter.findOneAndUpdate({ _id: key }, { $inc: { seq: 1 }, $set: { lastUsedAt: new Date() } }, { upsert: true, returnDocument: "after" }).lean();
 
 /**
  * Next order number: WS-YYMMDD-NNNN, numbered from 1 each day.
- * Numbers taken by a checkout that later failed are not reused.
+ * Numbers taken by a checkout that later failed are not reused (checkout
+ * takes the number before its transaction, so a rollback cannot undo it).
  */
 const nextOrderNumber = async (date = new Date()) => {
   const day = datePart(date);

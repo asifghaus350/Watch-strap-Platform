@@ -14,6 +14,7 @@ const lugWidthSchema = new mongoose.Schema(
       default: "mm",
       trim: true,
       lowercase: true,
+      enum: { values: ["mm"], message: "Lug widths are measured in mm" },
     },
 
     label: {

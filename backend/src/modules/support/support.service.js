@@ -7,7 +7,7 @@ const { escapeRegex } = require("../../utils/regex");
 const { datePart } = require("../orders/orderNumber");
 
 const increment = (key) =>
-  Counter.findOneAndUpdate({ _id: key }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: "after" }).lean();
+  Counter.findOneAndUpdate({ _id: key }, { $inc: { seq: 1 }, $set: { lastUsedAt: new Date() } }, { upsert: true, returnDocument: "after" }).lean();
 
 /** SR-YYMMDD-NNNN, numbered from 1 each day in Indian time. */
 const nextRequestNumber = async (date = new Date()) => {

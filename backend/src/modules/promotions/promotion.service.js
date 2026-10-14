@@ -1,3 +1,5 @@
+const mongoose = require("mongoose");
+
 const Promotion = require("../../models/Promotion");
 const Order = require("../../models/Order");
 const ProductVariant = require("../../models/ProductVariant");
@@ -33,7 +35,38 @@ const liveFilter = (now = new Date()) => ({
   $and: [{ $or: [{ startAt: null }, { startAt: { $lte: now } }] }, { $or: [{ endAt: null }, { endAt: { $gt: now } }] }],
 });
 
-const getLivePromotions = (now) => Promotion.find(liveFilter(now)).lean();
+/** Not used up: no total limit, or fewer uses than it. */
+const notUsedUp = { $or: [{ usageLimit: null }, { $expr: { $lt: ["$usedCount", "$usageLimit"] } }] };
+
+const getLivePromotions = (now) => Promotion.find({ ...liveFilter(now), ...notUsedUp }).lean();
+
+/**
+ * Ids of the offers this customer has already used as often as allowed
+ * (orders that were not cancelled).
+ */
+const usedUpBy = async (userId, promotions) => {
+  const limited = promotions.filter((promotion) => promotion.perCustomerLimit);
+  if (!userId || !limited.length) return new Set();
+  const rows = await Order.aggregate([
+    { $match: { userId: new mongoose.Types.ObjectId(String(userId)), orderStatus: { $ne: "cancelled" }, "promotions.promotionId": { $in: limited.map((promotion) => promotion._id) } } },
+    { $unwind: "$promotions" },
+    { $group: { _id: "$promotions.promotionId", orders: { $sum: 1 } } },
+  ]);
+  const used = new Map(rows.map((row) => [String(row._id), row.orders]));
+  return new Set(limited.filter((promotion) => (used.get(String(promotion._id)) ?? 0) >= promotion.perCustomerLimit).map((promotion) => String(promotion._id)));
+};
+
+/**
+ * Checkout takes one use of an offer the order got; refused when another
+ * order took the last one meanwhile.
+ */
+const redeem = async ({ promotionId, title }) => {
+  const result = await Promotion.updateOne({ _id: promotionId, ...notUsedUp }, { $inc: { usedCount: 1 } });
+  if (result.modifiedCount === 0) throw new AppError(`The offer "${title}" has just run out. Please review your cart.`, 409);
+};
+
+/** Gives a use back (order cancelled, or checkout rolled back). */
+const release = (promotionId) => Promotion.updateOne({ _id: promotionId, usedCount: { $gt: 0 } }, { $inc: { usedCount: -1 } });
 
 /** off | scheduled | live | ended, for the admin list. */
 const stateOf = (promotion, now = new Date()) => {
@@ -172,7 +205,7 @@ const setPromotionStatus = async (id, isActive) => {
  * as the engine.
  */
 const listLivePromotions = async () => {
-  const docs = await Promotion.find(liveFilter())
+  const docs = await Promotion.find({ ...liveFilter(), ...notUsedUp })
     .sort({ priority: 1, createdAt: 1 })
     .select("title description type minSubtotal scope percentOff buyQuantity getQuantity bundleSize bundlePrice maxDiscount giftVariantId endAt")
     .lean();
@@ -181,6 +214,9 @@ const listLivePromotions = async () => {
 
 module.exports = {
   getLivePromotions,
+  usedUpBy,
+  redeem,
+  release,
   isFirstOrder,
   listPromotions,
   getPromotion,
