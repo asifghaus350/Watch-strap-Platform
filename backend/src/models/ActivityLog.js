@@ -29,7 +29,8 @@ const activityLogSchema = new mongoose.Schema(
 );
 
 // The activity screen: newest first, optionally for one record or one admin.
-activityLogSchema.index({ createdAt: -1 });
+// Newest first, and MongoDB deletes entries after a year (retention).
+activityLogSchema.index({ createdAt: -1 }, { expireAfterSeconds: 365 * 24 * 60 * 60 });
 activityLogSchema.index({ entityType: 1, entityId: 1, createdAt: -1 });
 activityLogSchema.index({ actorId: 1, createdAt: -1 });
 

@@ -79,6 +79,8 @@ const toForm = (promotion) => ({
   startAt: toLocalInput(promotion?.startAt),
   endAt: toLocalInput(promotion?.endAt),
   priority: count(promotion?.priority ?? 10),
+  usageLimit: count(promotion?.usageLimit),
+  perCustomerLimit: count(promotion?.perCustomerLimit),
   isActive: promotion?.isActive ?? true,
 })
 
@@ -107,6 +109,8 @@ const validate = (values) => {
   if (type === 'free_gift' && !values.giftVariantId) errors.giftSku = 'Find the gift by its SKU'
   if (values.minSubtotal !== '' && Number.isNaN(inputToPaise(values.minSubtotal))) errors.minSubtotal = 'Enter an amount'
   if (!whole(values.priority, 0, 100)) errors.priority = 'Enter 0 to 100'
+  if (values.usageLimit !== '' && !whole(values.usageLimit, 1, 1000000)) errors.usageLimit = 'Enter a whole number, or leave empty'
+  if (values.perCustomerLimit !== '' && !whole(values.perCustomerLimit, 1, 100)) errors.perCustomerLimit = 'Enter 1 to 100, or leave empty'
   if (values.startAt && values.endAt && new Date(values.endAt) <= new Date(values.startAt)) errors.endAt = 'The end must be after the start'
   return errors
 }
@@ -130,6 +134,8 @@ const toPayload = (values) => {
     startAt: values.startAt ? new Date(values.startAt).toISOString() : null,
     endAt: values.endAt ? new Date(values.endAt).toISOString() : null,
     priority: Number(values.priority),
+    usageLimit: number(values.usageLimit),
+    perCustomerLimit: number(values.perCustomerLimit),
     isActive: values.isActive,
   }
 }
@@ -323,6 +329,11 @@ function PromotionForm({ promotion, onSaved, onCancel }) {
         <TextField id="priority" label="Priority" inputMode="numeric" hint="Lower wins a tie" {...text('priority')} />
       </div>
 
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField id="usageLimit" label="Total uses (optional)" inputMode="numeric" hint="Orders in all; empty for no limit" {...text('usageLimit')} />
+        <TextField id="perCustomerLimit" label="Uses per customer (optional)" inputMode="numeric" hint="Empty for no limit" {...text('perCustomerLimit')} />
+      </div>
+
       <ToggleField
         id="promoActive"
         label="On"
@@ -438,6 +449,12 @@ export default function PromotionsPage() {
           <span className="block whitespace-nowrap">
             {promotion.usage.orders} {promotion.usage.orders === 1 ? 'order' : 'orders'}
           </span>
+          {promotion.usageLimit ? (
+            <span className={`block text-xs ${promotion.usedCount >= promotion.usageLimit ? 'text-sale' : 'text-muted'}`}>
+              {promotion.usedCount >= promotion.usageLimit ? 'Used up' : `${promotion.usedCount} of ${promotion.usageLimit} uses`}
+            </span>
+          ) : null}
+          {promotion.perCustomerLimit ? <span className="block text-xs text-muted">{promotion.perCustomerLimit} per customer</span> : null}
           {promotion.usage.discount ? <span className="block text-xs text-muted">{formatPrice(promotion.usage.discount)} off</span> : null}
         </>
       ),

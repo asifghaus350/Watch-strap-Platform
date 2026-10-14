@@ -1023,6 +1023,9 @@ An automatic offer. The promotion engine (`modules/promotions/promotion.engine.j
 | `percentOff`, `buyQuantity`, `getQuantity`, `bundleSize` | Number | Integers; only the ones the type uses are kept, the rest are `null`. |
 | `bundlePrice`, `maxDiscount` | Number | Paise. |
 | `giftVariantId` | ObjectId -> `ProductVariant` | `free_gift` only. |
+| `usageLimit` | Number | Optional. Orders in all that may use the offer. |
+| `perCustomerLimit` | Number | Optional. Orders per customer (not cancelled). |
+| `usedCount` | Number | Default `0`. Taken at checkout with a conditional `$inc` (refused once `usageLimit` is reached), given back on cancellation. `npm run db:sync-indexes` recounts it from the orders. |
 | `createdBy` | ObjectId -> `User` | |
 | `createdAt`, `updatedAt` | Date | From `timestamps`. |
 
@@ -1214,7 +1217,6 @@ Found while writing these notes. None of them breaks the store at its current si
 None since C31 (2026-10-14): names of products, categories, collections, materials and colours have unique indexes that ignore case; one default address per user has a partial unique index; one cart line per variant is kept by optimistic locking (`Cart.revision`); a wishlist adds a product with one conditional update. A database made before C31 is repaired by `npm run db:sync-indexes` (`seed/dataRepair.js`), which also lists names used twice for an admin to rename.
 
 **Smaller notes**
-- On a replica set, a failed checkout's transaction also rolls back the order-number counter, so that number can be used again. On a standalone server it is skipped.
+- Fixed in C33 (2026-10-15): checkout takes the order number before its transaction, so a failed checkout leaves a gap instead of handing its number to the next order. `LugWidth.unit` has the enum `["mm"]`. Counters record `lastUsedAt` and expire 30 days later (TTL index); activity log entries expire after a year (TTL on `createdAt`).
 - On a standalone server, a failed checkout's undo steps delete the inventory ledger rows it wrote.
-- `LugWidth.unit` is checked by the request validator only. The schema has no enum.
-- One `Counter` document is added per day for order numbers. Nothing removes them.
+- A returned order does not give its coupon use back; a cancelled one does (decided 2026-10-15). Promotion uses follow the same rule.

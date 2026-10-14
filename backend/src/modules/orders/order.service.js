@@ -6,6 +6,8 @@ const Coupon = require("../../models/Coupon");
 const AppError = require("../../errors/AppError");
 const inventoryService = require("../inventory/inventory.service");
 const couponService = require("../coupons/coupon.service");
+const promotionService = require("../promotions/promotion.service");
+const Promotion = require("../../models/Promotion");
 const { ORDER_STATUSES, ORDER_TRANSITIONS, CUSTOMER_CANCELLABLE } = require("../../constants/enums");
 const { runAtomic } = require("../../utils/atomic");
 const { istDayStart, addDays } = require("../../utils/indiaTime");
@@ -243,6 +245,15 @@ const transition = async (order, to, { by, note }) => {
       onRollback(() => soldCount(1));
     }
 
+    if (to === "cancelled") {
+      for (const promotion of (order.promotions ?? []).filter((item) => item.type !== "set")) {
+        await promotionService.release(promotion.promotionId);
+        onRollback(() => Promotion.updateOne({ _id: promotion.promotionId }, { $inc: { usedCount: 1 } }));
+      }
+    }
+
+    // A cancelled order gives its coupon use back; a returned one does not
+    // (decided 2026-10-15: the coupon was used for a delivered order).
     if (to === "cancelled" && order.couponCode) {
       await couponService.release(order.couponCode);
       onRollback(() => Coupon.updateOne({ code: order.couponCode }, { $inc: { usedCount: 1 } }));

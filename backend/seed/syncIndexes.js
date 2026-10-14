@@ -28,7 +28,8 @@ const syncIndexes = async () => {
     const repaired = await repairData();
     console.log(
       `Repaired: ${repaired.defaultAddresses} customers with several default addresses, ` +
-        `${repaired.carts} carts with a strap twice, ${repaired.wishlists} wishlists with a product twice.`
+        `${repaired.carts} carts with a strap twice, ${repaired.wishlists} wishlists with a product twice, ` +
+        `${repaired.promotionUses} promotion use counts.`
     );
     if (repaired.duplicateNames.length) {
       console.error("These names are used more than once (ignoring upper and lower case). Rename one of each in the admin panel, then run this again:");

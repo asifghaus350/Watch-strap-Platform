@@ -281,9 +281,15 @@ export default function OrderDetailPage() {
             </div>
           </Panel>
 
-          <Panel title={`Items (${pluralize(order.items.reduce((sum, item) => sum + item.quantity, 0), 'unit')})`}>
+          <Panel
+            title={`Items (${pluralize(
+              order.items.filter((item) => !item.isGift).reduce((sum, item) => sum + item.quantity, 0),
+              'unit'
+            )}${order.items.some((item) => item.isGift) ? ' + free gift' : ''})`}
+          >
             <ul className="divide-y divide-line">
-              {order.items.map((item) => (
+              {/* Sold items first, then the free gift (packed too, but not sold). */}
+              {[...order.items].sort((a, b) => Number(Boolean(a.isGift)) - Number(Boolean(b.isGift))).map((item) => (
                 <li key={`${item.variantId}-${item.isGift ? 'gift' : 'sale'}`} className="flex gap-4 py-3 first:pt-0 last:pb-0">
                   <div className="size-14 shrink-0 overflow-hidden rounded-lg bg-sand">
                     {item.image ? <img src={thumbnail(item.image)} alt="" className="size-full object-cover" /> : null}

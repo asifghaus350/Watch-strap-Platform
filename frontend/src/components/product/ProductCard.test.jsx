@@ -1,8 +1,19 @@
 import { screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderWithProviders } from '../../test/render'
+import { promotionApi } from '../../api/endpoints'
+import { envelope, renderWithProviders } from '../../test/render'
 import ProductCard from './ProductCard'
+
+vi.mock('../../api/endpoints', () => ({
+  authApi: { profile: vi.fn(), logout: vi.fn() },
+  cartApi: { get: vi.fn(), preview: vi.fn(), merge: vi.fn() },
+  promotionApi: { live: vi.fn() },
+}))
+
+beforeEach(() => {
+  promotionApi.live.mockReturnValue(envelope([]))
+})
 
 const product = {
   _id: 'p1',
@@ -46,5 +57,26 @@ describe('ProductCard', () => {
       'href',
       '/products/vintage-suede?variant=v9'
     )
+  })
+
+  it('shows an "Offer" badge for an offer aimed at the strap, not for one that covers everything', async () => {
+    promotionApi.live.mockReturnValue(
+      envelope([
+        { _id: 'everything', title: 'Free delivery', type: 'free_shipping', scope: { categoryIds: [], collectionIds: [], productIds: [] } },
+        { _id: 'suede', title: 'Suede: second strap 20% off', type: 'second_item_discount', scope: { categoryIds: ['c-suede'], collectionIds: [], productIds: [] } },
+      ])
+    )
+    renderWithProviders(<ProductCard product={{ ...product, categoryIds: ['c-suede'], collectionIds: [] }} />)
+
+    expect(await screen.findByText('Offer')).toBeInTheDocument()
+    expect(screen.getByText(': Suede: second strap 20% off')).toBeInTheDocument()
+  })
+
+  it('shows no offer badge when only store-wide offers run', async () => {
+    promotionApi.live.mockReturnValue(envelope([{ _id: 'everything', title: 'Free delivery', type: 'free_shipping', scope: {} }]))
+    renderWithProviders(<ProductCard product={{ ...product, categoryIds: ['c-leather'], collectionIds: [] }} />)
+
+    expect(await screen.findByRole('link', { name: 'Vintage Suede' })).toBeInTheDocument()
+    expect(screen.queryByText('Offer')).not.toBeInTheDocument()
   })
 })

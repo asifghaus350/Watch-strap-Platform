@@ -7,6 +7,7 @@ const Payment = require("../../models/Payment");
 const Product = require("../../models/Product");
 const AppError = require("../../errors/AppError");
 const couponService = require("../coupons/coupon.service");
+const promotionService = require("../promotions/promotion.service");
 const inventoryService = require("../inventory/inventory.service");
 const { priceItems, withDiscount } = require("../cart/pricing");
 const { nextOrderNumber } = require("./orderNumber");
@@ -106,18 +107,43 @@ const placeOrder = async (userId, { addressId, paymentMethod, couponCode, notes,
   }
 
   const { summary } = priced;
-  // A free gift ships with the order and takes stock like any other line.
-  const lines = priced.gift ? [...priced.items, priced.gift] : priced.items;
+
+  // Taken outside the transaction on purpose: a checkout that fails leaves a
+  // gap in the numbers instead of rolling the counter back, which would hand
+  // the same number to the next order. It also keeps parallel checkouts from
+  // clashing on the counter inside their transactions.
+  const orderNumber = await nextOrderNumber();
 
   try {
     const order = await runAtomic(async ({ onRollback }) => {
       const orderId = new mongoose.Types.ObjectId();
 
-      for (const line of lines) {
+      for (const line of priced.items) {
         await inventoryService.takeForOrder(
           { variantId: line.variantId, quantity: line.quantity, name: line.product.name, orderId },
           onRollback
         );
+      }
+
+      // A free gift ships with the order and takes stock like any other line;
+      // if the last one went while the customer was checking out, the order
+      // goes ahead without it instead of failing.
+      let gift = priced.gift;
+      if (gift) {
+        try {
+          await inventoryService.takeForOrder({ variantId: gift.variantId, quantity: gift.quantity, name: gift.product.name, orderId }, onRollback);
+        } catch (error) {
+          if (error.statusCode !== 409) throw error;
+          gift = null;
+        }
+      }
+      const lines = gift ? [...priced.items, gift] : priced.items;
+      const promotions = summary.promotions.filter((promotion) => gift || promotion.type !== "free_gift");
+
+      // Each offer the order got takes one use (sets are not promotions).
+      for (const promotion of promotions.filter((item) => item.type !== "set")) {
+        await promotionService.redeem(promotion);
+        onRollback(() => promotionService.release(promotion.promotionId));
       }
 
       if (coupon) {
@@ -128,13 +154,13 @@ const placeOrder = async (userId, { addressId, paymentMethod, couponCode, notes,
       const [created] = await Order.create([
         {
           _id: orderId,
-          orderNumber: await nextOrderNumber(),
+          orderNumber,
           userId,
           items: lines.map(toOrderItem),
           shippingAddress: toShippingAddress(address),
           subtotal: summary.subtotal,
           promotionDiscount: summary.promotionDiscount,
-          promotions: summary.promotions.map(({ promotionId, title, type, discount }) => ({ promotionId, title, type, discount })),
+          promotions: promotions.map(({ promotionId, title, type, discount }) => ({ promotionId, title, type, discount })),
           discount: summary.discount,
           shippingFee: summary.shipping,
           tax: summary.tax,

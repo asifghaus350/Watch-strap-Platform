@@ -47,11 +47,11 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 ## C. Fixes and improvements (technical)
 
 - [x] **C28. "Out of stock only" filter** Done 2026-10-09 (also in the inventory CSV). in Admin → Inventory.
-- [ ] **C29. Promotions:**
+- [x] **C29. Promotions:** Done 2026-10-15: total and per-customer limits (with `usedCount`), "Offer" badge on cards for targeted offers, a sold-out gift is dropped instead of failing the order.
   - usage limits (total and per customer);
   - an offer badge on shop product cards;
   - when the gift sells out during checkout, drop the gift instead of failing the order.
-- [ ] **C30. Admin order page:** "Items (3 units)" counts the free gift; show the gift separately.
+- [x] **C30. Admin order page:** Done 2026-10-15: "Items (2 units + free gift)", gift listed last. "Items (3 units)" counts the free gift; show the gift separately.
 - [x] **C31. Database uniqueness.** Done 2026-10-14: case-insensitive unique name indexes (also materials and colours), a partial unique index for the default address, optimistic locking for carts, conditional wishlist updates, and `db:sync-indexes` repairs old data first. These rules were checked only in code, so two simultaneous requests could create duplicates:
   - product, category and collection names;
   - one default address;
@@ -60,12 +60,12 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 - [x] **C32. Indexes:** Done 2026-10-14: 4 unused indexes removed; stock, customers and coupons lists indexed; order-number search uses the unique index.
   - remove the 4 unused indexes (see the end of `docs/DATABASE.md`);
   - add indexes for low stock, the user and coupon lists, and order search.
-- [ ] **C33. Small data fixes:**
+- [x] **C33. Small data fixes:** Done 2026-10-15: order number taken before the transaction, `LugWidth.unit` enum, counters and activity log expire (30 days, 1 year); decided that a returned order keeps its coupon use.
   - On a replica set, a failed order can reuse its order number.
   - `LugWidth.unit` has no enum in the schema.
   - Counter documents grow every day, and the activity log has no retention.
   - **Decision:** should a returned order give its coupon use back?
-- [ ] **C34. Dev dependency audit:** `braces` and `sprintf-js` inside jest and nodemon (dev only; the fix needs major upgrades).
+- [x] **C34. Dev dependency audit:** Done 2026-10-15: nodemon replaced by `node --watch`; jest's js-yaml overridden to 4 (no sprintf-js). `npm audit`: 0 in both apps. `braces` and `sprintf-js` inside jest and nodemon (dev only; the fix needs major upgrades).
 - [ ] **C35. Rate limits in Redis** once the app runs on more than one server.
 - [x] **C36. Image processing:** Done 2026-10-14: every upload is turned upright, stripped of metadata, scaled to 1600 px (avatars 512) and saved as WebP with a 480 px thumbnail, used by cards, carts and tables. resize, thumbnails and compression on upload.
 - [ ] **C37. CMS:**

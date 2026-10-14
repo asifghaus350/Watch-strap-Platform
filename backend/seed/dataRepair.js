@@ -6,6 +6,8 @@
  * - More than one default address: the most recently updated stays default.
  * - The same strap twice in a cart: one line, quantities added (at most 10).
  * - The same product twice in a wishlist: kept once (the first time it was saved).
+ * - Promotion use counts (C29): set from the orders that used each offer
+ *   and were not cancelled, for offers made before uses were counted.
  * - Names that differ only in case (products, categories, collections,
  *   materials, colours) are NOT changed: they are listed, because only a
  *   person can choose the right name. The index sync stops until they are fixed.
@@ -19,6 +21,8 @@ const Collection = require("../src/models/Collection");
 const Material = require("../src/models/Material");
 const Color = require("../src/models/Color");
 const commerce = require("../src/config/commerce");
+const Order = require("../src/models/Order");
+const Promotion = require("../src/models/Promotion");
 
 const fixDefaultAddresses = async () => {
   const groups = await Address.aggregate([
@@ -77,10 +81,29 @@ const duplicateNames = async () => {
   return found;
 };
 
+const recountPromotionUses = async () => {
+  const rows = await Order.aggregate([
+    { $match: { orderStatus: { $ne: "cancelled" }, "promotions.0": { $exists: true } } },
+    { $unwind: "$promotions" },
+    { $match: { "promotions.type": { $ne: "set" } } },
+    { $group: { _id: "$promotions.promotionId", orders: { $sum: 1 } } },
+  ]);
+  const used = new Map(rows.map((row) => [String(row._id), row.orders]));
+  let fixed = 0;
+  for (const promotion of await Promotion.find().select("usedCount").lean()) {
+    const count = used.get(String(promotion._id)) ?? 0;
+    if ((promotion.usedCount ?? 0) === count) continue;
+    await Promotion.updateOne({ _id: promotion._id }, { $set: { usedCount: count } });
+    fixed += 1;
+  }
+  return fixed;
+};
+
 const repairData = async () => ({
   defaultAddresses: await fixDefaultAddresses(),
   carts: await mergeCartLines(),
   wishlists: await dedupeWishlists(),
+  promotionUses: await recountPromotionUses(),
   duplicateNames: await duplicateNames(),
 });
 

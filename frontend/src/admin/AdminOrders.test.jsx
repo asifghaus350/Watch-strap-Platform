@@ -159,6 +159,17 @@ describe('admin order detail', () => {
     expect(screen.getByText(/· Rahul Mehta$/)).toBeInTheDocument()
   })
 
+  it('counts sold units without the free gift and lists the gift last', async () => {
+    const gift = { variantId: 'v9', productName: 'Petite Nylon Loop', variantName: 'Black · 16mm', sku: 'PNL-16-BLACK', image: null, quantity: 1, unitPrice: 0, lineTotal: 0, isGift: true, attributes: {} }
+    orderApi.get.mockReturnValue(envelope(detail({ items: [gift, ...detail().items] })))
+    renderAdmin('/admin/orders/o1')
+
+    expect(await screen.findByRole('heading', { name: 'Items (2 units + free gift)' })).toBeInTheDocument()
+    const names = screen.getAllByText(/Heritage Leather|Petite Nylon Loop/).map((node) => node.textContent)
+    expect(names[0]).toMatch(/Heritage Leather/)
+    expect(names.at(-1)).toMatch(/Petite Nylon Loop/)
+  })
+
   it('moves the order to its next step with a note', async () => {
     const user = userEvent.setup()
     orderApi.get.mockReturnValue(envelope(detail()))

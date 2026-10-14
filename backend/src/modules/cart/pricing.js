@@ -111,7 +111,9 @@ const buildSummary = (lines, rules, { promotions = NO_PROMOTIONS, discount = 0, 
  */
 const applyPromotions = async (lines, byId, { userId } = {}) => {
   const [promotions, sets] = await Promise.all([promotionService.getLivePromotions(), bundleService.getLiveSets()]);
-  const live = [...promotions, ...sets];
+  // Per-customer limits: a guest is checked when they sign in to check out.
+  const usedUp = await promotionService.usedUpBy(userId, promotions);
+  const live = [...promotions.filter((promotion) => !usedUp.has(String(promotion._id))), ...sets];
   const buyable = lines.filter((line) => !line.issue);
   if (!live.length || !buyable.length) return { ...NO_PROMOTIONS, gift: null };
 
