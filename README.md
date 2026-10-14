@@ -40,7 +40,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Run the store without code changes.** Admins set the store name, contact details, delivery charges, the announcement bar and the new-arrival window, and choose the order, visibility and headings of the homepage sections. Checkout prices delivery from these settings.
 - **Activity log.** Every change an admin makes is recorded in plain words, for example "Moved order WS-261005-0001 to shipped" or "Changed stock of HFL-20-TAN by +25 (Supplier delivery)". The log stores the names of changed fields, never their values, so passwords cannot end up in it.
 - **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
-- **Tested.** 498 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 268 frontend tests; and a 222-request Postman collection covers the same API.
+- **Tested.** 509 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 268 frontend tests; and a 222-request Postman collection covers the same API.
 
 ## 📸 Screenshots
 
@@ -308,7 +308,7 @@ The server refuses to start when a required variable is missing.
 | `npm start` | Start for production |
 | `npm test` | Run the API test suite |
 | `npm run seed` | Replace the database with demo data (development only) |
-| `npm run db:sync-indexes` | Make database indexes match the models |
+| `npm run db:sync-indexes` | Make database indexes match the models. It first repairs data that would break a unique rule (several default addresses, a strap twice in a cart, a product twice in a wishlist) and lists names used twice, which you rename in the admin panel. Run it once after pulling C31 |
 | `npm run db:migrate` | Run one-off data migrations |
 
 ## 🔌 API

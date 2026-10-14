@@ -41,6 +41,12 @@ const cartSchema = new mongoose.Schema(
     },
 
     items: [cartItemSchema],
+
+    // Bumped by every change (see cart.service mutateCart). A change saves
+    // only if nobody else changed the cart since it was read, so two
+    // requests at once can never add the same strap twice. No default on
+    // purpose: carts saved before it existed simply lack it.
+    revision: { type: Number },
   },
   {
     timestamps: true,

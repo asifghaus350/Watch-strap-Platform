@@ -5,6 +5,7 @@ const ProductVariant = require("../../models/ProductVariant");
 const Category = require("../../models/Category");
 const Collection = require("../../models/Collection");
 const AppError = require("../../errors/AppError");
+const { CASE_INSENSITIVE } = require("../../utils/collation");
 
 const POPULATE = [
   { path: "categoryIds", select: "name slug type" },
@@ -57,7 +58,7 @@ const assertUnique = async ({ name, slug }, excludeId) => {
   const query = { $or: conditions };
   if (excludeId) query._id = { $ne: excludeId };
 
-  if (await Product.exists(query)) {
+  if (await Product.exists(query).collation(CASE_INSENSITIVE)) {
     throw new AppError("Product with the same name or slug already exists", 409);
   }
 };

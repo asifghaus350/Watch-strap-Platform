@@ -52,7 +52,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
   - an offer badge on shop product cards;
   - when the gift sells out during checkout, drop the gift instead of failing the order.
 - [ ] **C30. Admin order page:** "Items (3 units)" counts the free gift; show the gift separately.
-- [ ] **C31. Database uniqueness.** These rules are checked only in code, so two simultaneous requests can create duplicates:
+- [x] **C31. Database uniqueness.** Done 2026-10-14: case-insensitive unique name indexes (also materials and colours), a partial unique index for the default address, optimistic locking for carts, conditional wishlist updates, and `db:sync-indexes` repairs old data first. These rules were checked only in code, so two simultaneous requests could create duplicates:
   - product, category and collection names;
   - one default address;
   - one cart line per variant;

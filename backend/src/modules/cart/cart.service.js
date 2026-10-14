@@ -51,27 +51,55 @@ const assertBuyable = (variant, quantity) => {
   }
 };
 
-const findLine = (cart, variantId) => cart.items.find((item) => String(item.variantId) === String(variantId));
-
 const getCart = async (userId) => pricedCart(await getOrCreateCart(userId));
+
+const MAX_TRIES = 8;
+
+// A short random pause before trying again, so requests that clashed do not clash again.
+const pause = (attempt) => new Promise((resolve) => setTimeout(resolve, Math.random() * 15 * (attempt + 1)));
+
+const plainItems = (items) => items.map(({ variantId, quantity, addedAt }) => ({ variantId, quantity, addedAt }));
+
+/**
+ * Changes a cart safely when requests arrive together (two tabs, a double
+ * click, a merge right after login). `change` gets a copy of the lines and
+ * returns { items, ...anything } or throws an AppError; the new lines are
+ * saved only if the cart's revision is still the one that was read,
+ * otherwise the change runs again on the fresh cart.
+ */
+const mutateCart = async (userId, change) => {
+  for (let attempt = 0; attempt < MAX_TRIES; attempt += 1) {
+    await getOrCreateCart(userId);
+    // Read raw: a cart saved before `revision` existed has none (null matches it).
+    const cart = await Cart.findOne({ userId }).lean();
+    const result = await change(plainItems(cart.items));
+    const saved = await Cart.updateOne(
+      { _id: cart._id, revision: cart.revision ?? null },
+      { $set: { items: result.items }, $inc: { revision: 1 } },
+      { runValidators: true }
+    );
+    if (saved.modifiedCount === 1) return { ...result, cart: { userId, items: result.items } };
+    await pause(attempt);
+  }
+  throw new AppError("Your cart changed at the same moment. Please try again.", 409);
+};
+
+const sameVariant = (variantId) => (item) => String(item.variantId) === String(variantId);
 
 /** Adds to the existing quantity when the variant is already in the cart. */
 const addItem = async (userId, { variantId, quantity }) => {
-  const cart = await getOrCreateCart(userId);
   const variant = await loadVariant(variantId);
-  const line = findLine(cart, variantId);
-
-  if (!line && cart.items.length >= commerce.maxCartItems) {
-    throw new AppError(`Your cart can hold up to ${commerce.maxCartItems} different straps`, 400);
-  }
-
-  const nextQuantity = (line ? line.quantity : 0) + quantity;
-  assertBuyable(variant, nextQuantity);
-
-  if (line) line.quantity = nextQuantity;
-  else cart.items.push({ variantId, quantity });
-
-  await cart.save();
+  const { cart } = await mutateCart(userId, (items) => {
+    const line = items.find(sameVariant(variantId));
+    if (!line && items.length >= commerce.maxCartItems) {
+      throw new AppError(`Your cart can hold up to ${commerce.maxCartItems} different straps`, 400);
+    }
+    const nextQuantity = (line ? line.quantity : 0) + quantity;
+    assertBuyable(variant, nextQuantity);
+    if (line) line.quantity = nextQuantity;
+    else items.push({ variantId, quantity, addedAt: new Date() });
+    return { items };
+  });
   return pricedCart(cart);
 };
 
@@ -79,61 +107,57 @@ const addItem = async (userId, { variantId, quantity }) => {
  * Adds several straps at once (a set): every one is checked first, so
  * either all of them go into the cart or none do.
  */
-const addItems = async (userId, items) => {
-  const cart = await getOrCreateCart(userId);
+const addItems = async (userId, requested) => {
   const wanted = new Map();
-  for (const { variantId, quantity } of items) wanted.set(String(variantId), (wanted.get(String(variantId)) ?? 0) + quantity);
+  for (const { variantId, quantity } of requested) wanted.set(String(variantId), (wanted.get(String(variantId)) ?? 0) + quantity);
+  const variants = new Map(await Promise.all([...wanted.keys()].map(async (variantId) => [variantId, await loadVariant(variantId)])));
 
-  const newLines = [...wanted.keys()].filter((variantId) => !findLine(cart, variantId)).length;
-  if (cart.items.length + newLines > commerce.maxCartItems) {
-    throw new AppError(`Your cart can hold up to ${commerce.maxCartItems} different straps`, 400);
-  }
-
-  for (const [variantId, quantity] of wanted) {
-    const line = findLine(cart, variantId);
-    const variant = await loadVariant(variantId);
-    try {
-      assertBuyable(variant, (line ? line.quantity : 0) + quantity);
-    } catch (error) {
-      // Say which strap of the set is the problem.
-      if (variant?.productId?.name) error.message = `${variant.productId.name}: ${error.message}`;
-      throw error;
+  const { cart } = await mutateCart(userId, (items) => {
+    const newLines = [...wanted.keys()].filter((variantId) => !items.some(sameVariant(variantId))).length;
+    if (items.length + newLines > commerce.maxCartItems) {
+      throw new AppError(`Your cart can hold up to ${commerce.maxCartItems} different straps`, 400);
     }
-  }
-  for (const [variantId, quantity] of wanted) {
-    const line = findLine(cart, variantId);
-    if (line) line.quantity += quantity;
-    else cart.items.push({ variantId, quantity });
-  }
 
-  await cart.save();
+    for (const [variantId, quantity] of wanted) {
+      const line = items.find(sameVariant(variantId));
+      const variant = variants.get(variantId);
+      try {
+        assertBuyable(variant, (line ? line.quantity : 0) + quantity);
+      } catch (error) {
+        // Say which strap of the set is the problem.
+        if (variant?.productId?.name) error.message = `${variant.productId.name}: ${error.message}`;
+        throw error;
+      }
+    }
+    for (const [variantId, quantity] of wanted) {
+      const line = items.find(sameVariant(variantId));
+      if (line) line.quantity += quantity;
+      else items.push({ variantId, quantity, addedAt: new Date() });
+    }
+    return { items };
+  });
   return pricedCart(cart);
 };
 
 const updateItem = async (userId, variantId, quantity) => {
-  const cart = await getOrCreateCart(userId);
-  const line = findLine(cart, variantId);
-
-  if (!line) throw new AppError("This strap is not in your cart", 404);
-
-  assertBuyable(await loadVariant(variantId), quantity);
-
-  line.quantity = quantity;
-  await cart.save();
+  const variant = await loadVariant(variantId);
+  const { cart } = await mutateCart(userId, (items) => {
+    const line = items.find(sameVariant(variantId));
+    if (!line) throw new AppError("This strap is not in your cart", 404);
+    assertBuyable(variant, quantity);
+    line.quantity = quantity;
+    return { items };
+  });
   return pricedCart(cart);
 };
 
 const removeItem = async (userId, variantId) => {
-  const cart = await getOrCreateCart(userId);
-  cart.items = cart.items.filter((item) => String(item.variantId) !== String(variantId));
-  await cart.save();
+  const { cart } = await mutateCart(userId, (items) => ({ items: items.filter((item) => !sameVariant(variantId)(item)) }));
   return pricedCart(cart);
 };
 
 const clearCart = async (userId) => {
-  const cart = await getOrCreateCart(userId);
-  cart.items = [];
-  await cart.save();
+  const { cart } = await mutateCart(userId, () => ({ items: [] }));
   return pricedCart(cart);
 };
 
@@ -143,31 +167,30 @@ const clearCart = async (userId) => {
  * can be bought.
  */
 const mergeGuestCart = async (userId, guestItems) => {
-  const cart = await getOrCreateCart(userId);
   const variants = await ProductVariant.find({ _id: { $in: guestItems.map((item) => item.variantId) } })
     .populate({ path: "productId", select: "isActive" })
     .lean();
   const byId = new Map(variants.map((variant) => [String(variant._id), variant]));
 
-  let skipped = 0;
+  const { cart, skipped } = await mutateCart(userId, (items) => {
+    let skippedCount = 0;
+    for (const { variantId, quantity } of guestItems) {
+      const variant = byId.get(String(variantId));
+      const max = variant && isPurchasable(variant) ? maxBuyable(variant) : 0;
+      const line = items.find(sameVariant(variantId));
 
-  for (const { variantId, quantity } of guestItems) {
-    const variant = byId.get(String(variantId));
-    const max = variant && isPurchasable(variant) ? maxBuyable(variant) : 0;
-    const line = findLine(cart, variantId);
+      if (max === 0 || (!line && items.length >= commerce.maxCartItems)) {
+        skippedCount += 1;
+        continue;
+      }
 
-    if (max === 0 || (!line && cart.items.length >= commerce.maxCartItems)) {
-      skipped += 1;
-      continue;
+      const merged = Math.min((line ? line.quantity : 0) + quantity, max);
+      if (line) line.quantity = merged;
+      else items.push({ variantId, quantity: merged, addedAt: new Date() });
     }
+    return { items, skipped: skippedCount };
+  });
 
-    const merged = Math.min((line ? line.quantity : 0) + quantity, max);
-
-    if (line) line.quantity = merged;
-    else cart.items.push({ variantId, quantity: merged });
-  }
-
-  await cart.save();
   return { ...(await pricedCart(cart)), skipped };
 };
 
