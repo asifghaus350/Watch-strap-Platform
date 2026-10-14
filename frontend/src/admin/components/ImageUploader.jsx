@@ -3,6 +3,7 @@ import { useId, useRef, useState } from 'react'
 import { adminCatalogApi } from '../../api/endpoints'
 import Icon from '../../components/common/Icon'
 import { Button } from '../../components/common/ui'
+import { thumbnail } from '../../utils/images'
 
 const TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_BYTES = 5 * 1024 * 1024
@@ -73,7 +74,7 @@ export default function ImageUploader({ label, value, onChange, error, hint, max
       <ul aria-labelledby={inputId} className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {value.map((src, index) => (
           <li key={src} className="group relative overflow-hidden rounded-lg border border-line bg-sand">
-            <img src={src} alt={`Image ${index + 1}`} className="aspect-square w-full object-cover" />
+            <img src={thumbnail(src)} alt={`Image ${index + 1}`} className="aspect-square w-full object-cover" />
             {index === 0 ? (
               <span className="absolute left-2 top-2 rounded-full bg-ink px-2 py-0.5 text-[11px] font-medium text-paper">Main</span>
             ) : null}

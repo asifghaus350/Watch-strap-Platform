@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { countActiveFilters, readFilters, updateFilters } from './filters'
 import { formatPrice, offerTitle, pluralize } from './format'
+import { thumbnail } from './images'
 import { initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from './variants'
 import { validateLogin, validateRegister } from './validators'
 
@@ -16,6 +17,19 @@ describe('formatPrice', () => {
   it('pluralizes', () => {
     expect(pluralize(1, 'review')).toBe('1 review')
     expect(pluralize(3, 'review')).toBe('3 reviews')
+  })
+})
+
+describe('thumbnail', () => {
+  it('uses the stored thumbnail of a processed upload, Cloudinary scaling, and leaves other images alone', () => {
+    expect(thumbnail('http://localhost:5000/uploads/2026/10/ab12-1600.webp')).toBe('http://localhost:5000/uploads/2026/10/ab12-480.webp')
+    expect(thumbnail('https://res.cloudinary.com/shop/image/upload/v17/watch-strap/x.webp')).toBe(
+      'https://res.cloudinary.com/shop/image/upload/c_limit,w_480,q_auto,f_auto/v17/watch-strap/x.webp'
+    )
+    // Older uploads have no thumbnail; placeholders and other sites are untouched.
+    expect(thumbnail('http://localhost:5000/uploads/2026/09/old.jpg')).toBe('http://localhost:5000/uploads/2026/09/old.jpg')
+    expect(thumbnail('https://placehold.co/800x800/png')).toBe('https://placehold.co/800x800/png')
+    expect(thumbnail(null)).toBeNull()
   })
 })
 

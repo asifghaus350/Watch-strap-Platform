@@ -1202,19 +1202,12 @@ The services enforce these rules across collections. Each one gives the code tha
 
 Found while writing these notes. None of them breaks the store at its current size. They are listed so they can be fixed deliberately.
 
-**Indexes that no query uses**
+**Indexes** (C32, 2026-10-14)
 
-| Collection | Indexes | Why they go unused |
-|---|---|---|
-| Product | `{isActive, minPrice}`, `{isActive, soldCount: -1}`, `{isActive, createdAt: -1}` | Search and Find My Strap sort inside an aggregation, on fields worked out after a `$lookup`. Only the `isActive` prefix helps |
-| Payment | `{userId, createdAt: -1}` | No query lists payments by user |
-
-**Queries with no supporting index**
-- The low-stock lists, which use a `$expr` stock comparison.
-- The admin user and coupon lists, sorted by `createdAt`.
-- Admin order search, which uses an unanchored regex.
-
-These are fine while the collections are small.
+- Removed, because no query used them: Product `{isActive, minPrice}`, `{isActive, soldCount: -1}`, `{isActive, createdAt: -1}` (listings sort inside an aggregation on fields worked out after a `$lookup`) and Payment `{userId, createdAt: -1}` (nothing lists payments by customer).
+- Added: ProductVariant `{stock: 1, sku: 1}` (admin inventory and the dashboard, lowest stock first: low and sold-out variants are at the start, so their lists stop early), User `{createdAt: -1, _id: -1}` (customers list and CSV), Coupon `{createdAt: -1}` (coupons list).
+- Admin order search: a search that starts like an order number (`WS-2610`, `ws261014-0001`) is matched from the start and uses the unique `orderNumber` index. Names, emails, phones and number endings (`0011`) still use the slower text match, which is fine at this size.
+- The low-stock count still compares two fields (`$expr`), which no index can serve; it reads the active variants, a few hundred.
 
 **Rules kept only by services, not by a unique index**
 

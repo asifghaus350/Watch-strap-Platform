@@ -138,9 +138,8 @@ const productSchema = new mongoose.Schema(
 );
 
 productSchema.index({ isActive: 1, categoryIds: 1 });
-productSchema.index({ isActive: 1, minPrice: 1 });
-productSchema.index({ isActive: 1, soldCount: -1 });
-productSchema.index({ isActive: 1, createdAt: -1 });
+// No price, sold-count or date indexes: listings sort inside an aggregation
+// on fields worked out after a $lookup, so no index could serve them (C32).
 
 // One name per product, whatever the case ("Leather" and "leather" clash).
 productSchema.index({ name: 1 }, { unique: true, collation: CASE_INSENSITIVE });

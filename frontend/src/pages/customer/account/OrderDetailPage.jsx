@@ -14,6 +14,7 @@ import { Modal } from '../../../components/common/Modal'
 import ReviewForm from '../../../components/reviews/ReviewForm'
 import ReviewStatus from '../../../components/reviews/ReviewStatus'
 import { useMyReviews } from '../../../hooks/useMyReviews'
+import { thumbnail } from '../../../utils/images'
 
 /** Under each item of a delivered order: write a review, or see where it stands. */
 function ItemReview({ item, review, onOpen }) {
@@ -214,7 +215,7 @@ export default function OrderDetailPage() {
             {order.items.map((item) => (
               <li key={`${item.variantId}-${item.isGift ? 'gift' : 'sale'}`} className="flex gap-4 py-4 first:pt-0 last:pb-0">
                 <div className="size-16 shrink-0 overflow-hidden rounded-lg bg-sand">
-                  {item.image ? <img src={item.image} alt="" className="size-full object-cover" /> : null}
+                  {item.image ? <img src={thumbnail(item.image)} alt="" className="size-full object-cover" /> : null}
                 </div>
                 <div className="min-w-0 flex-1 text-sm">
                   {item.isGift ? (

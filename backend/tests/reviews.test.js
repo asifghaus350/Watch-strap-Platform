@@ -1,5 +1,6 @@
 const zlib = require("zlib");
 
+const { PNG } = require("./imageFixtures");
 const { db, api, bearer, createUser } = require("./helpers");
 const { seedShop, shopper, admin } = require("./shopFixtures");
 const Product = require("../src/models/Product");
@@ -162,27 +163,15 @@ describe("moderation and ratings", () => {
 });
 
 describe("POST /api/uploads/reviews", () => {
-  const png = () => {
-    const chunk = (type, data) => {
-      const length = Buffer.alloc(4);
-      length.writeUInt32BE(data.length);
-      return Buffer.concat([length, Buffer.from(type), data, Buffer.alloc(4)]);
-    };
-    const header = Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]);
-    return Buffer.concat([
-      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-      chunk("IHDR", header),
-      chunk("IDAT", zlib.deflateSync(Buffer.from([0, 255, 0, 0]))),
-      chunk("IEND", Buffer.alloc(0)),
-    ]);
-  };
+  // A real image: uploads are decoded and re-encoded.
+  const png = () => PNG;
 
   it("lets a signed-in customer upload up to 3 photos", async () => {
     const { token } = await createUser();
 
     const one = await api().post("/api/uploads/reviews").set(bearer(token)).attach("images", png(), "strap.png");
     expect(one.status).toBe(201);
-    expect(one.body.data[0].url).toMatch(/\/uploads\/.+\.png$/);
+    expect(one.body.data[0].url).toMatch(/\/uploads\/.+-1600\.webp$/);
 
     let four = api().post("/api/uploads/reviews").set(bearer(token));
     for (let i = 0; i < 4; i += 1) four = four.attach("images", png(), `strap-${i}.png`);

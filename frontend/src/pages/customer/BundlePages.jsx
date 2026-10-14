@@ -10,6 +10,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { formatPrice } from '../../utils/format'
 import { colorOf, colorOptions, initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from '../../utils/variants'
 import NotFoundPage from './NotFoundPage'
+import { thumbnail } from '../../utils/images'
 
 /** The set's cover, or its straps' photos side by side. */
 function SetImages({ bundle, className = '' }) {
@@ -18,7 +19,7 @@ function SetImages({ bundle, className = '' }) {
     <div className={`grid size-full grid-cols-2 gap-1 ${className}`}>
       {bundle.products.slice(0, 4).map((product) =>
         product.image ? (
-          <img key={product._id} src={product.image} alt="" className="size-full object-cover" />
+          <img key={product._id} src={thumbnail(product.image)} alt="" className="size-full object-cover" />
         ) : (
           <span key={product._id} className="bg-sand" />
         ),
@@ -103,7 +104,7 @@ function StrapPicker({ product, variant, onPick }) {
   return (
     <li className="flex gap-4 rounded-card border border-line bg-surface p-4">
       <Link to={`/products/${product.slug}${variant ? `?variant=${variant._id}` : ''}`} className="size-24 shrink-0 overflow-hidden rounded-lg bg-sand sm:size-28">
-        {image ? <img src={image} alt={product.name} className="size-full object-cover" /> : null}
+        {image ? <img src={thumbnail(image)} alt={product.name} className="size-full object-cover" /> : null}
       </Link>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">

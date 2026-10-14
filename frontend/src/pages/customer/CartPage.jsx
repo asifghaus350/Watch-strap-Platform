@@ -10,6 +10,7 @@ import { useCart } from '../../context/CartContext'
 import { useToast } from '../../context/ToastContext'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { formatPrice, pluralize } from '../../utils/format'
+import { thumbnail } from '../../utils/images'
 
 const ISSUE_TEXT = {
   unavailable: 'No longer available. Remove it to continue.',
@@ -39,7 +40,7 @@ function CartLine({ line }) {
   return (
     <li className={`flex gap-4 py-6 ${busy ? 'opacity-60' : ''}`}>
       <div className="size-24 shrink-0 overflow-hidden rounded-lg bg-sand sm:size-28">
-        {line.image ? <img src={line.image} alt="" className="size-full object-cover" /> : null}
+        {line.image ? <img src={thumbnail(line.image)} alt="" className="size-full object-cover" /> : null}
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col">

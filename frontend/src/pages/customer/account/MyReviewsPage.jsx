@@ -10,6 +10,7 @@ import { useToast } from '../../../context/ToastContext'
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle'
 import { useMyReviews } from '../../../hooks/useMyReviews'
 import { formatDate } from '../../../utils/orders'
+import { thumbnail } from '../../../utils/images'
 
 /** The customer's reviews and whether each is published. */
 export default function MyReviewsPage() {
@@ -42,7 +43,7 @@ export default function MyReviewsPage() {
               <li key={review._id} className="rounded-card border border-line bg-surface p-5">
                 <div className="flex gap-4">
                   <span className="size-16 shrink-0 overflow-hidden rounded-lg bg-sand">
-                    {review.productId?.images?.[0] ? <img src={review.productId.images[0]} alt="" className="size-full object-cover" /> : null}
+                    {review.productId?.images?.[0] ? <img src={thumbnail(review.productId.images[0])} alt="" className="size-full object-cover" /> : null}
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-start justify-between gap-2">

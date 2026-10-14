@@ -46,15 +46,15 @@ const router = express.Router();
 
 // POST /api/uploads (admin) — multipart/form-data, field "images" (1–10 files,
 // jpg / png / webp, 5 MB each). Returns the URLs to store on products/variants.
-router.post("/", adminOnly, receiveImages, uploadController.uploadImages);
+router.post("/", adminOnly, receiveImages, uploadController.uploadImages("photo"));
 
 // POST /api/uploads/reviews (customer) — up to 3 photos for a review.
-router.post("/reviews", authenticate, receiveReviewImages, uploadController.uploadImages);
+router.post("/reviews", authenticate, receiveReviewImages, uploadController.uploadImages("photo"));
 
 // POST /api/uploads/avatar (signed in) — one photo; save its URL with PUT /api/auth/profile.
-router.post("/avatar", authenticate, receiveOne("Choose one photo for your profile"), uploadController.uploadImages);
+router.post("/avatar", authenticate, receiveOne("Choose one photo for your profile"), uploadController.uploadImages("avatar"));
 
 // POST /api/uploads/gallery (signed in) — one photo; send its URL to POST /api/gallery.
-router.post("/gallery", authenticate, receiveOne("Choose one photo"), uploadController.uploadImages);
+router.post("/gallery", authenticate, receiveOne("Choose one photo"), uploadController.uploadImages("photo"));
 
 module.exports = router;

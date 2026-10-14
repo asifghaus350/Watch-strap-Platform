@@ -57,7 +57,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
   - one default address;
   - one cart line per variant;
   - no duplicate wishlist entries.
-- [ ] **C32. Indexes:**
+- [x] **C32. Indexes:** Done 2026-10-14: 4 unused indexes removed; stock, customers and coupons lists indexed; order-number search uses the unique index.
   - remove the 4 unused indexes (see the end of `docs/DATABASE.md`);
   - add indexes for low stock, the user and coupon lists, and order search.
 - [ ] **C33. Small data fixes:**
@@ -67,7 +67,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
   - **Decision:** should a returned order give its coupon use back?
 - [ ] **C34. Dev dependency audit:** `braces` and `sprintf-js` inside jest and nodemon (dev only; the fix needs major upgrades).
 - [ ] **C35. Rate limits in Redis** once the app runs on more than one server.
-- [ ] **C36. Image processing:** resize, thumbnails and compression on upload.
+- [x] **C36. Image processing:** Done 2026-10-14: every upload is turned upright, stripped of metadata, scaled to 1600 px (avatars 512) and saved as WebP with a 480 px thumbnail, used by cards, carts and tables. resize, thumbnails and compression on upload.
 - [ ] **C37. CMS:**
   - SEO meta (description, share image);
   - `sitemap.xml` and `robots.txt`;

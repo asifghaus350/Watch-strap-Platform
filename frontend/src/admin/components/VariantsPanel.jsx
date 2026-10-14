@@ -13,6 +13,7 @@ import { SelectField, TextField, ToggleField } from './fields'
 import ImageUploader from './ImageUploader'
 import { ConfirmDialog, Modal } from './Modal'
 import { Panel, StatusPill } from './PageHeader'
+import { thumbnail } from '../../utils/images'
 
 const SKU = /^[A-Z0-9_-]+$/
 
@@ -277,7 +278,7 @@ export default function VariantsPanel({ product }) {
           <span className="size-9 shrink-0 overflow-hidden rounded-md bg-sand">
             {/* Like the store: the variant's own photo, else the product's main one. */}
             {variant.images?.[0] || product.images?.[0] ? (
-              <img src={variant.images?.[0] || product.images[0]} alt="" className="size-full object-cover" />
+              <img src={thumbnail(variant.images?.[0] || product.images[0])} alt="" className="size-full object-cover" />
             ) : null}
           </span>
           <span className="font-medium">{variant.sku}</span>

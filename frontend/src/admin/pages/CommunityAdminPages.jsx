@@ -15,6 +15,7 @@ import { FilterSelect, SearchInput, SelectField, TextAreaField } from '../compon
 import { ConfirmDialog } from '../components/Modal'
 import PageHeader, { Panel } from '../components/PageHeader'
 import { useListParams } from '../hooks/useListParams'
+import { thumbnail } from '../../utils/images'
 
 function Tabs({ label, tabs, value, onChange, count }) {
   return (
@@ -133,7 +134,7 @@ export function GalleryAdminPage() {
             {photos.data.data.map((photo) => (
               <li key={photo._id} className="flex flex-col overflow-hidden rounded-card border border-line bg-surface">
                 <a href={photo.image} target="_blank" rel="noreferrer" className="block bg-sand">
-                  <img src={photo.image} alt={photo.caption || 'Customer photo'} className="aspect-[4/3] w-full object-cover" />
+                  <img src={thumbnail(photo.image)} alt={photo.caption || 'Customer photo'} className="aspect-[4/3] w-full object-cover" />
                 </a>
                 <div className="flex flex-1 flex-col p-4 text-sm">
                   <div className="flex items-start justify-between gap-2">

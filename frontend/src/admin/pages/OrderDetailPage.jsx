@@ -12,6 +12,7 @@ import { ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS, WHATSAPP_EVENT, WHATSAPP_
 import { TextAreaField } from '../components/fields'
 import { ConfirmDialog } from '../components/Modal'
 import PageHeader, { Panel } from '../components/PageHeader'
+import { thumbnail } from '../../utils/images'
 
 /** The forward steps an admin can take, in words, with a hint for the note. */
 const STEPS = {
@@ -285,7 +286,7 @@ export default function OrderDetailPage() {
               {order.items.map((item) => (
                 <li key={`${item.variantId}-${item.isGift ? 'gift' : 'sale'}`} className="flex gap-4 py-3 first:pt-0 last:pb-0">
                   <div className="size-14 shrink-0 overflow-hidden rounded-lg bg-sand">
-                    {item.image ? <img src={item.image} alt="" className="size-full object-cover" /> : null}
+                    {item.image ? <img src={thumbnail(item.image)} alt="" className="size-full object-cover" /> : null}
                   </div>
                   <div className="min-w-0 flex-1 text-sm">
                     <p className="font-medium">

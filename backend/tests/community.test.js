@@ -1,6 +1,7 @@
 const fs = require("fs");
 const mongoose = require("mongoose");
 
+const { PNG } = require("./imageFixtures");
 const { db, api, bearer, createUser, createAdmin } = require("./helpers");
 const { seedShop } = require("./shopFixtures");
 const uploadConfig = require("../src/config/uploads");
@@ -134,7 +135,7 @@ describe("customer gallery", () => {
 
   it("takes one gallery upload at a time", async () => {
     const { token } = await createUser();
-    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
+    const png = PNG;
 
     const one = await api().post("/api/uploads/gallery").set(bearer(token)).attach("images", png, "a.png");
     expect(one.status).toBe(201);

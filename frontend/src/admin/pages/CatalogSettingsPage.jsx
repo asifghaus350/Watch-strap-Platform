@@ -13,6 +13,7 @@ import { ConfirmDialog, Modal } from '../components/Modal'
 import PageHeader, { StatusPill } from '../components/PageHeader'
 import { slugify } from '../format'
 import { useCatalogList, useRefreshCatalog } from '../hooks/useCatalogLists'
+import { thumbnail } from '../../utils/images'
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const HEX = /^#(?:[0-9a-fA-F]{3}){1,2}$/
@@ -235,7 +236,7 @@ function ResourcePanel({ resource }) {
           {resource === 'colors' ? (
             <span className="size-6 shrink-0 rounded-full border border-line" style={{ background: row.hexCode || 'transparent' }} aria-hidden="true" />
           ) : row.image ? (
-            <img src={row.image} alt="" className="size-8 shrink-0 rounded-md object-cover" />
+            <img src={thumbnail(row.image)} alt="" className="size-8 shrink-0 rounded-md object-cover" />
           ) : null}
           <span className="font-medium">{row.name ?? row.label}</span>
         </span>

@@ -24,6 +24,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { formatPrice } from '../../utils/format'
 import { colorOf, colorOptions, initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from '../../utils/variants'
 import NotFoundPage from './NotFoundPage'
+import { thumbnail } from '../../utils/images'
 
 /** Product photos, plus the strap drawn on a watch ("On a watch") when a variant is selected. */
 function Gallery({ images, name, preview, onWatch = false, onWatchChange = () => {} }) {
@@ -55,7 +56,7 @@ function Gallery({ images, name, preview, onWatch = false, onWatchChange = () =>
                 i === index ? 'border-ink' : 'border-transparent opacity-70 hover:opacity-100'
               }`}
             >
-              <img src={image} alt="" className="size-full object-cover" />
+              <img src={thumbnail(image)} alt="" className="size-full object-cover" />
             </button>
           ))}
           {preview ? (

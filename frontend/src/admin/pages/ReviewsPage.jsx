@@ -14,6 +14,7 @@ import { FilterSelect, SearchInput, TextAreaField } from '../components/fields'
 import { ConfirmDialog } from '../components/Modal'
 import PageHeader from '../components/PageHeader'
 import { useListParams } from '../hooks/useListParams'
+import { thumbnail } from '../../utils/images'
 
 const TABS = [
   { value: 'pending', label: 'Waiting' },
@@ -53,7 +54,7 @@ function ReviewCard({ review, onAction }) {
           {review.images.map((src, index) => (
             <li key={src}>
               <a href={src} target="_blank" rel="noreferrer" className="block size-16 overflow-hidden rounded-md bg-sand">
-                <img src={src} alt={`Photo ${index + 1}`} className="size-full object-cover" />
+                <img src={thumbnail(src)} alt={`Photo ${index + 1}`} className="size-full object-cover" />
               </a>
             </li>
           ))}

@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { searchApi } from '../../api/endpoints'
 import { formatPrice } from '../../utils/format'
 import Icon from '../common/Icon'
+import { thumbnail } from '../../utils/images'
 
 /** The text after a short pause, so a request is not sent for every key. */
 function useDebounced(value, delay = 200) {
@@ -191,7 +192,7 @@ export default function SearchBox({ id, className = '' }) {
                 }`}
               >
                 {option.image ? (
-                  <img src={option.image} alt="" className="size-9 shrink-0 rounded-md bg-sand object-cover" />
+                  <img src={thumbnail(option.image)} alt="" className="size-9 shrink-0 rounded-md bg-sand object-cover" />
                 ) : (
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-sand text-ink-soft">
                     <Icon name={option.icon} className="size-4" />

@@ -3,6 +3,8 @@ const path = require("path");
 
 const { db, api, bearer, createUser, createAdmin } = require("./helpers");
 const uploadConfig = require("../src/config/uploads");
+const sharp = require("sharp");
+const { PNG, JPEG, WEBP, bigJpeg } = require("./imageFixtures");
 
 beforeAll(db.connect);
 afterAll(async () => {
@@ -10,18 +12,6 @@ afterAll(async () => {
   fs.rmSync(uploadConfig.dir, { recursive: true, force: true });
 });
 
-// Minimal byte signatures; enough for type detection.
-const PNG = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  Buffer.alloc(32),
-]);
-const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(32)]);
-const WEBP = Buffer.concat([
-  Buffer.from("RIFF"),
-  Buffer.alloc(4),
-  Buffer.from("WEBP"),
-  Buffer.alloc(32),
-]);
 const SCRIPT = Buffer.from("#!/bin/sh\necho not an image\n");
 
 const countStoredFiles = () => {
@@ -54,16 +44,67 @@ describe("POST /api/uploads", () => {
     ]);
 
     expect(res.status).toBe(201);
-    expect(res.body.data.map((file) => file.mimeType)).toEqual([
-      "image/png",
-      "image/jpeg",
-      "image/webp",
-    ]);
+    // Every photo is saved as WebP, with a thumbnail next to it.
+    expect(res.body.data.map((file) => file.mimeType)).toEqual(["image/webp", "image/webp", "image/webp"]);
 
     const [png] = res.body.data;
-    expect(png.path).toMatch(/^\/uploads\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.png$/);
+    expect(png.path).toMatch(/^\/uploads\/\d{4}\/\d{2}\/[0-9a-f-]{36}-1600\.webp$/);
     expect(png.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/uploads\//);
-    expect(png.originalName).toBe("strap.png");
+    expect(png.thumbUrl).toBe(png.url.replace("-1600.webp", "-480.webp"));
+    expect(png).toMatchObject({ originalName: "strap.png", width: 24, height: 16 });
+  });
+
+  it("turns a phone photo upright, scales it down, removes its metadata and makes a thumbnail", async () => {
+    const photo = await bigJpeg(3000, 2000);
+    const res = await upload([[photo, "IMG_2041.jpg", "image/jpeg"]]);
+    expect(res.status).toBe(201);
+
+    const [saved] = res.body.data;
+    // Stored on its side (orientation 6), so upright it is 2000 wide and 3000 tall.
+    expect(saved).toMatchObject({ width: 1067, height: 1600, originalSize: photo.length });
+    expect(saved.size).toBeLessThan(photo.length);
+
+    // Read into memory first: sharp keeps files it opened, which Windows then cannot delete.
+    const stored = (relative) => fs.readFileSync(path.join(uploadConfig.dir, relative));
+    const full = await sharp(stored(saved.path.replace("/uploads/", ""))).metadata();
+    expect(full).toMatchObject({ format: "webp", width: 1067, height: 1600 });
+    expect(full.exif).toBeUndefined();
+    expect(full.orientation).toBeUndefined();
+
+    const thumb = await sharp(stored(saved.thumbUrl.split("/uploads/")[1])).metadata();
+    expect(thumb).toMatchObject({ format: "webp", width: 320, height: 480 });
+  });
+
+  it("sends the processed WebP to Cloudinary and gets the thumbnail from Cloudinary", async () => {
+    const realFetch = global.fetch;
+    process.env.CLOUDINARY_URL = "cloudinary://key:secret@my-cloud";
+    let sent;
+    global.fetch = jest.fn(async (url, options) => {
+      sent = options.body.get("file");
+      return { ok: true, json: async () => ({ secure_url: "https://res.cloudinary.com/my-cloud/image/upload/v1/watch-strap/2026/10/x.webp", public_id: "watch-strap/2026/10/x" }) };
+    });
+    try {
+      const res = await upload([[await bigJpeg(2400, 1200), "strap.jpg", "image/jpeg"]]);
+      expect(res.status).toBe(201);
+      expect(sent.type).toBe("image/webp");
+      expect(res.body.data[0]).toMatchObject({
+        url: "https://res.cloudinary.com/my-cloud/image/upload/v1/watch-strap/2026/10/x.webp",
+        thumbUrl: "https://res.cloudinary.com/my-cloud/image/upload/c_limit,w_480,q_auto,f_auto/v1/watch-strap/2026/10/x.webp",
+      });
+    } finally {
+      global.fetch = realFetch;
+      delete process.env.CLOUDINARY_URL;
+    }
+  });
+
+  it("refuses a file that has an image's first bytes but is not an image", async () => {
+    const before = countStoredFiles();
+    const fake = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
+    const res = await upload([[fake, "fake.png"]]);
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe("fake.png could not be read as an image. Try another photo.");
+    expect(countStoredFiles()).toBe(before);
   });
 
   it("serves an uploaded image so another origin can display it", async () => {
@@ -71,7 +112,7 @@ describe("POST /api/uploads", () => {
     const served = await api().get(res.body.data[0].path);
 
     expect(served.status).toBe(200);
-    expect(served.headers["content-type"]).toBe("image/png");
+    expect(served.headers["content-type"]).toBe("image/webp");
     expect(served.headers["cross-origin-resource-policy"]).toBe("cross-origin");
   });
 

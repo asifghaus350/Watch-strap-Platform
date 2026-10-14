@@ -27,7 +27,7 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
     - `admin/components/` DataTable, fields, PageHeader and StatusPill.
     - `admin/hooks/useListParams` (filters kept in the URL).
   - Watch phone width (390px): content inside a `sr-only` element must not widen the page.
-- Tests: `cd backend && npm test` (509 tests) · `cd frontend && npm test && npm run lint` (268 tests). The Postman collection is built by `docs/postman/build-collection.js` (222 requests, run with newman; refresh its examples with `record-examples.js`).
+- Tests: `cd backend && npm test` (515 tests) · `cd frontend && npm test && npm run lint` (269 tests). The Postman collection is built by `docs/postman/build-collection.js` (222 requests, run with newman; refresh its examples with `record-examples.js`).
 - Demo logins after seeding: `admin@watchstrap.local / Admin@12345`, `asha@example.com / Customer@123`, `rahul@example.com / Customer@123`.
 
 ## Where the project is (2026-10-12)
@@ -88,5 +88,7 @@ Everything still to build, fix or decide is listed in `docs/BACKLOG.md` (tick it
 - Strap preview: `components/product/StrapPreview.jsx` (SVG) with helpers in `utils/strapPreview.js`; shown from the product gallery's "On a watch" thumbnail.
 - WhatsApp order updates: `modules/notifications` (`whatsapp.js` sender: Cloud API when `WHATSAPP_TOKEN` + `WHATSAPP_PHONE_NUMBER_ID`, else dev terminal + `outbox`, else "skipped"; `templates.js` bodies; `orderUpdates.service.js` `notifyOrder(orderId, event)` runs in the background, once per event via the unique `Notification` index). Called from checkout (COD), payment verify (online) and `order.service` status changes. Tests call `settleOrderUpdates()`.
 - Data integrity (C31): names of products, categories, collections, materials and colours are unique ignoring case (`utils/collation.js` `CASE_INSENSITIVE`, used by the indexes and the checks). One default address per user (partial unique index; `address.service` clears others first, then sets, retrying on 11000). Cart changes go through `mutateCart` (optimistic locking on `Cart.revision`); never `cart.save()` the items directly. Wishlist add is a conditional `$push`. `npm run db:sync-indexes` runs `seed/dataRepair.js` first.
+- Images (C36): `modules/uploads/imageProcessor.js` (sharp 0.35) re-encodes every upload to WebP (`<id>-1600.webp` + `<id>-480.webp`; avatars `-512.webp`, sizes in `config/uploads.js`). Show small images with `thumbnail(url)` from `frontend/src/utils/images.js`; it leaves older uploads and other URLs alone. Upload tests need real images (`tests/imageFixtures.js`); read stored files into a buffer before handing them to sharp, or Windows keeps them locked.
+- Indexes (C32): admin order search matches an order-number prefix (`WS-…`) through the unique index.
 - Activity-log tests wait and clear the log first, because entries are written after the response.
 - In bash heredocs, avoid apostrophes in the text (the tool breaks on them); write a small Python script with the Write tool instead.

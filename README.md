@@ -13,7 +13,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Two compatibility modes.** Traditional watches (Seiko, Rolex…) match by lug width with no per-strap data entry. Smartwatches with proprietary fittings (Apple Watch, Garmin) use explicit compatibility mappings that can target a whole brand, a series, a model or a single size. Proprietary straps never show up for traditional watches, even if they record a width.
 - **Products and variants.** A product is the marketing identity; each variant has its own SKU, price, stock, material, colour and lug width. The product's "From ₹X" price and sale badge are derived automatically from its active variants.
 - **Real search.** One request searches names, SKUs and material/colour/collection names, ranks by relevance, and combines variant-level filters so they must hold for the same variant.
-- **Safe image uploads.** Files are identified by their bytes, not their name, and get random file names.
+- **Safe, light image uploads.** Files are identified by their bytes, not their name, and get random file names. Every photo is turned upright, stripped of its metadata (so a customer's GPS location never goes online), scaled down and saved as WebP with a small thumbnail: a 2 MB phone photo becomes a few dozen KB, and listings, carts and admin tables load the thumbnail.
 - **Money as integer paise.** No floating-point rounding errors in prices or totals.
 - **Secure by default.** JWT auth with token revocation (password change or account deactivation logs out every device), role-based access, rate-limited login, and server-side validation that strips unknown and server-controlled fields.
 - **One API contract.** Every response uses the same envelope; every error maps to the right HTTP status.
@@ -40,7 +40,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Run the store without code changes.** Admins set the store name, contact details, delivery charges, the announcement bar and the new-arrival window, and choose the order, visibility and headings of the homepage sections. Checkout prices delivery from these settings.
 - **Activity log.** Every change an admin makes is recorded in plain words, for example "Moved order WS-261005-0001 to shipped" or "Changed stock of HFL-20-TAN by +25 (Supplier delivery)". The log stores the names of changed fields, never their values, so passwords cannot end up in it.
 - **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
-- **Tested.** 509 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 268 frontend tests; and a 222-request Postman collection covers the same API.
+- **Tested.** 515 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 269 frontend tests; and a 222-request Postman collection covers the same API.
 
 ## 📸 Screenshots
 
@@ -330,7 +330,7 @@ Base URL: `/api`. Write routes marked **admin** need an admin JWT (`Authorizatio
 | Watches | `GET /watch-brands` · `GET /watch-brands/:id/series` · `GET /watch-series/:id/models` · `GET /watch-models?seriesId=` · `GET /watch-models/:id/sizes` · `GET /lug-widths`. Create with `POST /watch-brands`, `POST /watch-brands/:id/series`, `POST /watch-models`, `POST /watch-models/:id/sizes` and `POST /lug-widths`; each level also has `GET /:id`, `PUT /:id` and `PATCH /:id/status` (writes admin) |
 | Find My Strap | `GET /compatibility/search` |
 | Compatibility (admin) | `GET /compatibility/mappings` · `POST` · `POST /bulk` · `GET /:id` · `PUT /:id` · `DELETE /:id` (deactivates) |
-| Uploads | `POST /uploads` (admin; multipart field `images`: 1–10 jpg/png/webp files, 5 MB each) · `POST /uploads/avatar` (signed in, one photo) |
+| Uploads | `POST /uploads` (admin; multipart field `images`: 1–10 jpg/png/webp files, 5 MB each; saved as WebP up to 1600 px with a 480 px thumbnail) · `POST /uploads/avatar` (signed in, one photo, 512 px) |
 | Exports (admin, CSV) | `GET /admin/exports/customers` · `GET /admin/exports/inventory` · `GET /admin/exports/subscribers` · `GET /admin/exports/promotion-usage` (each with its screen's filters; every download is in the activity log) |
 | Newsletter | `POST /newsletter/subscribe` · `POST /newsletter/unsubscribe` (public) · `GET /newsletter/subscribers` · `PATCH /newsletter/subscribers/:id/status` (admin) |
 | Back-in-stock alerts | `POST /stock-alerts` (guests too) · `GET /stock-alerts/mine` · `DELETE /stock-alerts/:id` (customer) |
@@ -403,7 +403,7 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 | `order_returned` | Hi {{1}}, we have received the return of your Watch Strap Co. order {{2}}. {{3}} Details: {{4}} |
 
 - **Mobile number sign-in needs an SMS provider before launch.** The account menu's "Login / Sign up" sends a 6-digit code to a mobile number. No SMS is sent yet: in development the code is printed in the API terminal and shown under the code box, and production refuses mobile sign-in (503) until a provider such as MSG91 is connected. In India this also needs a DLT-registered sender ID and message template. Accounts made by mobile number have no email or password; email sign-in keeps working for everyone else.
-- **Images are stored on the server's disk by default** (`backend/uploads`). Set `CLOUDINARY_URL` to store new uploads on Cloudinary instead (tested with a mocked Cloudinary; try one real upload after adding the key). Images already on disk are not moved.
+- **Images are stored on the server's disk by default** (`backend/uploads`). Set `CLOUDINARY_URL` to store new uploads on Cloudinary instead (tested with a mocked Cloudinary; try one real upload after adding the key). Images already on disk are not moved. Photos uploaded before C36 (2026-10-14) keep their original size and have no thumbnail; upload them again to get both.
 - **No guest checkout.** Guests can fill a cart, but must sign in to check out. Their cart moves into their account when they sign in.
 - **India only.** Prices are in INR, addresses must be Indian (6-digit PIN code, 10-digit mobile), and GST is included in prices with no separate tax line.
 - **Shipping is a flat rule:** free above a threshold, otherwise one fee (both set in Store settings, ₹1,999 and ₹99 by default). There is no courier integration; the admin types tracking notes by hand.

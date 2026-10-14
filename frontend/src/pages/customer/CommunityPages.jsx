@@ -15,6 +15,7 @@ import { useOrders } from '../../hooks/useOrders'
 import { useSettings } from '../../hooks/useSettings'
 import { GALLERY_STATUS, SUPPORT_TOPICS, photoProblem } from '../../utils/community'
 import { accountContact } from '../../utils/format'
+import { thumbnail } from '../../utils/images'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHONE = /^[6-9]\d{9}$/
@@ -221,7 +222,7 @@ function MyPhotos() {
         {mine.data.map((photo) => (
           <li key={photo._id} className="flex gap-4 rounded-card border border-line bg-surface p-3">
             <img
-              src={photo.image}
+              src={thumbnail(photo.image)}
               alt={photo.caption || 'Your strap photo'}
               className="size-20 shrink-0 rounded-md object-cover"
             />
@@ -296,7 +297,7 @@ export function GalleryPage() {
                 <li key={photo._id}>
                   <figure>
                     <img
-                      src={photo.image}
+                      src={thumbnail(photo.image)}
                       alt={photo.caption || `Strap photo from ${photo.author}`}
                       loading="lazy"
                       className="aspect-square w-full rounded-card bg-sand object-cover"
