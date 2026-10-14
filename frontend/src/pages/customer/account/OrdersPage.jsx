@@ -6,6 +6,7 @@ import { useDocumentTitle } from '../../../hooks/useDocumentTitle'
 import { useOrders } from '../../../hooks/useOrders'
 import { formatPrice, pluralize } from '../../../utils/format'
 import { ORDER_STATUS, PAYMENT_STATUS, formatDate } from '../../../utils/orders'
+import { thumbnail } from '../../../utils/images'
 
 function OrderRow({ order }) {
   const status = ORDER_STATUS[order.orderStatus]
@@ -23,7 +24,7 @@ function OrderRow({ order }) {
               key={`${item.productName}-${index}`}
               className="size-14 overflow-hidden rounded-lg border-2 border-surface bg-sand"
             >
-              {item.image ? <img src={item.image} alt="" className="size-full object-cover" /> : null}
+              {item.image ? <img src={thumbnail(item.image)} alt="" className="size-full object-cover" /> : null}
             </span>
           ))}
         </div>

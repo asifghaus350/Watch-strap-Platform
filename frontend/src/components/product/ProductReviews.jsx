@@ -7,6 +7,7 @@ import { formatDate } from '../../utils/orders'
 import Icon from '../common/Icon'
 import { Button, ErrorState, Skeleton } from '../common/ui'
 import RatingStars from './RatingStars'
+import { thumbnail } from '../../utils/images'
 
 const SORTS = [
   { value: 'newest', label: 'Newest' },
@@ -58,7 +59,7 @@ function ReviewItem({ review }) {
           {review.images.map((src, index) => (
             <li key={src}>
               <a href={src} target="_blank" rel="noreferrer" className="block size-20 overflow-hidden rounded-lg bg-sand">
-                <img src={src} alt={`Photo ${index + 1} from ${review.author}`} className="size-full object-cover" loading="lazy" />
+                <img src={thumbnail(src)} alt={`Photo ${index + 1} from ${review.author}`} className="size-full object-cover" loading="lazy" />
               </a>
             </li>
           ))}

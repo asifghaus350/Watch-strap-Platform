@@ -17,13 +17,38 @@ const findOwned = async (userId, addressId) => {
 const clearOtherDefaults = (userId, keepId) =>
   Address.updateMany({ userId, _id: { $ne: keepId }, isDefault: true }, { isDefault: false });
 
+/**
+ * Makes one address the default. The database allows a single default per
+ * customer, so the others are cleared first; if another request made a
+ * different default in between, clear again and retry (the last one wins).
+ */
+const makeDefault = async (userId, addressId) => {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await clearOtherDefaults(userId, addressId);
+    try {
+      await Address.updateOne({ _id: addressId, userId }, { $set: { isDefault: true } });
+      return;
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+    }
+  }
+  throw new AppError("Your default address changed at the same moment. Please try again.", 409);
+};
+
+/** Gives the default to this address unless another one already has it. */
+const defaultIfNone = async (userId, addressId) => {
+  try {
+    await Address.updateOne({ _id: addressId, userId }, { $set: { isDefault: true } });
+  } catch (error) {
+    // Another address became the default meanwhile: that is fine.
+    if (error.code !== 11000) throw error;
+  }
+};
+
 /** Makes the most recently added remaining address the default. */
 const promoteNewest = async (userId) => {
   const newest = await Address.findOne({ userId }).sort({ createdAt: -1 });
-  if (newest && !newest.isDefault) {
-    newest.isDefault = true;
-    await newest.save();
-  }
+  if (newest && !newest.isDefault) await defaultIfNone(userId, newest._id);
 };
 
 const listAddresses = (userId) => Address.find({ userId }).sort(SORT);
@@ -38,54 +63,42 @@ const createAddress = async (userId, data) => {
     throw new AppError(`You can save up to ${maxAddressesPerUser} addresses`, 400);
   }
 
-  const address = await Address.create({
-    ...data,
-    userId,
-    isDefault: count === 0 || data.isDefault === true,
-  });
+  const address = await Address.create({ ...data, userId, isDefault: false });
 
-  if (address.isDefault) await clearOtherDefaults(userId, address._id);
+  if (data.isDefault === true) await makeDefault(userId, address._id);
+  else if (count === 0) await defaultIfNone(userId, address._id);
 
-  return address;
+  return findOwned(userId, address._id);
 };
 
 const updateAddress = async (userId, addressId, data) => {
   const address = await findOwned(userId, addressId);
   const wasDefault = address.isDefault;
+  const { isDefault, ...fields } = data;
 
-  Object.assign(address, data);
+  Object.assign(address, fields);
   await address.save();
 
-  if (address.isDefault) await clearOtherDefaults(userId, address._id);
-  if (wasDefault && !address.isDefault) await promoteOther(userId, address._id);
+  if (isDefault === true && !wasDefault) await makeDefault(userId, address._id);
+  if (isDefault === false && wasDefault) {
+    await Address.updateOne({ _id: address._id }, { $set: { isDefault: false } });
+    await promoteOther(userId, address._id);
+  }
 
-  return address;
+  return findOwned(userId, address._id);
 };
 
 /** Unsetting the default hands it to the newest other address, if any. */
 const promoteOther = async (userId, excludeId) => {
   const other = await Address.findOne({ userId, _id: { $ne: excludeId } }).sort({ createdAt: -1 });
-
-  if (!other) {
-    // The only address stays the default.
-    await Address.updateOne({ _id: excludeId }, { isDefault: true });
-    return;
-  }
-
-  other.isDefault = true;
-  await other.save();
+  // With no other address, the only one stays the default.
+  await defaultIfNone(userId, other ? other._id : excludeId);
 };
 
 const setDefaultAddress = async (userId, addressId) => {
   const address = await findOwned(userId, addressId);
-
-  if (!address.isDefault) {
-    address.isDefault = true;
-    await address.save();
-    await clearOtherDefaults(userId, address._id);
-  }
-
-  return address;
+  if (!address.isDefault) await makeDefault(userId, address._id);
+  return findOwned(userId, address._id);
 };
 
 /**

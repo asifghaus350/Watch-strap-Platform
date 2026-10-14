@@ -5,6 +5,7 @@ import FormField from '../common/FormField'
 import Icon from '../common/Icon'
 import { Button } from '../common/ui'
 import StarInput from './StarInput'
+import { thumbnail } from '../../utils/images'
 
 const MAX_PHOTOS = 3
 const TYPES = ['image/jpeg', 'image/png', 'image/webp']
@@ -86,7 +87,7 @@ export default function ReviewForm({ orderId, item, review, onSaved, onCancel })
     <form onSubmit={submit} noValidate className="space-y-5">
       <div className="flex items-center gap-3">
         <span className="size-14 shrink-0 overflow-hidden rounded-lg bg-sand">
-          {item.image ? <img src={item.image} alt="" className="size-full object-cover" /> : null}
+          {item.image ? <img src={thumbnail(item.image)} alt="" className="size-full object-cover" /> : null}
         </span>
         <span className="min-w-0 text-sm">
           <span className="block font-medium">{item.productName}</span>
@@ -140,7 +141,7 @@ export default function ReviewForm({ orderId, item, review, onSaved, onCancel })
         <ul className="mt-2 flex flex-wrap gap-2" aria-label="Review photos">
           {values.images.map((src, index) => (
             <li key={src} className="relative size-20 overflow-hidden rounded-lg bg-sand">
-              <img src={src} alt={`Photo ${index + 1}`} className="size-full object-cover" />
+              <img src={thumbnail(src)} alt={`Photo ${index + 1}`} className="size-full object-cover" />
               <button
                 type="button"
                 onClick={() => set('images', values.images.filter((image) => image !== src))}

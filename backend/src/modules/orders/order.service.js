@@ -89,12 +89,21 @@ const SORTS = {
   total_asc: { total: 1, _id: 1 },
 };
 
+// "WS-2610", "ws-261013-0001": the start of an order number.
+const ORDER_NUMBER_START = /^ws-?\d/i;
+
 /**
  * Admin search: an order number (or part of one), or a customer's name or
- * email.
+ * email. A search that starts like an order number is matched from the
+ * start, so it uses the unique orderNumber index instead of reading every order.
  */
 const searchFilter = async (search) => {
-  const pattern = new RegExp(escapeRegex(search.trim()), "i");
+  const text = search.trim();
+  if (ORDER_NUMBER_START.test(text)) {
+    const normalised = text.toUpperCase().replace(/^WS-?/, "WS-");
+    return { orderNumber: new RegExp(`^${escapeRegex(normalised)}`) };
+  }
+  const pattern = new RegExp(escapeRegex(text), "i");
   const userIds = await User.find({ $or: [{ name: pattern }, { email: pattern }, { phone: pattern }] }).distinct("_id");
   return { $or: [{ orderNumber: pattern }, { userId: { $in: userIds } }] };
 };

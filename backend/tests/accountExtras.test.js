@@ -22,7 +22,7 @@ afterAll(async () => {
   fs.rmSync(uploadConfig.dir, { recursive: true, force: true });
 });
 
-const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
+const { PNG } = require("./imageFixtures");
 
 const phoneOnly = async (phone = "9000000101") => {
   const user = await User.create({ name: "Phone Only", phone });
@@ -104,7 +104,8 @@ describe("POST /api/uploads/avatar", () => {
 
     const res = await api().post("/api/uploads/avatar").set(bearer(token)).attach("images", PNG, "me.png");
     expect(res.status).toBe(201);
-    expect(res.body.data[0].url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/uploads\/\d{4}\/\d{2}\/[\w-]+\.png$/);
+    expect(res.body.data[0].url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/uploads\/\d{4}\/\d{2}\/[\w-]+-512\.webp$/);
+    expect(res.body.data[0].thumbUrl).toBeNull();
   });
 
   it("refuses two photos and visitors", async () => {

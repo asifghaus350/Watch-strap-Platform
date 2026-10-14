@@ -8,6 +8,7 @@ import { useToast } from '../../../context/ToastContext'
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle'
 import { useWishlist } from '../../../hooks/useWishlist'
 import { formatPrice } from '../../../utils/format'
+import { thumbnail } from '../../../utils/images'
 
 /**
  * Wishlist items are products, not variants: "Choose options" opens the
@@ -52,7 +53,7 @@ export default function WishlistPage() {
           {items.map((item) => (
             <li key={item._id} className="flex flex-col">
               <Link to={`/products/${item.slug}`} className="relative block aspect-square overflow-hidden rounded-card bg-sand">
-                {item.image ? <img src={item.image} alt={item.name} className="size-full object-cover" /> : null}
+                {item.image ? <img src={thumbnail(item.image)} alt={item.name} className="size-full object-cover" /> : null}
                 <span className="absolute left-3 top-3 flex gap-1.5">
                   {!item.available ? <Badge tone="muted">Unavailable</Badge> : null}
                   {item.available && !item.inStock ? <Badge tone="muted">Out of stock</Badge> : null}

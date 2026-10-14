@@ -1,5 +1,6 @@
 import Icon from '../common/Icon'
 import { formatPrice, offerTitle } from '../../utils/format'
+import { thumbnail } from '../../utils/images'
 
 /** Summary rows for the offers that apply, under the subtotal. */
 export function PromotionRows({ summary }) {
@@ -45,7 +46,7 @@ export function GiftLine({ gift, compact = false }) {
   return (
     <div className="flex gap-3 text-sm">
       <div className={`${image} shrink-0 overflow-hidden rounded-md bg-sand`}>
-        {gift.image ? <img src={gift.image} alt="" className="size-full object-cover" /> : null}
+        {gift.image ? <img src={thumbnail(gift.image)} alt="" className="size-full object-cover" /> : null}
       </div>
       <div className="min-w-0 flex-1">
         <span className="inline-block rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">

@@ -11,6 +11,7 @@ import { FilterSelect, SearchInput } from '../components/fields'
 import PageHeader, { StatusPill } from '../components/PageHeader'
 import { useCatalogList } from '../hooks/useCatalogLists'
 import { useListParams } from '../hooks/useListParams'
+import { thumbnail } from '../../utils/images'
 
 const SORTS = [
   { value: 'newest', label: 'Newest first' },
@@ -27,7 +28,7 @@ const COLUMNS = [
     render: (product) => (
       <span className="flex items-center gap-3">
         <span className="size-11 shrink-0 overflow-hidden rounded-md bg-sand">
-          {product.image ? <img src={product.image} alt="" className="size-full object-cover" /> : null}
+          {product.image ? <img src={thumbnail(product.image)} alt="" className="size-full object-cover" /> : null}
         </span>
         <span className="min-w-0">
           <Link to={`/admin/products/${product._id}`} className="font-medium hover:underline">

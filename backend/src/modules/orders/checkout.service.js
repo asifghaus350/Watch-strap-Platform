@@ -169,8 +169,9 @@ const placeOrder = async (userId, { addressId, paymentMethod, couponCode, notes,
       await soldCount(1);
       onRollback(() => soldCount(-1));
 
-      await Cart.updateOne({ userId }, { $set: { items: [] } });
-      onRollback(() => Cart.updateOne({ userId }, { $set: { items: cart.items } }));
+      // A change like any other (see cart.service mutateCart), so an add racing the checkout retries.
+      await Cart.updateOne({ userId }, { $set: { items: [] }, $inc: { revision: 1 } });
+      onRollback(() => Cart.updateOne({ userId }, { $set: { items: cart.items }, $inc: { revision: 1 } }));
 
       return created;
     });

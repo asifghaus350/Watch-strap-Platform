@@ -113,6 +113,8 @@ const UserSchema = new mongoose.Schema(
 UserSchema.index({ email: 1 }, { unique: true, partialFilterExpression: { email: { $type: "string" } } });
 UserSchema.index({ phone: 1 }, { unique: true, partialFilterExpression: { phone: { $type: "string" } } });
 UserSchema.index({ googleId: 1 }, { unique: true, partialFilterExpression: { googleId: { $type: "string" } } });
+// The admin customers list and its CSV: newest first.
+UserSchema.index({ createdAt: -1, _id: -1 });
 
 /**
  * Hash password before saving.

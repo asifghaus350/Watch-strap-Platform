@@ -15,6 +15,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useSettings } from '../../hooks/useSettings'
 import { formatPrice, pluralize } from '../../utils/format'
 import { newCheckoutKey } from '../../utils/orders'
+import { thumbnail } from '../../utils/images'
 
 const PAYMENT_OPTIONS = [
   {
@@ -244,7 +245,7 @@ function OrderSummary({ quote, onApplyCoupon, onRemoveCoupon, children }) {
         {items.map((line) => (
           <li key={line.variantId} className="flex gap-3 text-sm">
             <div className="relative size-14 shrink-0 overflow-hidden rounded-md bg-sand">
-              {line.image ? <img src={line.image} alt="" className="size-full object-cover" /> : null}
+              {line.image ? <img src={thumbnail(line.image)} alt="" className="size-full object-cover" /> : null}
               <span className="absolute -right-0 -top-0 flex size-5 items-center justify-center rounded-bl-md bg-ink text-[11px] text-paper">
                 {line.quantity}
               </span>

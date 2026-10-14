@@ -121,4 +121,7 @@ const couponSchema = new mongoose.Schema(
   }
 );
 
+// The admin coupons list: newest first.
+couponSchema.index({ createdAt: -1 });
+
 module.exports = mongoose.model("Coupon", couponSchema);

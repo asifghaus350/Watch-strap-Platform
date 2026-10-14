@@ -89,6 +89,6 @@ const paymentSchema = new mongoose.Schema(
   }
 );
 
-paymentSchema.index({ userId: 1, createdAt: -1 });
+// No { userId, createdAt } index: nothing lists payments by customer (C32).
 
 module.exports = mongoose.model("Payment", paymentSchema);

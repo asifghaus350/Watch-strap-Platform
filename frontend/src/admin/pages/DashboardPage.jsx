@@ -12,6 +12,7 @@ import BarChart from '../components/BarChart'
 import PageHeader, { Panel } from '../components/PageHeader'
 import StatCard from '../components/StatCard'
 import { formatCompactPrice } from '../format'
+import { thumbnail } from '../../utils/images'
 
 function ActionRow({ count, label, to }) {
   return (
@@ -169,7 +170,7 @@ export default function DashboardPage() {
                 <li key={product.productId} className="flex items-center gap-3">
                   <span className="w-5 text-sm font-semibold text-muted">{index + 1}</span>
                   <span className="size-10 shrink-0 overflow-hidden rounded-md bg-sand">
-                    {product.image ? <img src={product.image} alt="" className="size-full object-cover" /> : null}
+                    {product.image ? <img src={thumbnail(product.image)} alt="" className="size-full object-cover" /> : null}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{product.name}</span>

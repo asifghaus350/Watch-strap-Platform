@@ -74,5 +74,7 @@ const addressSchema = new mongoose.Schema(
 );
 
 addressSchema.index({ userId: 1, isDefault: -1, createdAt: -1 });
+// At most one default address per customer (address.service clears the old one first).
+addressSchema.index({ userId: 1 }, { unique: true, partialFilterExpression: { isDefault: true }, name: "one_default_per_user" });
 
 module.exports = mongoose.model("Address", addressSchema);

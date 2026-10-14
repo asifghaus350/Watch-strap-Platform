@@ -6,6 +6,7 @@ import Icon from '../common/Icon'
 import { Badge, Skeleton } from '../common/ui'
 import { formatPrice } from '../../utils/format'
 import RatingStars from './RatingStars'
+import { thumbnail } from '../../utils/images'
 
 /**
  * Adds a strap to (or takes it out of) the comparison. `compact` is the
@@ -64,7 +65,7 @@ export default function ProductCard({ product }) {
       <div className="relative aspect-square overflow-hidden rounded-card bg-sand">
         {product.image ? (
           <img
-            src={product.image}
+            src={thumbnail(product.image)}
             alt={product.name}
             loading="lazy"
             className="size-full object-cover transition duration-500 group-hover:scale-105"

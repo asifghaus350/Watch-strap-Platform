@@ -13,6 +13,14 @@ const uploadConfig = {
   maxFileSizeBytes: 5 * 1024 * 1024,
 
   maxFilesPerRequest: 10,
+
+  // Longest side, in pixels, after processing (modules/uploads/imageProcessor.js).
+  sizes: {
+    // Product, review and gallery photos, with a thumbnail for listings.
+    photo: { maxSize: 1600, thumbnail: true },
+    // Profile photos are shown small.
+    avatar: { maxSize: 512, thumbnail: false },
+  },
 };
 
 module.exports = uploadConfig;

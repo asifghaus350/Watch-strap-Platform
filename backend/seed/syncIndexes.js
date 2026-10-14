@@ -3,6 +3,7 @@
  * creates missing indexes and drops ones no longer defined.
  *
  * Run after any index change: npm run db:sync-indexes
+ * It first repairs data that would break a unique index (see dataRepair.js).
  */
 require("dotenv").config();
 
@@ -11,6 +12,7 @@ const path = require("path");
 const mongoose = require("mongoose");
 
 const connectDB = require("../src/config/db");
+const { repairData } = require("./dataRepair");
 
 const MODELS_DIR = path.join(__dirname, "../src/models");
 
@@ -21,6 +23,19 @@ const syncIndexes = async () => {
     fs.readdirSync(MODELS_DIR)
       .filter((file) => file.endsWith(".js"))
       .forEach((file) => require(path.join(MODELS_DIR, file)));
+
+    // Data from before the unique rules (C31) would stop the new indexes.
+    const repaired = await repairData();
+    console.log(
+      `Repaired: ${repaired.defaultAddresses} customers with several default addresses, ` +
+        `${repaired.carts} carts with a strap twice, ${repaired.wishlists} wishlists with a product twice.`
+    );
+    if (repaired.duplicateNames.length) {
+      console.error("These names are used more than once (ignoring upper and lower case). Rename one of each in the admin panel, then run this again:");
+      for (const { model, name, count } of repaired.duplicateNames) console.error(`  ${model}: "${name}" (${count} times)`);
+      process.exitCode = 1;
+      return;
+    }
 
     for (const model of Object.values(mongoose.models)) {
       const dropped = await model.syncIndexes();

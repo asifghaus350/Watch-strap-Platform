@@ -143,5 +143,8 @@ productVariantSchema.index({ productId: 1, isActive: 1 });
 productVariantSchema.index({ lugWidthId: 1, fitting: 1, isActive: 1 });
 productVariantSchema.index({ materialId: 1 });
 productVariantSchema.index({ colorId: 1 });
+// Admin inventory and the dashboard: lowest stock first. Low and sold-out
+// variants are at the start of this index, so their lists stop early.
+productVariantSchema.index({ stock: 1, sku: 1 });
 
 module.exports = mongoose.model("ProductVariant", productVariantSchema);

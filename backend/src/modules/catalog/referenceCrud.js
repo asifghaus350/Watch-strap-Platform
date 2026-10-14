@@ -1,6 +1,7 @@
 const express = require("express");
 
 const AppError = require("../../errors/AppError");
+const { CASE_INSENSITIVE } = require("../../utils/collation");
 const validate = require("../../middleware/validate");
 const { adminOnly } = require("../../middleware/auth");
 const { sendSuccess } = require("../../utils/response");
@@ -35,7 +36,7 @@ const createReferenceCrud = ({ Model, label, rules, filters = {} }) => {
     const query = { $or: conditions };
     if (excludeId) query._id = { $ne: excludeId };
 
-    if (await Model.exists(query)) {
+    if (await Model.exists(query).collation(CASE_INSENSITIVE)) {
       throw new AppError(
         `${label} with the same name or slug already exists`,
         409

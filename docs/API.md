@@ -1327,7 +1327,9 @@ Partial update. Fields that are not sent keep their current values, and `null` c
 
 Images are checked by their content (magic bytes), not by file name or `Content-Type`. Only JPEG, PNG and WebP are accepted.
 
-- Files get random names under `uploads/YYYY/MM/`.
+Every image is then processed (`uploads/imageProcessor.js`, with sharp): turned upright from its EXIF rotation, stripped of all metadata (camera, GPS), scaled down to fit 1600 px (512 px for `POST /uploads/avatar`; never scaled up) and saved as **WebP**. Photos also get a **480 px thumbnail**. A file that starts like an image but cannot be decoded is refused (`400 <name> could not be read as an image. Try another photo.`), as is one over 40 megapixels.
+
+- Files get random names under `uploads/YYYY/MM/`: `<id>-1600.webp` and its thumbnail `<id>-480.webp` (avatars `<id>-512.webp`). On Cloudinary only the 1600 px WebP is stored; the thumbnail is a Cloudinary URL transformation (`c_limit,w_480,q_auto,f_auto`).
 - Text fields are not allowed in the multipart body.
 - If any file in a batch is rejected, nothing is saved.
 
@@ -1351,10 +1353,14 @@ Uploads product or variant images.
   "message": "1 image(s) uploaded successfully",
   "data": [
     {
-      "url": "http://localhost:5000/uploads/2026/10/3b9c2f0e-7a1d-4c55-9a51-6c1f8f0d2e11.jpg",
-      "path": "/uploads/2026/10/3b9c2f0e-7a1d-4c55-9a51-6c1f8f0d2e11.jpg",
-      "mimeType": "image/jpeg",
-      "size": 284311,
+      "url": "http://localhost:5000/uploads/2026/10/3b9c2f0e-7a1d-4c55-9a51-6c1f8f0d2e11-1600.webp",
+      "thumbUrl": "http://localhost:5000/uploads/2026/10/3b9c2f0e-7a1d-4c55-9a51-6c1f8f0d2e11-480.webp",
+      "path": "/uploads/2026/10/3b9c2f0e-7a1d-4c55-9a51-6c1f8f0d2e11-1600.webp",
+      "mimeType": "image/webp",
+      "size": 96210,
+      "originalSize": 2843110,
+      "width": 1200,
+      "height": 1600,
       "originalName": "tan-strap.jpg"
     }
   ]

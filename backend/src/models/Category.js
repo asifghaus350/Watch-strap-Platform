@@ -1,4 +1,6 @@
 const mongoose = require("mongoose");
+
+const { CASE_INSENSITIVE } = require("../utils/collation");
 const { CATEGORY_TYPES } = require("../constants/enums");
 
 const categorySchema = new mongoose.Schema(
@@ -51,5 +53,8 @@ const categorySchema = new mongoose.Schema(
 );
 
 categorySchema.index({ type: 1, isActive: 1 });
+
+// One name per category, whatever the case ("Leather" and "leather" clash).
+categorySchema.index({ name: 1 }, { unique: true, collation: CASE_INSENSITIVE });
 
 module.exports = mongoose.model("Category", categorySchema);

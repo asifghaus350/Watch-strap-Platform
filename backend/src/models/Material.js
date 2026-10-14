@@ -1,12 +1,13 @@
 const mongoose = require("mongoose");
 
+const { CASE_INSENSITIVE } = require("../utils/collation");
+
 const materialSchema = new mongoose.Schema(
   {
     name: {
       type: String,
       required: true,
       trim: true,
-      unique: true,
     },
 
     slug: {
@@ -42,5 +43,8 @@ const materialSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+// One name per material, whatever the case ("Leather" and "leather" clash).
+materialSchema.index({ name: 1 }, { unique: true, collation: CASE_INSENSITIVE });
 
 module.exports = mongoose.model("Material", materialSchema);

@@ -8,9 +8,9 @@ const { sendSuccess } = require("../../utils/response");
  */
 const baseUrlFor = (req) => process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.get("host")}`;
 
-// POST /api/uploads
-const uploadImages = async (req, res) => {
-  const data = await uploadService.saveImages(req.files, baseUrlFor(req));
+/** POST /api/uploads and friends; `kind` picks the sizes (config/uploads.js). */
+const uploadImages = (kind = "photo") => async (req, res) => {
+  const data = await uploadService.saveImages(req.files, baseUrlFor(req), kind);
 
   sendSuccess(res, {
     status: 201,

@@ -152,13 +152,14 @@ A customer's saved delivery address. Only India is supported.
 **Indexes**
 
 - `{ userId: 1, isDefault: -1, createdAt: -1 }`. Matches the address book query exactly: `Address.find({ userId }).sort({ isDefault: -1, createdAt: -1 })`. It also serves `countDocuments({ userId })` and the "newest other address" lookups through its `userId` prefix.
+- `{ userId: 1 }` unique where `isDefault: true` (`one_default_per_user`). At most one default address per user, even when two requests change it at once.
 
 **Rules** (`addresses/address.service.js`)
 
 - Every read and write filters by `{ _id, userId }`, so another user's address id returns 404.
 - A user can save at most `maxAddressesPerUser` (10) addresses.
 - The first address becomes the default.
-- Setting a default clears `isDefault` on the user's other addresses.
+- Setting a default clears `isDefault` on the user's other addresses first, then sets it (the index forbids two defaults); if another request made a different default in between, it clears again and retries, so the last one wins.
 - Removing the default flag, or deleting the default address, passes it to the newest remaining address.
 - This is the only collection where documents are deleted for real. Orders keep their own copy of the address.
 
@@ -175,6 +176,7 @@ One cart per customer. It stores only variant ids and quantities. Prices, stock 
 | `items[].variantId` | ObjectId → `ProductVariant` | Required. |
 | `items[].quantity` | Number | Required, at least 1, must be an integer. |
 | `items[].addedAt` | Date | Default `Date.now`. |
+| `revision` | Number | Bumped by every change. Carts saved before it existed have none. |
 
 **Indexes**
 
@@ -185,13 +187,20 @@ One cart per customer. It stores only variant ids and quantities. Prices, stock 
 - A cart holds at most `maxCartItems` (30) different variants.
 - A line holds at most `min(stock, maxQuantityPerItem)`, where `maxQuantityPerItem` is 10.
 - Adding a variant that is already in the cart increases its quantity instead of adding a second line.
+- Every change goes through `mutateCart`: it reads the cart, changes a copy of the lines and saves them only if `revision` is still the one it read (optimistic locking), otherwise it retries on the fresh cart (up to 8 times, with a short random pause). A unique index cannot stop duplicates inside one document's array, so this is what keeps two simultaneous adds from creating two lines or going over the stock. Checkout's "empty the cart" also bumps `revision`.
 - When a guest cart is merged after login, unavailable lines are skipped and quantities are capped.
+
+---
+
+## Unique names
+
+`Product`, `Category`, `Collection`, `Material` and `Color` each have `{ name: 1 }` unique with the collation `{ locale: "en", strength: 2 }` (`utils/collation.js`): "Leather" and "leather" count as the same name. The services check the same way before saving, so a clash is a clear 409 (`… with the same name or slug already exists`).
 
 ---
 
 ## Wishlist
 
-One list of saved products per customer. It is product-level, not variant-level.
+One list of saved products per customer. It is product-level, not variant-level. Adding is one conditional `$push` (not saved yet, and fewer than `maxWishlistItems`), removing one `$pull`, so parallel requests never save a product twice.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -1193,27 +1202,16 @@ The services enforce these rules across collections. Each one gives the code tha
 
 Found while writing these notes. None of them breaks the store at its current size. They are listed so they can be fixed deliberately.
 
-**Indexes that no query uses**
+**Indexes** (C32, 2026-10-14)
 
-| Collection | Indexes | Why they go unused |
-|---|---|---|
-| Product | `{isActive, minPrice}`, `{isActive, soldCount: -1}`, `{isActive, createdAt: -1}` | Search and Find My Strap sort inside an aggregation, on fields worked out after a `$lookup`. Only the `isActive` prefix helps |
-| Payment | `{userId, createdAt: -1}` | No query lists payments by user |
-
-**Queries with no supporting index**
-- The low-stock lists, which use a `$expr` stock comparison.
-- The admin user and coupon lists, sorted by `createdAt`.
-- Admin order search, which uses an unanchored regex.
-
-These are fine while the collections are small.
+- Removed, because no query used them: Product `{isActive, minPrice}`, `{isActive, soldCount: -1}`, `{isActive, createdAt: -1}` (listings sort inside an aggregation on fields worked out after a `$lookup`) and Payment `{userId, createdAt: -1}` (nothing lists payments by customer).
+- Added: ProductVariant `{stock: 1, sku: 1}` (admin inventory and the dashboard, lowest stock first: low and sold-out variants are at the start, so their lists stop early), User `{createdAt: -1, _id: -1}` (customers list and CSV), Coupon `{createdAt: -1}` (coupons list).
+- Admin order search: a search that starts like an order number (`WS-2610`, `ws261014-0001`) is matched from the start and uses the unique `orderNumber` index. Names, emails, phones and number endings (`0011`) still use the slower text match, which is fine at this size.
+- The low-stock count still compares two fields (`$expr`), which no index can serve; it reads the active variants, a few hundred.
 
 **Rules kept only by services, not by a unique index**
 
-Two simultaneous requests could break these:
-- Unique `Product.name`, `Category.name` and `Collection.name`. Slugs are unique.
-- One default address per user.
-- One cart line per variant.
-- No duplicate wishlist entries.
+None since C31 (2026-10-14): names of products, categories, collections, materials and colours have unique indexes that ignore case; one default address per user has a partial unique index; one cart line per variant is kept by optimistic locking (`Cart.revision`); a wishlist adds a product with one conditional update. A database made before C31 is repaired by `npm run db:sync-indexes` (`seed/dataRepair.js`), which also lists names used twice for an admin to rename.
 
 **Smaller notes**
 - On a replica set, a failed checkout's transaction also rolls back the order-number counter, so that number can be used again. On a standalone server it is skipped.

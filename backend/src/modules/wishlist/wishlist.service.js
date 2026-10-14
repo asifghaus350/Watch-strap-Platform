@@ -61,30 +61,33 @@ const toCards = async (wishlist) => {
 
 const getWishlist = async (userId) => toCards(await getOrCreate(userId));
 
-/** Adding a product that is already saved is a no-op, not an error. */
+/**
+ * Adding a product that is already saved is a no-op, not an error. The add
+ * is one conditional update (not saved yet, and room left), so two
+ * requests at once can never save the same product twice.
+ */
 const addProduct = async (userId, productId) => {
   if (!(await Product.exists({ _id: productId, isActive: true }))) {
     throw new AppError("Product not found", 404);
   }
 
-  const wishlist = await getOrCreate(userId);
-  const alreadySaved = wishlist.items.some((item) => String(item.productId) === String(productId));
+  await getOrCreate(userId);
+  const pushed = await Wishlist.updateOne(
+    { userId, "items.productId": { $ne: productId }, [`items.${maxWishlistItems - 1}`]: { $exists: false } },
+    { $push: { items: { productId, addedAt: new Date() } } }
+  );
 
-  if (!alreadySaved) {
-    if (wishlist.items.length >= maxWishlistItems) {
-      throw new AppError(`Your wishlist can hold up to ${maxWishlistItems} products`, 400);
-    }
-    wishlist.items.push({ productId });
-    await wishlist.save();
+  const wishlist = await Wishlist.findOne({ userId });
+  if (!pushed.modifiedCount && !wishlist.items.some((item) => String(item.productId) === String(productId))) {
+    throw new AppError(`Your wishlist can hold up to ${maxWishlistItems} products`, 400);
   }
 
-  return { items: await toCards(wishlist), added: !alreadySaved };
+  return { items: await toCards(wishlist), added: pushed.modifiedCount === 1 };
 };
 
 const removeProduct = async (userId, productId) => {
-  const wishlist = await getOrCreate(userId);
-  wishlist.items = wishlist.items.filter((item) => String(item.productId) !== String(productId));
-  await wishlist.save();
+  await getOrCreate(userId);
+  const wishlist = await Wishlist.findOneAndUpdate({ userId }, { $pull: { items: { productId } } }, { returnDocument: "after" });
   return toCards(wishlist);
 };
 
