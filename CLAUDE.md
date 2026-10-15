@@ -27,7 +27,7 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
     - `admin/components/` DataTable, fields, PageHeader and StatusPill.
     - `admin/hooks/useListParams` (filters kept in the URL).
   - Watch phone width (390px): content inside a `sr-only` element must not widen the page.
-- Tests: `cd backend && npm test` (524 tests) · `cd frontend && npm test && npm run lint` (272 tests). The Postman collection is built by `docs/postman/build-collection.js` (222 requests, run with newman; refresh its examples with `record-examples.js`).
+- Tests: `cd backend && npm test` (528 tests) · `cd frontend && npm test && npm run lint` (278 tests). The Postman collection is built by `docs/postman/build-collection.js` (222 requests, run with newman; refresh its examples with `record-examples.js`).
 - Demo logins after seeding: `admin@watchstrap.local / Admin@12345`, `asha@example.com / Customer@123`, `rahul@example.com / Customer@123`.
 
 ## Where the project is (2026-10-12)
@@ -91,5 +91,6 @@ Everything still to build, fix or decide is listed in `docs/BACKLOG.md` (tick it
 - Images (C36): `modules/uploads/imageProcessor.js` (sharp 0.35) re-encodes every upload to WebP (`<id>-1600.webp` + `<id>-480.webp`; avatars `-512.webp`, sizes in `config/uploads.js`). Show small images with `thumbnail(url)` from `frontend/src/utils/images.js`; it leaves older uploads and other URLs alone. Upload tests need real images (`tests/imageFixtures.js`); read stored files into a buffer before handing them to sharp, or Windows keeps them locked.
 - Indexes (C32): admin order search matches an order-number prefix (`WS-…`) through the unique index.
 - Promotion limits (C29): `usageLimit`/`perCustomerLimit`/`usedCount`; checkout `promotionService.redeem` per applied offer (not sets), `release` on cancellation; a sold-out free gift is dropped at checkout. A returned order keeps its coupon and promotion uses. The backend dev server is `node --watch` (no nodemon).
+- SEO (C37): pages call `useSeo` (`hooks/useSeo.js`; `useDocumentTitle` calls it too), which sets the meta description, Open Graph tags, canonical link, robots (`noindex` on private paths) and optional JSON-LD. `/sitemap.xml` and `/robots.txt` come from `modules/seo` at the API's root (the storefront host forwards them; Vite proxies them in development). Blog posts with a future `publishedAt` are scheduled (`livePosts()` in content.service). Content text can hold `![caption](url)` image lines.
 - Activity-log tests wait and clear the log first, because entries are written after the response.
 - In bash heredocs, avoid apostrophes in the text (the tool breaks on them); write a small Python script with the Write tool instead.

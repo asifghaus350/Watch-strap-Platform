@@ -7,6 +7,7 @@ import { Button, EmptyState, ErrorState, SectionHeading, Skeleton } from '../../
 import { ProductGrid } from '../../components/product/ProductCard'
 import { useStrapSearch, useWatchBrands, useWatchModels, useWatchSeries, useWatchSizes } from '../../hooks/queries'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { useSeo } from '../../hooks/useSeo'
 import NotFoundPage from './NotFoundPage'
 import { watchLabel } from '../../utils/watchLabel'
 
@@ -188,7 +189,10 @@ export function WatchPage() {
   // "Apple Watch Series 9", not "Apple Apple Watch Series 9 Series 9".
   const watchName = brand ? watchLabel({ brand: brand.name, series: series?.name, model: model?.name }) : ''
   const heading = watchName ? `${watchName} straps` : ''
-  useDocumentTitle(heading || 'Watch straps')
+  useSeo({
+    title: heading || 'Watch straps',
+    description: watchName ? `Straps that fit the ${watchName}: leather, rubber, nylon and more, matched by lug width or connector.` : undefined,
+  })
 
   const levels = [brands, seriesSlug ? seriesList : null, modelSlug ? models : null].filter(Boolean)
   const failed = levels.find((query) => query.isError)

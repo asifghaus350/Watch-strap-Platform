@@ -38,28 +38,33 @@ const pageRules = (partial) => [
   text("title", "Title", partial, 120),
   slugField(partial),
   optionalText("summary", "Summary", 200),
+  optionalText("seoDescription", "Search description", 160),
+  imageUrl("shareImage"),
   text("body", "Page text", partial, 20000),
   statusField(),
   body("placement").optional().isIn(PAGE_PLACEMENTS).withMessage(`placement must be one of: ${PAGE_PLACEMENTS.join(", ")}`),
   orderField(),
 ];
 
-const imageUrl = () =>
-  body("coverImage")
+const imageUrl = (name = "coverImage") =>
+  body(name)
     .optional({ values: "null" })
     .isString()
     .bail()
     .trim()
     .custom((value) => value === "" || /^(https?:\/\/|\/uploads\/)\S+$/.test(value))
-    .withMessage("coverImage must be an image address")
+    .withMessage(`${name} must be an image address`)
     .customSanitizer((value) => value || null);
 
 const postRules = (partial) => [
   text("title", "Title", partial, 140),
   slugField(partial),
   optionalText("excerpt", "Excerpt", 300),
+  optionalText("seoDescription", "Search description", 160),
   text("body", "Post text", partial, 30000),
   imageUrl(),
+  // A date in the future schedules a published post.
+  body("publishedAt").optional({ values: "null" }).isISO8601().withMessage("publishedAt must be a date").toDate(),
   body("tags").optional().isArray({ max: 8 }).withMessage("Add up to 8 tags"),
   body("tags.*")
     .isString()

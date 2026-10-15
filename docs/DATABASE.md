@@ -962,6 +962,8 @@ A content page: About us, a guide or a policy.
 | `title` | String | Required, up to 120. |
 | `slug` | String | Required, unique, lowercase, up to 80. |
 | `summary` | String | Up to 200. |
+| `seoDescription` | String | Up to 160. For search results and link previews; the summary (then the text) is used when empty. |
+| `shareImage` | String | Image for link previews, or `null` (the store's default image). |
 | `body` | String | Required, up to 20,000. Light formatting (see the API reference). |
 | `status` | String | `draft` (default), `published`, `archived`. |
 | `placement` | String | `help`, `policy`, `guide`, `hidden` (default). Where it is linked: the footer's help column, the footer's policies, the "Brand guides" list in the Watch brands menu, or nowhere. |
@@ -980,10 +982,11 @@ A content page: About us, a guide or a policy.
 | `title` | String | Required, up to 140. |
 | `slug` | String | Required, unique, lowercase, up to 100. |
 | `excerpt` | String | Up to 300. |
+| `seoDescription` | String | Up to 160. For search results; the excerpt is used when empty. |
 | `body` | String | Required, up to 30,000. |
 | `coverImage` | String | An image address or `null`. |
 | `tags` | [String] | Up to 8, lowercase. |
-| `status`, `publishedAt` | | As for pages. |
+| `status`, `publishedAt` | | As for pages, but an admin may set `publishedAt`: a published post with a future date is **scheduled** and appears on that date (readers, tags, related posts and the sitemap only see `publishedAt <= now`). |
 | `authorId`, `authorName` | ObjectId -> `User`, String | The name is copied when the post is written. |
 | `readingMinutes` | Number | Set on validate: words / 200, at least 1. |
 

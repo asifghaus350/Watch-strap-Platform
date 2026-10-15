@@ -58,7 +58,13 @@ const setPageStatus = (id, status, adminId) => updatePage(id, { status }, adminI
 
 /* ---------- Blog ---------- */
 
-const POST_LIST_FIELDS = "title slug excerpt coverImage tags status publishedAt authorName readingMinutes updatedAt";
+const POST_LIST_FIELDS = "title slug excerpt seoDescription coverImage tags status publishedAt authorName readingMinutes updatedAt";
+
+/** Posts readers can see: published, and not scheduled for later. */
+const livePosts = (now = new Date()) => ({ status: "published", publishedAt: { $lte: now } });
+
+/** Admins see when a published post is still waiting for its date. */
+const withSchedule = (post, now = new Date()) => ({ ...post, scheduled: post.status === "published" && post.publishedAt > now });
 
 /**
  * Published posts, newest first. Admins asking for drafts get every post,
@@ -66,7 +72,7 @@ const POST_LIST_FIELDS = "title slug excerpt coverImage tags status publishedAt 
  */
 const listPosts = async ({ includeDrafts = false, status, tag, search, page = 1, limit = 9 } = {}) => {
   const filter = {
-    ...(includeDrafts ? (status ? { status } : {}) : { status: "published" }),
+    ...(includeDrafts ? (status ? { status } : {}) : livePosts()),
     ...(tag ? { tags: tag } : {}),
     ...searchFilter(search, ["title", "excerpt"]),
   };
@@ -76,13 +82,13 @@ const listPosts = async ({ includeDrafts = false, status, tag, search, page = 1,
     BlogPost.find(filter).select(POST_LIST_FIELDS).sort(sort).skip((page - 1) * limit).limit(limit).lean(),
     BlogPost.countDocuments(filter),
   ]);
-  return { items, meta: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+  return { items: includeDrafts ? items.map((item) => withSchedule(item)) : items, meta: { page, limit, total, totalPages: Math.ceil(total / limit) } };
 };
 
 /** Tags of published posts with how many posts each has, most used first. */
 const listTags = () =>
   BlogPost.aggregate([
-    { $match: { status: "published" } },
+    { $match: livePosts() },
     { $unwind: "$tags" },
     { $group: { _id: "$tags", count: { $sum: 1 } } },
     { $sort: { count: -1, _id: 1 } },
@@ -91,10 +97,10 @@ const listTags = () =>
 
 /** A post by its address, with up to 3 related published posts (shared tags first). */
 const getPostBySlug = async (slug, { preview = false } = {}) => {
-  const post = await BlogPost.findOne({ slug, ...(preview ? {} : { status: "published" }) }).lean();
+  const post = await BlogPost.findOne({ slug, ...(preview ? {} : livePosts()) }).lean();
   if (!post) throw new AppError("Post not found", 404);
 
-  const others = { status: "published", _id: { $ne: post._id } };
+  const others = { ...livePosts(), _id: { $ne: post._id } };
   let related = post.tags.length
     ? await BlogPost.find({ ...others, tags: { $in: post.tags } }).select(POST_LIST_FIELDS).sort({ publishedAt: -1 }).limit(3).lean()
     : [];
@@ -112,7 +118,7 @@ const getPostBySlug = async (slug, { preview = false } = {}) => {
 const getPost = async (id) => {
   const post = await BlogPost.findById(id).lean();
   if (!post) throw new AppError("Post not found", 404);
-  return post;
+  return withSchedule(post);
 };
 
 const uniqueTags = (tags) => (tags ? [...new Set(tags.map((tag) => tag.trim().toLowerCase()).filter(Boolean))] : tags);
@@ -122,7 +128,7 @@ const createPost = async (data, adminId) => {
   const post = await BlogPost.create(
     withPublishDate({ ...data, tags: uniqueTags(data.tags) ?? [], authorId: adminId, authorName: data.authorName || author?.name })
   );
-  return post.toObject();
+  return withSchedule(post.toObject());
 };
 
 const updatePost = async (id, data) => {
@@ -131,7 +137,7 @@ const updatePost = async (id, data) => {
   post.set({ ...data, ...(data.tags ? { tags: uniqueTags(data.tags) } : {}) });
   withPublishDate(post);
   await post.save();
-  return post.toObject();
+  return withSchedule(post.toObject());
 };
 
 const setPostStatus = (id, status) => updatePost(id, { status });
@@ -167,6 +173,7 @@ const updateFaq = async (id, data) => {
 const setFaqStatus = (id, isActive) => updateFaq(id, { isActive });
 
 module.exports = {
+  livePosts,
   listPages,
   getPageBySlug,
   getPage,

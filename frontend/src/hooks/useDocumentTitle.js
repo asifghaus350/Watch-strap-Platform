@@ -1,11 +1,10 @@
-import { useEffect } from 'react'
+import { useSeo } from './useSeo'
 
-import { useSettings } from './useSettings'
-
-/** Sets the browser tab title: "Leather Straps · Watch Strap Co." */
-export function useDocumentTitle(title) {
-  const { storeName } = useSettings()
-  useEffect(() => {
-    document.title = title ? `${title} · ${storeName}` : storeName
-  }, [title, storeName])
+/**
+ * Sets the browser tab title ("Leather Straps · Watch Strap Co.") and the
+ * page's default search details (useSeo). Pass `{ noindex: true }` for
+ * pages that should stay out of search results (account, cart, checkout).
+ */
+export function useDocumentTitle(title, options = {}) {
+  useSeo({ title, ...options })
 }

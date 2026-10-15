@@ -13,6 +13,9 @@ const cmsPageSchema = new mongoose.Schema(
     slug: { type: String, required: true, trim: true, lowercase: true, unique: true, maxlength: 80 },
     // One or two lines for search results and the top of the page.
     summary: { type: String, trim: true, maxlength: 200, default: "" },
+    // For search engines and link previews; the summary is used when empty.
+    seoDescription: { type: String, trim: true, maxlength: 160, default: "" },
+    shareImage: { type: String, trim: true, default: null },
     body: { type: String, required: true, maxlength: 20000 },
     status: { type: String, enum: CMS_STATUSES, default: "draft" },
     placement: { type: String, enum: PAGE_PLACEMENTS, default: "hidden" },

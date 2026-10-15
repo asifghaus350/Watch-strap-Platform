@@ -1,0 +1,82 @@
+const Product = require("../../models/Product");
+const Category = require("../../models/Category");
+const CmsPage = require("../../models/CmsPage");
+const BlogPost = require("../../models/BlogPost");
+const Bundle = require("../../models/Bundle");
+const WatchBrand = require("../../models/WatchBrand");
+const WatchSeries = require("../../models/WatchSeries");
+const WatchModel = require("../../models/WatchModel");
+const { appUrl } = require("../email/mailer");
+const { livePosts } = require("../content/content.service");
+
+/**
+ * sitemap.xml and robots.txt for search engines (C37). Addresses use the
+ * storefront's address (APP_URL, else the first CLIENT_URL); the storefront
+ * host forwards /sitemap.xml and /robots.txt to the API.
+ */
+
+// The storefront's own pages that are always there.
+const FIXED = ["/", "/shop", "/find-my-strap", "/watches", "/lug-width-guide", "/sets", "/blog", "/faq", "/gallery", "/contact"];
+
+const escapeXml = (text) => String(text).replace(/[<>&'"]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[char]);
+
+const day = (date) => (date ? new Date(date).toISOString().slice(0, 10) : null);
+
+/** Every public address, with the day it last changed when known. */
+const sitemapEntries = async () => {
+  const now = new Date();
+  const [products, categories, pages, posts, sets, brands, series, models] = await Promise.all([
+    Product.find({ isActive: true, minPrice: { $ne: null } }).select("slug updatedAt").lean(),
+    Category.find({ isActive: true }).select("slug").lean(),
+    CmsPage.find({ status: "published" }).select("slug updatedAt").lean(),
+    BlogPost.find(livePosts(now)).select("slug updatedAt").lean(),
+    Bundle.find({ isActive: true, $and: [{ $or: [{ startAt: null }, { startAt: { $lte: now } }] }, { $or: [{ endAt: null }, { endAt: { $gt: now } }] }] }).select("slug updatedAt").lean(),
+    WatchBrand.find({ isActive: true }).select("slug").lean(),
+    WatchSeries.find({ isActive: true }).select("slug brandId").lean(),
+    WatchModel.find({ isActive: true }).select("slug seriesId").lean(),
+  ]);
+
+  const brandSlug = new Map(brands.map((brand) => [String(brand._id), brand.slug]));
+  const seriesPath = new Map(
+    series.filter((item) => brandSlug.has(String(item.brandId))).map((item) => [String(item._id), `${brandSlug.get(String(item.brandId))}/${item.slug}`])
+  );
+
+  return [
+    ...FIXED.map((path) => ({ path })),
+    ...categories.map((category) => ({ path: `/shop?category=${category.slug}` })),
+    ...products.map((product) => ({ path: `/products/${product.slug}`, lastmod: day(product.updatedAt) })),
+    ...brands.map((brand) => ({ path: `/watches/${brand.slug}` })),
+    ...[...seriesPath.values()].map((path) => ({ path: `/watches/${path}` })),
+    ...models.filter((model) => seriesPath.has(String(model.seriesId))).map((model) => ({ path: `/watches/${seriesPath.get(String(model.seriesId))}/${model.slug}` })),
+    ...sets.map((set) => ({ path: `/sets/${set.slug}`, lastmod: day(set.updatedAt) })),
+    ...pages.map((page) => ({ path: `/pages/${page.slug}`, lastmod: day(page.updatedAt) })),
+    ...posts.map((post) => ({ path: `/blog/${post.slug}`, lastmod: day(post.updatedAt) })),
+  ];
+};
+
+const sitemapXml = async () => {
+  const entries = await sitemapEntries();
+  const urls = entries
+    .map(({ path, lastmod }) => `  <url><loc>${escapeXml(appUrl(path))}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}</url>`)
+    .join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+};
+
+/** Private and personal pages are kept out of search results. */
+const robotsTxt = () =>
+  [
+    "User-agent: *",
+    "Disallow: /admin",
+    "Disallow: /account",
+    "Disallow: /cart",
+    "Disallow: /checkout",
+    "Disallow: /compare",
+    "Disallow: /reset-password",
+    "Disallow: /verify-email",
+    "Disallow: /newsletter/unsubscribe",
+    "",
+    `Sitemap: ${appUrl("/sitemap.xml")}`,
+    "",
+  ].join("\n");
+
+module.exports = { sitemapEntries, sitemapXml, robotsTxt };

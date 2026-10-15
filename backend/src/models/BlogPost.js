@@ -8,6 +8,8 @@ const blogPostSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true, maxlength: 140 },
     slug: { type: String, required: true, trim: true, lowercase: true, unique: true, maxlength: 100 },
     excerpt: { type: String, trim: true, maxlength: 300, default: "" },
+    // For search engines and link previews; the excerpt is used when empty.
+    seoDescription: { type: String, trim: true, maxlength: 160, default: "" },
     body: { type: String, required: true, maxlength: 30000 },
     coverImage: { type: String, trim: true, default: null },
     tags: {
@@ -16,6 +18,7 @@ const blogPostSchema = new mongoose.Schema(
       default: [],
     },
     status: { type: String, enum: CMS_STATUSES, default: "draft" },
+    // A published post with a date in the future is scheduled: it appears on that date.
     publishedAt: { type: Date, default: null },
     authorId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     // Shown on the post; copied from the author when the post is created.

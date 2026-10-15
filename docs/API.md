@@ -2323,9 +2323,20 @@ Not recorded: reads, failed requests, and anything a customer does.
 
 ## Content: pages, blog and FAQ
 
-Text fields (`body`, FAQ `answer`) use light formatting that the storefront renders without raw HTML: `## ` and `### ` headings, `- ` and `1. ` lists, `**bold**`, `*italic*`, `[text](/path)` links (internal paths, `https://` and `mailto:` only; anything else shows as plain text). `{freeShipping}` and `{shippingFee}` are filled in from store settings.
+Text fields (`body`, FAQ `answer`) use light formatting that the storefront renders without raw HTML: `## ` and `### ` headings, `- ` and `1. ` lists, `**bold**`, `*italic*`, `[text](/path)` links (internal paths, `https://` and `mailto:` only; anything else shows as plain text), and `![caption](image address)` on a line of its own for an image (our `/uploads/` or `http(s)` addresses only; the admin editor's "Insert image" uploads one and adds the line). `{freeShipping}` and `{shippingFee}` are filled in from store settings.
 
-Pages and posts have `status`: `draft` (admins only), `published` (live) or `archived` (taken down). `publishedAt` is set the first time something is published and kept after that.
+Pages and posts have `status`: `draft` (admins only), `published` (live) or `archived` (taken down). `publishedAt` is set the first time something is published and kept after that. Posts also accept `publishedAt`: a future date schedules a published post (readers get 404 until then; the admin list marks it `scheduled: true`).
+
+Search details (C37): pages take `seoDescription` (up to 160) and `shareImage`; posts take `seoDescription`. The storefront puts them in the page's meta description and link-preview (Open Graph) tags, with structured data (JSON-LD) for products, posts and the FAQ.
+
+### Sitemap and robots
+
+| Route | Notes |
+|---|---|
+| `GET /sitemap.xml` | Not under `/api`. Every public page: the fixed pages, strap types, active products (with `lastmod`), watch brand/series/model pages, live sets, published pages and live (not scheduled) posts. Addresses start with `APP_URL` (else the first `CLIENT_URL`). Cached for an hour |
+| `GET /robots.txt` | Not under `/api`. Keeps `/admin`, `/account`, `/cart`, `/checkout` and other private pages out of search results and points to the sitemap |
+
+The storefront's host must forward `/sitemap.xml` and `/robots.txt` to the API (the Vite dev server already does).
 
 ### Pages
 
