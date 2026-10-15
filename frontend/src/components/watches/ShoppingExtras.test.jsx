@@ -80,6 +80,27 @@ describe('search suggestions', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/products/presto-leather')
   })
 
+  it('offers the corrected words when nothing matched what was typed (C39)', async () => {
+    const user = userEvent.setup()
+    searchApi.suggest.mockReturnValue(
+      envelope({
+        query: 'lether',
+        didYouMean: 'leather',
+        watches: [],
+        lugWidths: [],
+        categories: [{ _id: 'c1', name: 'Leather', slug: 'leather' }],
+        products: [],
+      })
+    )
+    renderWithProviders(<SearchBox id="search" />)
+
+    await user.type(screen.getByRole('combobox', { name: 'Search straps' }), 'lether')
+    const list = await screen.findByRole('listbox', { name: 'Search suggestions' })
+    const option = await within(list).findByText('Did you mean “leather”?')
+    await user.click(option)
+    expect(screen.getByTestId('location')).toHaveTextContent('/shop?search=leather')
+  })
+
   it('searches the shop on Enter, and Escape closes the list', async () => {
     const user = userEvent.setup()
     renderWithProviders(<SearchBox id="search" />)

@@ -24,8 +24,11 @@ const EMPTY = {
  * customer typed without them pressing "Save address" (checkout does this
  * when the order is placed). It resolves to onSubmit's result, or null
  * when the form has errors.
+ *
+ * `embedded` (guest checkout) leaves out the default-address box and the
+ * buttons: the page reads the fields through `handle` when the order is placed.
  */
-export default function AddressForm({ initial, onSubmit, onCancel, handle }) {
+export default function AddressForm({ initial, onSubmit, onCancel, handle, embedded = false }) {
   const [values, setValues] = useState({ ...EMPTY, ...initial })
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
@@ -66,7 +69,7 @@ export default function AddressForm({ initial, onSubmit, onCancel, handle }) {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4 rounded-card border border-line bg-surface p-5 sm:p-6">
+    <form onSubmit={submit} noValidate className={embedded ? 'space-y-4' : 'space-y-4 rounded-card border border-line bg-surface p-5 sm:p-6'}>
       {formError ? (
         <p role="alert" className="rounded-lg bg-sale/10 px-4 py-3 text-sm text-sale">
           {formError}
@@ -143,21 +146,25 @@ export default function AddressForm({ initial, onSubmit, onCancel, handle }) {
         />
       </div>
 
-      <label className="flex items-center gap-2.5 text-sm">
-        <input type="checkbox" checked={values.isDefault} onChange={set('isDefault')} className="size-4 accent-cognac" />
-        Use as my default address
-      </label>
+      {embedded ? null : (
+        <>
+          <label className="flex items-center gap-2.5 text-sm">
+            <input type="checkbox" checked={values.isDefault} onChange={set('isDefault')} className="size-4 accent-cognac" />
+            Use as my default address
+          </label>
 
-      <div className="flex flex-wrap gap-3 pt-2">
-        <Button type="submit" loading={saving}>
-          Save address
-        </Button>
-        {onCancel ? (
-          <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>
-            Cancel
-          </Button>
-        ) : null}
-      </div>
+          <div className="flex flex-wrap gap-3 pt-2">
+            <Button type="submit" loading={saving}>
+              Save address
+            </Button>
+            {onCancel ? (
+              <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>
+                Cancel
+              </Button>
+            ) : null}
+          </div>
+        </>
+      )}
     </form>
   )
 }

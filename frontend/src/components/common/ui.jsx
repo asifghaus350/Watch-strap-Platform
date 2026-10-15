@@ -4,7 +4,7 @@ import Icon from './Icon'
 
 const BUTTON_VARIANTS = {
   primary: 'bg-ink text-paper hover:bg-ink-soft',
-  accent: 'bg-cognac text-white hover:bg-cognac-dark',
+  accent: 'bg-accent text-white hover:bg-accent-hover',
   outline: 'border border-ink/20 bg-surface text-ink hover:border-ink',
   ghost: 'text-ink hover:bg-sand',
 }
@@ -94,7 +94,7 @@ export function ErrorState({ error, onRetry }) {
 export function Badge({ tone = 'neutral', children }) {
   const tones = {
     neutral: 'bg-surface/90 text-ink',
-    sale: 'bg-sale text-white',
+    sale: 'bg-sale-deep text-white',
     new: 'bg-brand text-white',
     muted: 'bg-sand text-ink-soft',
     info: 'bg-cognac-soft text-cognac-dark',

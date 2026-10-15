@@ -70,6 +70,7 @@ const robotsTxt = () =>
     "Disallow: /account",
     "Disallow: /cart",
     "Disallow: /checkout",
+    "Disallow: /order/",
     "Disallow: /compare",
     "Disallow: /reset-password",
     "Disallow: /verify-email",

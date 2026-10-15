@@ -141,7 +141,7 @@ export function ConfirmDialog({
           </Button>
           <Button
             variant={tone === 'danger' ? 'accent' : 'primary'}
-            className={tone === 'danger' ? 'bg-sale hover:bg-sale/90' : ''}
+            className={tone === 'danger' ? 'bg-sale-deep hover:bg-sale-deep/90' : ''}
             loading={busy}
             onClick={confirm}
             data-autofocus

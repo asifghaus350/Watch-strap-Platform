@@ -6,7 +6,7 @@ const reviewService = require("../reviews/review.service");
 const { sendSuccess } = require("../../utils/response");
 const { productRules, listProductRules } = require("./product.validator");
 const validate = require("../../middleware/validate");
-const { adminOnly, optionalAuth } = require("../../middleware/auth");
+const { staffOnly, optionalAuth } = require("../../middleware/auth");
 const { idParam, statusRules, SLUG_PATTERN } = require("../../utils/validators");
 
 const router = express.Router();
@@ -52,17 +52,17 @@ router.get(
 router.get("/:id", optionalAuth, validate([idParam()]), productController.getProductById);
 
 // POST /api/products (admin)
-router.post("/", adminOnly, validate(productRules(false)), productController.createProduct);
+router.post("/", staffOnly("catalog"), validate(productRules(false)), productController.createProduct);
 
 // PUT /api/products/:id (admin, partial body)
 router.put(
   "/:id",
-  adminOnly,
+  staffOnly("catalog"),
   validate([idParam(), ...productRules(true)]),
   productController.updateProduct
 );
 
 // PATCH /api/products/:id/status (admin, { isActive })
-router.patch("/:id/status", adminOnly, validate(statusRules), productController.setProductStatus);
+router.patch("/:id/status", staffOnly("catalog"), validate(statusRules), productController.setProductStatus);
 
 module.exports = router;

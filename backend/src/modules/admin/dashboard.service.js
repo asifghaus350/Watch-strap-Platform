@@ -144,8 +144,9 @@ const getDashboard = async (now = new Date()) => {
       lowStock(),
       needsAction(),
       recentOrders(),
-      User.countDocuments({ role: "customer" }),
-      User.countDocuments({ role: "customer", createdAt: { $gte: last30Start } }),
+      // Accounts only: a guest checkout (D44) is not a sign-up.
+      User.countDocuments({ role: "customer", isGuest: { $ne: true } }),
+      User.countDocuments({ role: "customer", isGuest: { $ne: true }, createdAt: { $gte: last30Start } }),
     ]);
 
   return {

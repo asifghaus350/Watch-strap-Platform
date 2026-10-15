@@ -28,7 +28,7 @@ const tidy = (value) => {
   if (Array.isArray(value)) return value.slice(0, MAX_ITEMS).map(tidy);
   if (value && typeof value === "object") {
     return Object.fromEntries(
-      Object.entries(value).map(([key, inner]) => [key, key === "token" && typeof inner === "string" ? "<JWT>" : tidy(inner)])
+      Object.entries(value).map(([key, inner]) => [key, /token$/i.test(key) && typeof inner === "string" ? "<JWT>" : tidy(inner)])
     );
   }
   return value;

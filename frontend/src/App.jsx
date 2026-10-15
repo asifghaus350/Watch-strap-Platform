@@ -38,6 +38,8 @@ const ResetPasswordPage = page(() => import('./pages/customer/EmailLinkPages'), 
 const VerifyEmailPage = page(() => import('./pages/customer/EmailLinkPages'), 'VerifyEmailPage')
 const CheckoutPage = page(() => import('./pages/customer/CheckoutPage'))
 const MockPaymentPage = page(() => import('./pages/customer/MockPaymentPage'))
+const GuestOrderPage = page(() => import('./pages/customer/TrackOrderPages'), 'GuestOrderPage')
+const TrackOrderPage = page(() => import('./pages/customer/TrackOrderPages'), 'TrackOrderPage')
 const BlogListPage = page(() => import('./pages/customer/ContentPages'), 'BlogListPage')
 const BlogPostPage = page(() => import('./pages/customer/ContentPages'), 'BlogPostPage')
 const CmsPage = page(() => import('./pages/customer/ContentPages'), 'CmsPage')
@@ -98,10 +100,13 @@ export default function App() {
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
         <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route path="verify-email" element={<VerifyEmailPage />} />
+        {/* Open to guests too (guest checkout, D44). */}
+        <Route path="checkout" element={<CheckoutPage />} />
+        <Route path="checkout/pay/:orderId" element={<MockPaymentPage />} />
+        <Route path="order/:id" element={<GuestOrderPage />} />
+        <Route path="track-order" element={<TrackOrderPage />} />
 
         <Route element={<ProtectedRoute />}>
-          <Route path="checkout" element={<CheckoutPage />} />
-          <Route path="checkout/pay/:orderId" element={<MockPaymentPage />} />
           <Route path="account" element={<AccountLayout />}>
             <Route index element={<AccountOverviewPage />} />
             <Route path="orders" element={<OrdersPage />} />

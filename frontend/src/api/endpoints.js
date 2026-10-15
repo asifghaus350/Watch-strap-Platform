@@ -1,4 +1,5 @@
 import { api, request, cleanParams } from './client'
+import { guestOrderHeaders } from '../utils/guestOrders'
 
 /*
  * One function per backend endpoint used by the storefront. Each returns
@@ -135,24 +136,39 @@ export const wishlistApi = {
 
 export const orderApi = {
   quote: (couponCode) => request({ method: 'post', url: '/orders/quote', data: couponCode ? { couponCode } : {} }),
+  /** Guest checkout: the browser cart priced ({ items, couponCode? }). */
+  guestQuote: (body) => request({ method: 'post', url: '/orders/guest/quote', data: body }),
+  /** Guest checkout: { items, email, address fields, paymentMethod, … } → { order, guestToken }. */
+  placeGuest: (body, idempotencyKey) =>
+    request({ method: 'post', url: '/orders/guest', data: body, headers: { 'Idempotency-Key': idempotencyKey } }),
+  /** An order's progress by its number and the email or mobile used for it. */
+  track: (body) => request({ method: 'post', url: '/orders/track', data: body }),
   /** `idempotencyKey` makes a retried checkout return the same order. */
   place: (body, idempotencyKey) =>
     request({ method: 'post', url: '/orders', data: body, headers: { 'Idempotency-Key': idempotencyKey } }),
   list: (params) => request({ url: '/orders', params: cleanParams(params) }),
-  get: (id) => request({ url: `/orders/${id}` }),
-  cancel: (id, reason) => request({ method: 'patch', url: `/orders/${id}/cancel`, data: reason ? { reason } : {} }),
+  /** `guestLink`: the customer's view, opened with this browser's guest order link when it has one. */
+  get: (id, { guestLink = false } = {}) => request({ url: `/orders/${id}`, headers: guestLink ? guestOrderHeaders(id) : undefined }),
+  cancel: (id, reason) =>
+    request({ method: 'patch', url: `/orders/${id}/cancel`, data: reason ? { reason } : {}, headers: guestOrderHeaders(id) }),
   /** Turn this order's WhatsApp updates off (or back on). */
-  setWhatsApp: (id, enabled) => request({ method: 'patch', url: `/orders/${id}/whatsapp`, data: { enabled } }),
-  /** Admin: send a failed WhatsApp update again. */
-  resendWhatsApp: (id, event) => request({ method: 'post', url: `/orders/${id}/whatsapp/${event}/resend` }),
-  /** Admin: move an order along its lifecycle. */
-  setStatus: (id, status, note) =>
-    request({ method: 'patch', url: `/orders/${id}/status`, data: note ? { status, note } : { status } }),
+  setWhatsApp: (id, enabled) =>
+    request({ method: 'patch', url: `/orders/${id}/whatsapp`, data: { enabled }, headers: guestOrderHeaders(id) }),
+  /** Staff: move an order along its lifecycle; marking it shipped may carry the courier details. */
+  setStatus: (id, status, note, shipment) =>
+    request({ method: 'patch', url: `/orders/${id}/status`, data: { status, ...(note ? { note } : {}), ...(shipment ? { shipment } : {}) } }),
+  /** Staff: type in or correct the courier and tracking number. */
+  setShipment: (id, shipment) => request({ method: 'patch', url: `/orders/${id}/shipment`, data: shipment }),
+  /** Staff: book the parcel with Shiprocket (when the store has it set up). */
+  bookCourier: (id) => request({ method: 'post', url: `/orders/${id}/shipment/book` }),
+  /** Staff: send a failed email, SMS or WhatsApp update again. */
+  resendUpdate: (id, channel, event) => request({ method: 'post', url: `/orders/${id}/updates/${channel}/${event}/resend` }),
 }
 
 export const paymentApi = {
-  create: (orderId) => request({ method: 'post', url: '/payments/create', data: { orderId } }),
-  verify: (body) => request({ method: 'post', url: '/payments/verify', data: body }),
+  create: (orderId) => request({ method: 'post', url: '/payments/create', data: { orderId }, headers: guestOrderHeaders(orderId) }),
+  /** `orderId` picks the guest checkout's token when this browser placed the order as a guest. */
+  verify: (body, orderId) => request({ method: 'post', url: '/payments/verify', data: body, headers: guestOrderHeaders(orderId) }),
 }
 
 /** Catalog reference lists managed on the Catalog settings screen. */

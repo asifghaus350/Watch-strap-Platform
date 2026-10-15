@@ -39,7 +39,7 @@ describe('header account menu', () => {
 
     await user.click(screen.getByRole('button', { name: 'Account' }))
     expect(screen.getByText('Welcome')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Track my order' })).toHaveAttribute('href', '/account/orders')
+    expect(screen.getByRole('link', { name: 'Track my order' })).toHaveAttribute('href', '/track-order')
     await user.click(screen.getByRole('button', { name: 'Login / Sign up' }))
 
     const dialog = screen.getByRole('dialog', { name: 'Login or sign up' })
@@ -62,7 +62,7 @@ describe('header account menu', () => {
     expect(localStorage.getItem('token') ?? Object.values(localStorage).join()).toContain('jwt')
 
     // Signed in: the menu shows the account and its mobile number.
-    await user.click(screen.getByRole('button', { name: 'Account' }))
+    await user.click(screen.getByRole('button', { name: 'Account, Meera' }))
     expect(screen.getByText('+91 98450 12345')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
   })

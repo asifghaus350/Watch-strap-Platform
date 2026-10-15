@@ -62,6 +62,29 @@ describe('admin access', () => {
     expect(screen.queryByRole('navigation', { name: 'Admin' })).not.toBeInTheDocument()
   })
 
+  it('shows support staff only their screens (D45)', async () => {
+    signIn({ name: 'Neha Singh', email: 'support@watchstrap.local', role: 'support' })
+    renderAdmin()
+
+    expect(await screen.findByRole('heading', { name: 'Welcome, Neha' })).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'Admin' })
+    const links = within(nav).getAllByRole('link').map((link) => link.textContent)
+    expect(links).toEqual(['Dashboard', 'Orders', 'Customers', 'Reviews', 'Support requests', 'Customer gallery'])
+    expect(screen.queryByRole('link', { name: 'Sales reports' })).not.toBeInTheDocument()
+    expect(screen.getAllByText(/Support · support@watchstrap.local/).length).toBeGreaterThan(0)
+  })
+
+  it('shows operations staff a no-access page for a screen outside their role', async () => {
+    signIn({ name: 'Ravi Kumar', email: 'ops@watchstrap.local', role: 'operations' })
+    renderAdmin('/admin/coupons')
+
+    expect(await screen.findByRole('heading', { name: 'This screen is not part of your role' })).toBeInTheDocument()
+    const links = within(screen.getByRole('navigation', { name: 'Admin' }))
+      .getAllByRole('link')
+      .map((link) => link.textContent)
+    expect(links).toEqual(['Dashboard', 'Orders', 'Sets', 'Products', 'Inventory', 'Catalog settings', 'Watch models', 'Compatibility'])
+  })
+
   it('lets admins in and moves between screens with the sidebar', async () => {
     const user = userEvent.setup()
     signIn(ADMIN)

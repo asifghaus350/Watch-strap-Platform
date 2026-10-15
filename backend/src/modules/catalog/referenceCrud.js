@@ -3,7 +3,7 @@ const express = require("express");
 const AppError = require("../../errors/AppError");
 const { CASE_INSENSITIVE } = require("../../utils/collation");
 const validate = require("../../middleware/validate");
-const { adminOnly } = require("../../middleware/auth");
+const { staffOnly } = require("../../middleware/auth");
 const { sendSuccess } = require("../../utils/response");
 const { idParam, statusRules } = require("../../utils/validators");
 
@@ -122,9 +122,9 @@ const createReferenceCrud = ({ Model, label, rules, filters = {} }) => {
 
   router.get("/", controller.list);
   router.get("/:id", validate([idParam()]), controller.getById);
-  router.post("/", adminOnly, validate(rules(false)), controller.create);
-  router.put("/:id", adminOnly, validate([idParam(), ...rules(true)]), controller.update);
-  router.patch("/:id/status", adminOnly, validate(statusRules), controller.setStatus);
+  router.post("/", staffOnly("catalog"), validate(rules(false)), controller.create);
+  router.put("/:id", staffOnly("catalog"), validate([idParam(), ...rules(true)]), controller.update);
+  router.patch("/:id/status", staffOnly("catalog"), validate(statusRules), controller.setStatus);
 
   return { service, controller, router };
 };

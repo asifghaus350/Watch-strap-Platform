@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { catalogApi, productApi, settingsApi, watchApi } from '../../api/endpoints'
+import { cartApi, catalogApi, productApi, settingsApi, watchApi } from '../../api/endpoints'
 import Footer from '../../components/layout/Footer'
 import Header from '../../components/layout/Header'
 import { DEFAULT_SETTINGS } from '../../config/site'
@@ -24,6 +24,21 @@ beforeEach(() => {
   for (const fn of Object.values(catalogApi)) fn.mockReturnValue(envelope([]))
   watchApi.brands.mockReturnValue(envelope([]))
   productApi.list.mockReturnValue(envelope([], { page: 1, limit: 4, total: 0, totalPages: 0 }))
+})
+
+describe('header shortcuts (C40)', () => {
+  it('labels the track order, wishlist, account and cart icons', async () => {
+    settingsApi.get.mockReturnValue(envelope(settings()))
+    localStorage.setItem('ws_guest_cart', JSON.stringify([{ variantId: 'v1', quantity: 2 }]))
+    cartApi.preview.mockReturnValue(envelope({ items: [{ variantId: 'v1', quantity: 2 }], summary: {} }))
+    renderWithProviders(<Header />)
+
+    expect(screen.getByRole('link', { name: 'Track order' })).toHaveAttribute('href', '/track-order')
+    expect(screen.getByRole('link', { name: 'Wishlist' })).toHaveAttribute('href', '/account/wishlist')
+    expect(screen.getByRole('button', { name: 'Account' })).toHaveTextContent('Account')
+    expect(await screen.findByRole('link', { name: 'Cart, 2 items' })).toHaveTextContent('Cart')
+    localStorage.removeItem('ws_guest_cart')
+  })
 })
 
 describe('store settings on the storefront', () => {

@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 
-const { ORDER_STATUSES, PAYMENT_STATUSES, PAYMENT_METHODS } = require("../constants/enums");
+const { ORDER_STATUSES, PAYMENT_STATUSES, PAYMENT_METHODS, COURIER_PROVIDERS } = require("../constants/enums");
 
 /**
  * What was bought, copied at checkout. Never re-read from the catalog, so
@@ -37,6 +37,28 @@ const whatsappSchema = new mongoose.Schema(
   {
     phone: { type: String, default: null },
     optedInAt: { type: Date, default: null },
+  },
+  { _id: false }
+);
+
+/**
+ * The parcel (D43): the courier and its tracking number (AWB), typed in by
+ * staff or booked through Shiprocket. Shown to the customer with a link to
+ * follow it; Shiprocket's tracking webhook keeps lastStatus up to date.
+ */
+const shipmentSchema = new mongoose.Schema(
+  {
+    provider: { type: String, enum: COURIER_PROVIDERS, default: "manual" },
+    courier: { type: String, trim: true, maxlength: 80, default: null },
+    awb: { type: String, trim: true, maxlength: 40, default: null },
+    trackingUrl: { type: String, trim: true, maxlength: 300, default: null },
+    // Shiprocket's own ids, for its dashboard and the webhook.
+    shiprocketOrderId: { type: String, default: null },
+    shiprocketShipmentId: { type: String, default: null },
+    // The courier's latest word, e.g. "IN TRANSIT", and when it came.
+    lastStatus: { type: String, trim: true, maxlength: 60, default: null },
+    lastEventAt: { type: Date, default: null },
+    bookedAt: { type: Date, default: null },
   },
   { _id: false }
 );
@@ -80,6 +102,15 @@ const orderSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
+    },
+
+    // Guest checkout (D44): the buyer's email. userId is then a guest user
+    // made for this order. null for orders placed from an account.
+    guestEmail: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      default: null,
     },
 
     items: {
@@ -129,6 +160,9 @@ const orderSchema = new mongoose.Schema(
 
     whatsapp: { type: whatsappSchema, default: () => ({}) },
 
+    // null until the parcel is booked (D43).
+    shipment: { type: shipmentSchema, default: null },
+
     paymentMethod: {
       type: String,
       enum: PAYMENT_METHODS,
@@ -176,9 +210,17 @@ orderSchema.index({ orderStatus: 1, createdAt: -1 });
 orderSchema.index({ createdAt: -1 });
 // How often each promotion was used (admin promotions list).
 orderSchema.index({ "promotions.promotionId": 1 });
+// The courier webhook finds the order by its tracking number.
+orderSchema.index({ "shipment.awb": 1 }, { partialFilterExpression: { "shipment.awb": { $type: "string" } } });
 orderSchema.index(
   { userId: 1, idempotencyKey: 1 },
   { unique: true, partialFilterExpression: { idempotencyKey: { $type: "string" } } }
+);
+// A guest's retried checkout (each guest order has its own user, so the
+// index above cannot see the retry); also finds a guest's earlier orders.
+orderSchema.index(
+  { guestEmail: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { guestEmail: { $type: "string" }, idempotencyKey: { $type: "string" } } }
 );
 
 module.exports = mongoose.model("Order", orderSchema);

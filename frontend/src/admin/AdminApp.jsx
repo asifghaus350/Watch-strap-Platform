@@ -1,5 +1,8 @@
 import { Link, Route, Routes } from 'react-router-dom'
 
+import { useAuth } from '../context/AuthContext'
+import { can } from '../utils/permissions'
+
 import AdminLayout from './AdminLayout'
 import ActivityPage from './pages/ActivityPage'
 import CatalogSettingsPage from './pages/CatalogSettingsPage'
@@ -34,6 +37,22 @@ function AdminNotFound() {
   )
 }
 
+/** A screen this staff member's role does not cover (D45). The server refuses its data too. */
+function Allowed({ area, children }) {
+  const { user } = useAuth()
+  if (can(user, area)) return children
+  return (
+    <div className="py-16 text-center">
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cognac">No access</p>
+      <h1 className="mt-2 text-2xl">This screen is not part of your role</h1>
+      <p className="mt-2 text-sm text-ink-soft">Ask the store admin if you need it.</p>
+      <Link to="/admin" className="mt-4 inline-block text-sm font-medium underline underline-offset-2">
+        Back to the dashboard
+      </Link>
+    </div>
+  )
+}
+
 /**
  * Every /admin screen. Loaded as a separate bundle, so customers never
  * download the admin code.
@@ -42,32 +61,32 @@ export default function AdminApp() {
   return (
     <Routes>
       <Route element={<AdminLayout />}>
-        <Route index element={<DashboardPage />} />
-        <Route path="reports" element={<ReportsPage />} />
-        <Route path="orders" element={<OrdersPage />} />
-        <Route path="orders/:id" element={<OrderDetailPage />} />
-        <Route path="customers" element={<CustomersPage />} />
-        <Route path="customers/:id" element={<CustomerDetailPage />} />
-        <Route path="coupons" element={<CouponsPage />} />
-        <Route path="promotions" element={<PromotionsPage />} />
-        <Route path="sets" element={<BundlesPage />} />
-        <Route path="reviews" element={<ReviewsPage />} />
-        <Route path="support" element={<SupportInboxPage />} />
-        <Route path="support/:id" element={<SupportRequestAdminPage />} />
-        <Route path="gallery" element={<GalleryAdminPage />} />
-        <Route path="newsletter" element={<SubscribersPage />} />
-        <Route path="products" element={<ProductsPage />} />
-        <Route path="products/:id" element={<ProductEditorPage />} />
-        <Route path="inventory" element={<InventoryPage />} />
-        <Route path="catalog" element={<CatalogSettingsPage />} />
-        <Route path="watches" element={<WatchesPage />} />
-        <Route path="compatibility" element={<CompatibilityPage />} />
-        <Route path="pages" element={<PagesAdminPage />} />
-        <Route path="blog" element={<BlogAdminPage />} />
-        <Route path="faq" element={<FaqAdminPage />} />
-        <Route path="settings" element={<StoreSettingsPage />} />
-        <Route path="homepage" element={<HomepagePage />} />
-        <Route path="activity" element={<ActivityPage />} />
+        <Route index element={<Allowed area="dashboard"><DashboardPage /></Allowed>} />
+        <Route path="reports" element={<Allowed area="admin"><ReportsPage /></Allowed>} />
+        <Route path="orders" element={<Allowed area="orders"><OrdersPage /></Allowed>} />
+        <Route path="orders/:id" element={<Allowed area="orders"><OrderDetailPage /></Allowed>} />
+        <Route path="customers" element={<Allowed area="customers"><CustomersPage /></Allowed>} />
+        <Route path="customers/:id" element={<Allowed area="customers"><CustomerDetailPage /></Allowed>} />
+        <Route path="coupons" element={<Allowed area="admin"><CouponsPage /></Allowed>} />
+        <Route path="promotions" element={<Allowed area="admin"><PromotionsPage /></Allowed>} />
+        <Route path="sets" element={<Allowed area="catalog"><BundlesPage /></Allowed>} />
+        <Route path="reviews" element={<Allowed area="reviews"><ReviewsPage /></Allowed>} />
+        <Route path="support" element={<Allowed area="community"><SupportInboxPage /></Allowed>} />
+        <Route path="support/:id" element={<Allowed area="community"><SupportRequestAdminPage /></Allowed>} />
+        <Route path="gallery" element={<Allowed area="community"><GalleryAdminPage /></Allowed>} />
+        <Route path="newsletter" element={<Allowed area="admin"><SubscribersPage /></Allowed>} />
+        <Route path="products" element={<Allowed area="catalog"><ProductsPage /></Allowed>} />
+        <Route path="products/:id" element={<Allowed area="catalog"><ProductEditorPage /></Allowed>} />
+        <Route path="inventory" element={<Allowed area="inventory"><InventoryPage /></Allowed>} />
+        <Route path="catalog" element={<Allowed area="catalog"><CatalogSettingsPage /></Allowed>} />
+        <Route path="watches" element={<Allowed area="catalog"><WatchesPage /></Allowed>} />
+        <Route path="compatibility" element={<Allowed area="catalog"><CompatibilityPage /></Allowed>} />
+        <Route path="pages" element={<Allowed area="admin"><PagesAdminPage /></Allowed>} />
+        <Route path="blog" element={<Allowed area="admin"><BlogAdminPage /></Allowed>} />
+        <Route path="faq" element={<Allowed area="admin"><FaqAdminPage /></Allowed>} />
+        <Route path="settings" element={<Allowed area="admin"><StoreSettingsPage /></Allowed>} />
+        <Route path="homepage" element={<Allowed area="admin"><HomepagePage /></Allowed>} />
+        <Route path="activity" element={<Allowed area="admin"><ActivityPage /></Allowed>} />
         <Route path="*" element={<AdminNotFound />} />
       </Route>
     </Routes>

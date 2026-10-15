@@ -133,6 +133,32 @@ describe("search", () => {
     ]);
   });
 
+  it("matches every word in any order, at the start of a word, plurals included (C39)", async () => {
+    expect(slugs(await list("search=leather%20tan"))).toEqual(["classic-tan-leather"]);
+    expect(slugs(await list("search=fkm%20diver"))).toEqual(["diver-rubber"]);
+    expect(slugs(await list("search=Leathers"))).toEqual(["classic-tan-leather", "sailcloth-navy", "heritage-brown"]);
+    // "ber" is inside "Rubber" but starts no word.
+    expect(slugs(await list("search=ber"))).toEqual([]);
+    expect(slugs(await list("search=leat"))).toEqual(["classic-tan-leather", "sailcloth-navy", "heritage-brown"]);
+  });
+
+  it("corrects a misspelt search and says so (C39)", async () => {
+    const res = await list("search=lether");
+    expect(slugs(res)).toEqual(["classic-tan-leather", "sailcloth-navy", "heritage-brown"]);
+    expect(res.body.meta.didYouMean).toBe("leather");
+
+    const fine = await list("search=leather");
+    expect(fine.body.meta.didYouMean).toBeUndefined();
+    const hopeless = await list("search=zzzzzz");
+    expect(hopeless.body.data).toEqual([]);
+    expect(hopeless.body.meta.didYouMean).toBeUndefined();
+  });
+
+  it("puts the better seller first when two match as well (C39)", async () => {
+    const rubber = await list("search=black");
+    expect(slugs(rubber)).toEqual(["diver-rubber", "classic-tan-leather"]);
+  });
+
   it("treats regex characters in the search as plain text", async () => {
     const res = await list(`search=${encodeURIComponent(".*")}`);
 

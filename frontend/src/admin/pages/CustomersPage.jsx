@@ -5,10 +5,12 @@ import { Link, useNavigate } from 'react-router-dom'
 import { adminUserApi } from '../../api/endpoints'
 import Icon from '../../components/common/Icon'
 import { Badge, Button } from '../../components/common/ui'
+import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { accountContact, formatPrice } from '../../utils/format'
 import { formatDate } from '../../utils/orders'
+import { ROLE_LABELS, isStaff } from '../../utils/permissions'
 import DataTable from '../components/DataTable'
 import DownloadCsvButton from '../components/DownloadCsvButton'
 import { FilterSelect, SearchInput } from '../components/fields'
@@ -30,7 +32,13 @@ const COLUMNS = [
       </>
     ),
   },
-  { key: 'role', header: 'Role', render: (user) => (user.role === 'admin' ? <Badge tone="info">Staff</Badge> : 'Customer') },
+  {
+    key: 'role',
+    header: 'Role',
+    // A guest checkout (D44) has no account to sign in to.
+    render: (user) =>
+      isStaff(user) ? <Badge tone="info">{ROLE_LABELS[user.role]}</Badge> : user.isGuest ? <Badge tone="muted">Guest</Badge> : 'Customer',
+  },
   { key: 'orderCount', header: 'Orders', align: 'right' },
   { key: 'totalSpent', header: 'Spent', align: 'right', render: (user) => formatPrice(user.totalSpent) },
   { key: 'lastOrderAt', header: 'Last order', render: (user) => (user.lastOrderAt ? formatDate(user.lastOrderAt) : '—') },
@@ -45,6 +53,8 @@ export default function CustomersPage() {
   const toast = useToast()
   const list = useListParams()
   const [adding, setAdding] = useState(false)
+  // Support staff look customers up; only an admin adds accounts or exports them.
+  const { isAdmin } = useAuth()
 
   const params = {
     search: list.get('search'),
@@ -71,13 +81,15 @@ export default function CustomersPage() {
         title="Customers"
         description="Everyone with an account, with what they have ordered. Staff accounts can open this admin panel."
         actions={
-          <>
-            <DownloadCsvButton kind="customers" params={{ search: params.search, role: params.role, isActive: params.isActive }} />
-            <Button size="sm" onClick={() => setAdding(true)}>
-              <Icon name="plus" className="size-4" />
-              Add account
-            </Button>
-          </>
+          isAdmin ? (
+            <>
+              <DownloadCsvButton kind="customers" params={{ search: params.search, role: params.role, isActive: params.isActive }} />
+              <Button size="sm" onClick={() => setAdding(true)}>
+                <Icon name="plus" className="size-4" />
+                Add account
+              </Button>
+            </>
+          ) : null
         }
       />
 
@@ -89,7 +101,8 @@ export default function CustomersPage() {
           onChange={(value) => list.setFilter('role', value)}
           options={[
             { value: 'customer', label: 'Customers' },
-            { value: 'admin', label: 'Staff' },
+            { value: 'staff', label: 'Staff' },
+            { value: 'guest', label: 'Guest checkouts' },
           ]}
           allLabel="Everyone"
         />

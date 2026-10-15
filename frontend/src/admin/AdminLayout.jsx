@@ -5,13 +5,19 @@ import Icon from '../components/common/Icon'
 import { useSettings } from '../hooks/useSettings'
 import { useAuth } from '../context/AuthContext'
 import { ADMIN_NAV } from './navigation'
+import { ROLE_LABELS, can } from '../utils/permissions'
+
+/** The sidebar groups this staff member may open (D45). */
+const navFor = (user) =>
+  ADMIN_NAV.map((group) => ({ ...group, items: group.items.filter((item) => can(user, item.area)) })).filter((group) => group.items.length)
 
 function Navigation({ onNavigate }) {
+  const { user } = useAuth()
   return (
     <nav aria-label="Admin" className="space-y-6">
-      {ADMIN_NAV.map((group) => (
+      {navFor(user).map((group) => (
         <div key={group.title}>
-          <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-paper/45">{group.title}</p>
+          <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-paper/60">{group.title}</p>
           <ul className="mt-2 space-y-0.5">
             {group.items.map((item) => (
               <li key={item.to}>
@@ -43,7 +49,9 @@ function SidebarFooter() {
   return (
     <div className="border-t border-white/10 pt-4">
       <p className="truncate px-3 text-sm font-medium text-paper">{user.name}</p>
-      <p className="truncate px-3 text-xs text-paper/55">{user.email}</p>
+      <p className="truncate px-3 text-xs text-paper/55">
+        {ROLE_LABELS[user.role]} · {user.email}
+      </p>
       <div className="mt-3 space-y-0.5">
         <Link
           to="/"

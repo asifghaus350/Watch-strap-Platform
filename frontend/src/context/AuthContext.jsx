@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import { onUnauthorized, tokenStorage } from '../api/client'
 import { authApi } from '../api/endpoints'
+import { isStaff } from '../utils/permissions'
 import { clearRecent } from '../utils/recentlyViewed'
 
 const AuthContext = createContext(null)
@@ -125,6 +126,8 @@ export function AuthProvider({ children }) {
       status,
       isAuthenticated: status === 'authenticated',
       isAdmin: user?.role === 'admin',
+      // Admin, operations or support: may open the admin panel (D45).
+      isStaff: isStaff(user),
       login,
       register,
       verifyOtp,

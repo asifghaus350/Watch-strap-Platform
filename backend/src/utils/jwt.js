@@ -19,8 +19,10 @@ const getJwtSecret = () => {
  * - role: user role (informational; authorization re-reads it from the DB)
  * - tv: token version; bumping User.tokenVersion invalidates older tokens
  * - jti: this token's own id, so signing out can revoke just this token
+ *
+ * `expiresIn` overrides JWT_EXPIRES_IN (guest checkout's order link).
  */
-const generateToken = (user) => {
+const generateToken = (user, { expiresIn } = {}) => {
   return jwt.sign(
     {
       sub: user._id.toString(),
@@ -29,7 +31,7 @@ const generateToken = (user) => {
       jti: crypto.randomUUID(),
     },
     getJwtSecret(),
-    { expiresIn: process.env.JWT_EXPIRES_IN || "7d" }
+    { expiresIn: expiresIn || process.env.JWT_EXPIRES_IN || "7d" }
   );
 };
 

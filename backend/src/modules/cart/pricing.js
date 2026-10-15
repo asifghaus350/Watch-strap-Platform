@@ -109,10 +109,11 @@ const buildSummary = (lines, rules, { promotions = NO_PROMOTIONS, discount = 0, 
  * A gift is offered only while one can be spared after the quantity of the
  * same variant already in the cart.
  */
-const applyPromotions = async (lines, byId, { userId } = {}) => {
+const applyPromotions = async (lines, byId, { userId, guestEmail } = {}) => {
   const [promotions, sets] = await Promise.all([promotionService.getLivePromotions(), bundleService.getLiveSets()]);
-  // Per-customer limits: a guest is checked when they sign in to check out.
-  const usedUp = await promotionService.usedUpBy(userId, promotions);
+  // Per-customer limits: an account by its orders, a guest checkout by its
+  // email (D44); a cart preview without either is checked at checkout.
+  const usedUp = await promotionService.usedUpBy({ userId, guestEmail }, promotions);
   const live = [...promotions.filter((promotion) => !usedUp.has(String(promotion._id))), ...sets];
   const buyable = lines.filter((line) => !line.issue);
   if (!live.length || !buyable.length) return { ...NO_PROMOTIONS, gift: null };
@@ -168,14 +169,15 @@ const applyPromotions = async (lines, byId, { userId } = {}) => {
  *
  * @param {Array<{ variantId, quantity }>} items
  */
-const priceItems = async (items, { userId } = {}) => {
+const priceItems = async (items, { userId, guestEmail } = {}) => {
   const ids = items.map((item) => item.variantId);
   const variants = await ProductVariant.find({ _id: { $in: ids } }).populate(VARIANT_POPULATE).lean();
   const byId = new Map(variants.map((variant) => [String(variant._id), variant]));
 
   const lines = items.map((item) => toLine(item, byId.get(String(item.variantId))));
   const rules = await getShippingRules();
-  const promotions = await applyPromotions(lines, byId, { userId });
+  // A guest checkout is not signed in: no signup offers.
+  const promotions = await applyPromotions(lines, byId, { userId, guestEmail });
 
   return withContext(
     { items: lines, gift: promotions.gift, summary: buildSummary(lines, rules, { promotions }) },

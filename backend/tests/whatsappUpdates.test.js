@@ -104,7 +104,7 @@ describe("WhatsApp order updates (development: kept in the outbox)", () => {
     notifyOrder(order._id, "placed");
     await settleOrderUpdates();
 
-    expect(await Notification.countDocuments({ orderId: order._id })).toBe(1);
+    expect(await Notification.countDocuments({ orderId: order._id, channel: "whatsapp" })).toBe(1);
     expect(outbox).toHaveLength(1);
   });
 
@@ -134,7 +134,7 @@ describe("WhatsApp order updates (development: kept in the outbox)", () => {
 
   it("tells the storefront that updates are available", async () => {
     const res = await api().get("/api/settings");
-    expect(res.body.data.features).toEqual({ whatsappUpdates: true });
+    expect(res.body.data.features).toEqual({ whatsappUpdates: true, courierBooking: false });
   });
 });
 
@@ -211,7 +211,7 @@ describe("WhatsApp Cloud API", () => {
     });
     const { order } = await placeCod();
     expect(order.orderStatus).toBe("pending");
-    expect((await Notification.findOne({ orderId: order._id }).lean()).status).toBe("failed");
+    expect((await Notification.findOne({ orderId: order._id, channel: "whatsapp" }).lean()).status).toBe("failed");
   });
 });
 
@@ -229,7 +229,7 @@ describe("in production without WhatsApp set up", () => {
     await settleOrderUpdates();
 
     expect(outbox).toEqual([]);
-    expect((await Notification.findOne({ orderId: order._id }).lean()).status).toBe("skipped");
-    expect((await api().get("/api/settings")).body.data.features).toEqual({ whatsappUpdates: false });
+    expect((await Notification.findOne({ orderId: order._id, channel: "whatsapp" }).lean()).status).toBe("skipped");
+    expect((await api().get("/api/settings")).body.data.features).toEqual({ whatsappUpdates: false, courierBooking: false });
   });
 });

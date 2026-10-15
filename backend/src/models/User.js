@@ -17,7 +17,7 @@ const UserSchema = new mongoose.Schema(
       type: String,
       required: [
         function emailNeeded() {
-          return !this.phone;
+          return !this.phone && !this.isGuest;
         },
         "Email is required",
       ],
@@ -62,7 +62,7 @@ const UserSchema = new mongoose.Schema(
       type: String,
       required: [
         function passwordNeeded() {
-          return !this.phone && !this.googleId;
+          return !this.phone && !this.googleId && !this.isGuest;
         },
         "Password is required",
       ],
@@ -70,11 +70,28 @@ const UserSchema = new mongoose.Schema(
       select: false,
     },
 
+    /**
+     * Made by guest checkout (D44) for one order: no email, phone or
+     * password, so nobody can sign in to it. The buyer's email is kept in
+     * guestEmail (not unique: a guest may order many times, and the email
+     * may also belong to an account).
+     */
+    isGuest: {
+      type: Boolean,
+      default: false,
+    },
+    guestEmail: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      default: undefined,
+    },
+
     role: {
       type: String,
       enum: {
         values: USER_ROLES,
-        message: "Role must be either customer or admin",
+        message: "Role must be customer, admin, operations or support",
       },
       default: "customer",
     },

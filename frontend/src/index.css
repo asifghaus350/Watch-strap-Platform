@@ -15,9 +15,9 @@
 
   --color-ink: #1d1b18;
   --color-ink-soft: #4a453e;
-  --color-muted: #7a7166;
+  --color-muted: #6e665b;
 
-  --color-cognac: #9c5a2e;
+  --color-cognac: #96552a;
   --color-cognac-dark: #7c4521;
   --color-cognac-soft: #f4e7dc;
 
@@ -28,6 +28,14 @@
 
   --color-sale: #b3261e;
   --color-success: #2e6b3f;
+
+  /*
+   * Backgrounds behind white text (buttons, badges). Not re-pointed in dark
+   * mode, so white text keeps at least 4.5:1 contrast in both themes (C38).
+   */
+  --color-accent: #96552a;
+  --color-accent-hover: #7c4521;
+  --color-sale-deep: #b3261e;
 
   --radius-card: 0.75rem;
 }
@@ -79,8 +87,8 @@
   --color-line: #e2d9ca;
   --color-ink: #1d1b18;
   --color-ink-soft: #4a453e;
-  --color-muted: #7a7166;
-  --color-cognac: #9c5a2e;
+  --color-muted: #6e665b;
+  --color-cognac: #96552a;
   --color-cognac-dark: #7c4521;
   --color-cognac-soft: #f4e7dc;
   --color-forest: #22362c;

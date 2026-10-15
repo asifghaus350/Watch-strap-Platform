@@ -1,9 +1,10 @@
 const activityService = require("../modules/activity/activity.service");
+const { isStaff } = require("../constants/permissions");
 
 /**
  * Records what admins change in the back office (see activity.service for
  * which routes count). Runs for every request, but only writes for a
- * successful write request by an admin.
+ * successful write request by staff (admin, operations or support).
  *
  * The route is read when the handler answers (res.json), while
  * req.baseUrl and req.route still describe it; the entry is written once
@@ -13,7 +14,7 @@ const activityLog = (req, res, next) => {
   const json = res.json.bind(res);
 
   res.json = (payload) => {
-    if (req.user?.role === "admin" && res.statusCode < 400) {
+    if (isStaff(req.user) && res.statusCode < 400) {
       res.locals.activity = {
         userId: req.user.userId,
         method: req.method,

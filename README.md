@@ -12,7 +12,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 
 - **Two compatibility modes.** Traditional watches (Seiko, Rolex…) match by lug width with no per-strap data entry. Smartwatches with proprietary fittings (Apple Watch, Garmin) use explicit compatibility mappings that can target a whole brand, a series, a model or a single size. Proprietary straps never show up for traditional watches, even if they record a width.
 - **Products and variants.** A product is the marketing identity; each variant has its own SKU, price, stock, material, colour and lug width. The product's "From ₹X" price and sale badge are derived automatically from its active variants.
-- **Real search.** One request searches names, SKUs and material/colour/collection names, ranks by relevance, and combines variant-level filters so they must hold for the same variant.
+- **Real search.** One request searches names, SKUs and material/colour/collection names. Every word must match, in any order ("leather tan"), plurals find the singular, a typo is corrected ("lether" → "Showing results for leather", also in the search box), results are ranked by where the words matched and then by sales, and variant-level filters must hold for the same variant.
 - **Safe, light image uploads.** Files are identified by their bytes, not their name, and get random file names. Every photo is turned upright, stripped of its metadata (so a customer's GPS location never goes online), scaled down and saved as WebP with a small thumbnail: a 2 MB phone photo becomes a few dozen KB, and listings, carts and admin tables load the thumbnail.
 - **Money as integer paise.** No floating-point rounding errors in prices or totals.
 - **Secure by default.** JWT auth with token revocation (password change or account deactivation logs out every device), role-based access, rate-limited login, and server-side validation that strips unknown and server-controlled fields.
@@ -21,6 +21,8 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Order lifecycle with side effects.** Placed → confirmed → packed → shipped → delivered, with cancellation and returns that put stock back, refund paid orders and release coupon uses. Every stock change is recorded in an append-only ledger.
 - **An admin panel to run the store.** Dashboard and sales reports, order fulfilment, products with photo uploads and variants, stock with a full history, customers and staff accounts, coupons, the watch catalogue and strap compatibility, all without touching the API by hand. It loads as a separate bundle, so shoppers never download it.
 - **Fast first load.** Only the shopping path (home, shop, product, Find My Strap, cart, sign in) is in the main file (142 kB); every other page downloads the first time it is opened, and libraries sit in their own file that browsers keep cached across releases.
+- **Guest checkout and order tracking.** Visitors can buy without an account: an email and a delivery address are enough. The browser keeps a link to the order (pay online, see it, cancel it), and the public Track order page finds any order by its number and the email or mobile number used. Header shortcuts (Track order, Wishlist, Account, Cart) carry labels on larger screens.
+- **Order emails and parcel tracking.** Every order update is emailed to the customer (guests too). Staff add the courier and tracking number when they ship (or book it with Shiprocket in one click), customers get a "Track your parcel" link on their order and on Track order, and the courier's webhook marks the order delivered by itself.
 - **Order updates on WhatsApp.** At checkout customers tick "Send order updates on WhatsApp" (pre-ticked from their last choice or their profile). They get a message when the order is placed (online orders once paid), shipped (with the courier note), delivered, cancelled or returned, to the delivery phone, each one only once. They can stop them from the order page. Admins see each message's outcome on the order and can send a failed one again. It uses the WhatsApp Business Cloud API with approved templates; a slow or failing WhatsApp never delays or breaks an order.
 - **Dark mode.** A sun/moon button in the header (and a Theme menu in the footer: same as device, light or dark). The first visit follows the device; the choice is remembered, and the right theme is set before the page paints, so it never flashes white. The admin panel follows it too.
 - **See the strap on a watch.** "On a watch" in the product gallery draws the chosen strap on a watch: its colour, its material (leather stitching, suede nap, rubber gloss, nylon weave, sailcloth or canvas pattern) and its real lug width, on a square case for Apple Watch bands. Customers pick a steel, gold or black case and a black, white or blue dial; it stays open while they try other colours and sizes.
@@ -39,9 +41,10 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Content.** CMS pages (about, guides, policies), a journal with topics and related posts, and a searchable FAQ, all written in the admin panel with a live preview. Pages are linked from the footer automatically, and amounts such as the free-delivery threshold are filled in from store settings, so they never go stale. The text format is rendered without raw HTML, so content cannot inject scripts. Images can sit inside the text ("Insert image" in the editor), and posts can be scheduled for a later date.
 - **Ready for search engines.** Every page sets its title, description, canonical address and link-preview image (Open Graph, so a shared link shows a card on WhatsApp); products, posts and the FAQ add structured data (price, stock, rating, questions) for Google. `/sitemap.xml` lists every public page and `/robots.txt` keeps the account, cart, checkout and admin out of search results.
 - **Run the store without code changes.** Admins set the store name, contact details, delivery charges, the announcement bar and the new-arrival window, and choose the order, visibility and headings of the homepage sections. Checkout prices delivery from these settings.
+- **Staff roles.** Besides the admin (everything), **Operations** staff run orders and shipping, products, watches, sets and stock, and **Support** staff see every order (and can cancel one), look customers up, moderate reviews and the gallery and answer the support inbox. Each sees only their part of the admin panel, and the API checks every request. Admins add staff from Customers → Add account.
 - **Activity log.** Every change an admin makes is recorded in plain words, for example "Moved order WS-261005-0001 to shipped" or "Changed stock of HFL-20-TAN by +25 (Supplier delivery)". The log stores the names of changed fields, never their values, so passwords cannot end up in it.
 - **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
-- **Tested.** 528 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 278 frontend tests; and a 222-request Postman collection covers the same API.
+- **Tested.** 559 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 294 frontend tests; and a 236-request Postman collection, 36 browser tests (with an accessibility audit) and a Lighthouse check covers the same API.
 
 ## 📸 Screenshots
 
@@ -81,7 +84,7 @@ The [specification](docs/Watch_Strap_Master_Specification.pdf) splits the produc
 |---|---|---|
 | **Tier 1: Core** | Accounts and roles, addresses, catalog (categories, collections, materials, colours, products, variants), watch hierarchy, compatibility and Find My Strap, search, filters, sorting and pagination, cart, wishlist, checkout (COD and mock online), orders and payment state, inventory with a stock ledger, verified reviews, coupons, admin dashboard and every admin screen, image upload | **Done** (M0–M6) |
 | **Tier 2: Advanced** | Promotions (second-item discount, buy X get Y, free gift), customer photo gallery, CMS pages, blog, FAQ, newsletter, support requests, store settings, configurable homepage, activity log | **Done** (M7) |
-| **Tier 3: Future** | Designed for, not built: real payment gateway (Razorpay), shipping provider (Shiprocket), email notifications, guest checkout, multi-currency, recommendations, abandoned-cart recovery, Docker, CI/CD | Not started |
+| **Tier 3: Future** | Designed for, not built: real payment gateway (Razorpay), shipping provider (Shiprocket), email notifications, multi-currency, recommendations, abandoned-cart recovery, Docker, CI/CD | Not started |
 
 Extra milestones M8–M10 add account and shopping extras and the launch; see the roadmap below.
 
@@ -222,6 +225,8 @@ Coupons to try at checkout: `FLAT200` (₹200 off above ₹1,499), `FESTIVE15` (
 | Role | Email | Password |
 |---|---|---|
 | Admin | `admin@watchstrap.local` | `Admin@12345` |
+| Operations staff | `ops@watchstrap.local` | `Staff@12345` |
+| Support staff | `support@watchstrap.local` | `Staff@12345` |
 | Customer | `asha@example.com` | `Customer@123` |
 | Customer | `rahul@example.com` | `Customer@123` |
 
@@ -297,7 +302,11 @@ After changing endpoints:
 | `WHATSAPP_TOKEN` | a permanent access token of a system user in Meta Business Manager, with the WhatsApp Business account. With `WHATSAPP_PHONE_NUMBER_ID`, order updates are sent on WhatsApp to customers who ask for them. Without them, development prints the messages in the API terminal and production sends nothing | no |
 | `WHATSAPP_PHONE_NUMBER_ID` | the id of the business phone number (WhatsApp Manager → API setup) | no |
 | `WHATSAPP_API_VERSION` · `WHATSAPP_TEMPLATE_LANGUAGE` · `WHATSAPP_TEMPLATE_PREFIX` | Graph API version (default `v21.0`), template language (default `en`) and template name prefix (default `order_`) | no |
-| `SMS_PROVIDER` | not used yet. Sign-in by mobile number works in development (the code is printed in the API terminal and shown in the sign-in box) and is refused in production until an SMS provider is connected in `modules/auth/sms.js` | no |
+| `SMS_PROVIDER` | `msg91` sends order updates by SMS (with `MSG91_AUTH_KEY` and `MSG91_TEMPLATE_PLACED` … `_RETURNED`, DLT-approved flow templates) to customers who did not choose WhatsApp. Sign-in codes still need a provider in `modules/auth/sms.js`: they work in development (printed in the API terminal and shown in the sign-in box) and are refused in production | no |
+| `SHIPROCKET_EMAIL` · `SHIPROCKET_PASSWORD` | a Shiprocket API user (Settings → API). Shows "Book with Shiprocket" on admin orders | no |
+| `SHIPROCKET_PICKUP_LOCATION` · `SHIPROCKET_PARCEL` | the pickup address's nickname in Shiprocket (default `Primary`); parcel size and weight `length,breadth,height,kg` (default `20,12,4,0.2`) | no |
+| `SHIPROCKET_WEBHOOK_TOKEN` | the token you give Shiprocket's tracking webhook, pointed at `<API>/api/shipping/courier-updates` | no |
+| `REDIS_URL` | `redis://default:password@host:6379`. Keeps rate-limit counts in Redis so several API servers share them; needed only with more than one server | no |
 
 The server refuses to start when a required variable is missing.
 
@@ -309,7 +318,7 @@ The server refuses to start when a required variable is missing.
 | `npm start` | Start for production |
 | `npm test` | Run the API test suite |
 | `npm run seed` | Replace the database with demo data (development only) |
-| `npm run db:sync-indexes` | Make database indexes match the models. It first repairs data that would break a unique rule (several default addresses, a strap twice in a cart, a product twice in a wishlist) and lists names used twice, which you rename in the admin panel. Run it once after pulling C31 |
+| `npm run db:sync-indexes` | Make database indexes match the models. It first repairs data that would break a unique rule (several default addresses, a strap twice in a cart, a product twice in a wishlist) and lists names used twice, which you rename in the admin panel. Run it once after pulling C31, and again after D43/D44 (guest retries and courier tracking numbers have new indexes) |
 | `npm run db:migrate` | Run one-off data migrations |
 
 ## 🔌 API
@@ -387,12 +396,22 @@ npm test                    # component tests (Vitest)
 npm run lint
 ```
 
-The frontend tests cover forms and their validation, route guards, the cart, checkout, orders, reviews, every admin screen, and the loading, empty and error states. Before release, every page was also checked in a real browser at desktop and phone widths (down to 360px), along with the full customer and admin journeys. The results are in [docs/QA_REPORT.md](docs/QA_REPORT.md).
+The frontend tests cover forms and their validation, route guards, the cart, checkout, orders, reviews, every admin screen, and the loading, empty and error states.
+
+```bash
+cd e2e
+npm install
+npx playwright install chromium   # once (locally the installed Chrome is used)
+npm test                          # browser journeys, phone widths and the axe audit
+npm run lighthouse                # Lighthouse on the production build
+```
+
+The browser tests (`e2e/`, Playwright) start their own API on port 5055 and storefront on 5180 against a separate database, `watch_strap_e2e`, which they seed and drop again: your own database and dev servers are never touched (MongoDB must be running). They cover a guest finding a strap with Find My Strap, ordering cash on delivery and tracking it from another device; a customer paying online; search typos; operations staff shipping with a courier and the courier's webhook delivering; each staff role's view of the admin panel; and no sideways scrolling at 390px on 14 pages. The axe audit checks WCAG 2.1 A/AA on the storefront (light and dark), the account and the admin, and fails on any serious or critical problem. `npm run lighthouse` scores the home, shop, product and Find My Strap pages on a throttled phone and fails below 70 performance, 95 accessibility, 90 best practices or 90 SEO (last run: 80–95 performance, 98–100 for the rest). GitHub Actions (`.github/workflows/ci.yml`) runs all of it on every push and pull request. Earlier manual QA is in [docs/QA_REPORT.md](docs/QA_REPORT.md).
 
 ## ⚠️ Known limitations
 
 - **Online payment is simulated.** The mock gateway follows a real gateway's create → pay → verify steps, but takes no money and checks no signature. Razorpay is planned for Tier 3.
-- **Emails need an SMTP account.** Password reset and email verification are built; set `SMTP_URL` and `EMAIL_FROM` before going live (until then, development prints the emails in the API terminal). Order updates are not emailed yet: they appear in My orders, and on WhatsApp for customers who ask (see below). Newsletter subscribers are collected but no newsletter is sent, and a guest who uses the contact form cannot read staff replies on the site: staff must also answer by email or phone.
+- **Emails need an SMTP account.** Password reset and email verification are built; set `SMTP_URL` and `EMAIL_FROM` before going live (until then, development prints the emails in the API terminal). Order updates (placed, shipped, delivered, cancelled, returned) are emailed to every customer with an email, including guests. Newsletter subscribers are collected but no newsletter is sent, and a guest who uses the contact form cannot read staff replies on the site: staff must also answer by email or phone.
 - **WhatsApp updates need a WhatsApp Business account before launch.** Set `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`, and create these five templates in WhatsApp Manager (category Utility, language English) with exactly these bodies; until they are approved, sends fail and show as "Not delivered" on the admin order page, where they can be sent again. Without the variables, production sends nothing and checkout hides the option.
 
 | Template name | Body |
@@ -405,9 +424,10 @@ The frontend tests cover forms and their validation, route guards, the cart, che
 
 - **Mobile number sign-in needs an SMS provider before launch.** The account menu's "Login / Sign up" sends a 6-digit code to a mobile number. No SMS is sent yet: in development the code is printed in the API terminal and shown under the code box, and production refuses mobile sign-in (503) until a provider such as MSG91 is connected. In India this also needs a DLT-registered sender ID and message template. Accounts made by mobile number have no email or password; email sign-in keeps working for everyone else.
 - **Images are stored on the server's disk by default** (`backend/uploads`). Set `CLOUDINARY_URL` to store new uploads on Cloudinary instead (tested with a mocked Cloudinary; try one real upload after adding the key). Images already on disk are not moved. Photos uploaded before C36 (2026-10-14) keep their original size and have no thumbnail; upload them again to get both.
-- **No guest checkout.** Guests can fill a cart, but must sign in to check out. Their cart moves into their account when they sign in.
+- **Guest orders stay apart from accounts.** A visitor can check out as a guest (D44), but the order is not moved into an account they create later with the same email. Each guest order is its own entry under Admin → Customers → "Guest checkouts".
 - **India only.** Prices are in INR, addresses must be Indian (6-digit PIN code, 10-digit mobile), and GST is included in prices with no separate tax line.
-- **Shipping is a flat rule:** free above a threshold, otherwise one fee (both set in Store settings, ₹1,999 and ₹99 by default). There is no courier integration; the admin types tracking notes by hand.
+- **Shipping is a flat rule:** free above a threshold, otherwise one fee (both set in Store settings, ₹1,999 and ₹99 by default). Staff type the courier and tracking number when they ship, or book the parcel with Shiprocket once `SHIPROCKET_EMAIL` and `SHIPROCKET_PASSWORD` are set; Shiprocket's tracking webhook (`SHIPROCKET_WEBHOOK_TOKEN`) then marks orders shipped and delivered. The Shiprocket calls are tested against a mocked API only: book one real parcel before relying on it.
+- **Order SMS need a provider.** With `SMS_PROVIDER=msg91`, an auth key and DLT-approved templates, customers who did not choose WhatsApp get an SMS for each update; without them no SMS is sent.
 - **Policy pages are sample text.** The shipping, returns, privacy and terms pages in the demo data must be replaced with a store's own, reviewed text before going live.
 - **Demo data is illustrative.** Watch lug widths and products are examples, not manufacturer specifications.
 - **Not deployed yet.** The app runs locally. A live deployment is planned for M10.

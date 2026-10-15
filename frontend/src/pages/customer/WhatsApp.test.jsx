@@ -16,7 +16,7 @@ vi.mock('../../api/endpoints', () => ({
   authApi: { profile: vi.fn(), logout: vi.fn(), updateProfile: vi.fn() },
   cartApi: { get: vi.fn(), preview: vi.fn(), merge: vi.fn() },
   addressApi: { list: vi.fn() },
-  orderApi: { quote: vi.fn(), place: vi.fn(), get: vi.fn(), setWhatsApp: vi.fn(), resendWhatsApp: vi.fn() },
+  orderApi: { quote: vi.fn(), place: vi.fn(), get: vi.fn(), setWhatsApp: vi.fn(), resendUpdate: vi.fn() },
   settingsApi: { get: vi.fn() },
 }))
 
@@ -104,7 +104,7 @@ describe('WhatsApp updates', () => {
     const userEvents = userEvent.setup()
     authApi.profile.mockReturnValue(envelope({ user: user({ role: 'admin' }) }))
     orderApi.get.mockReturnValue(envelope(order()))
-    orderApi.resendWhatsApp.mockReturnValue(
+    orderApi.resendUpdate.mockReturnValue(
       Promise.resolve({
         success: true,
         message: 'Update sent again',
@@ -122,8 +122,8 @@ describe('WhatsApp updates', () => {
 
     expect(await screen.findByText('(#131026) Message undeliverable')).toBeInTheDocument()
     expect(screen.getByText('Not delivered')).toBeInTheDocument()
-    await userEvents.click(screen.getByRole('button', { name: 'Send again Shipped' }))
-    expect(orderApi.resendWhatsApp).toHaveBeenCalledWith('o1', 'shipped')
+    await userEvents.click(screen.getByRole('button', { name: 'Send again Shipped by WhatsApp' }))
+    expect(orderApi.resendUpdate).toHaveBeenCalledWith('o1', 'whatsapp', 'shipped')
     expect(await screen.findByText('Update sent again')).toBeInTheDocument()
     expect(screen.queryByText('(#131026) Message undeliverable')).not.toBeInTheDocument()
     expect(screen.getByText(/2 tries/)).toBeInTheDocument()

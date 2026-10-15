@@ -2,6 +2,7 @@ const RevokedToken = require("../models/RevokedToken");
 const User = require("../models/User");
 const AppError = require("../errors/AppError");
 const { verifyToken } = require("../utils/jwt");
+const { isStaff, rolesFor } = require("../constants/permissions");
 
 const readBearerToken = (req) => {
   const header = req.headers.authorization;
@@ -19,6 +20,8 @@ const readBearerToken = (req) => {
   return token;
 };
 
+const GUEST_PATHS = /^\/api\/(orders|payments)(\/|\?|$)/;
+
 /**
  * Requires a valid JWT. Loads the user so that deactivated accounts and
  * tokens issued before a password change or "sign out everywhere"
@@ -35,7 +38,7 @@ const authenticate = async (req, res, next) => {
   const payload = verifyToken(token);
 
   const [user, revoked] = await Promise.all([
-    User.findById(payload.sub).select("role isActive tokenVersion"),
+    User.findById(payload.sub).select("role isActive tokenVersion isGuest"),
     payload.jti ? RevokedToken.exists({ jti: payload.jti }) : null,
   ]);
 
@@ -43,9 +46,15 @@ const authenticate = async (req, res, next) => {
     throw new AppError("Invalid or expired authentication token", 401);
   }
 
+  // A guest checkout's token (D44) opens only its order and the order's payment.
+  if (user.isGuest && !GUEST_PATHS.test(req.originalUrl)) {
+    throw new AppError("This link only opens your order. Sign in or create an account for the rest of the store.", 403);
+  }
+
   req.user = {
     userId: user._id.toString(),
     role: user.role,
+    isGuest: Boolean(user.isGuest),
   };
   // This token's id and expiry, for signing it out.
   req.auth = { jti: payload.jti, expiresAt: payload.exp ? new Date(payload.exp * 1000) : null };
@@ -73,6 +82,10 @@ const authorize =
 /** Shorthand for the most common guard: logged-in admin. */
 const adminOnly = [authenticate, authorize("admin")];
 
+/** Staff who may work in an area (D45, constants/permissions.js); admins always may. */
+const allow = (area) => authorize(...rolesFor(area));
+const staffOnly = (area) => [authenticate, allow(area)];
+
 /**
  * For public routes that behave differently for admins (e.g. showing
  * inactive records). Sets req.user when a valid token is sent; otherwise
@@ -94,12 +107,14 @@ const optionalAuth = async (req, res, next) => {
  * Customers and anonymous users always get active records only.
  */
 const wantsInactive = (req) =>
-  req.query.includeInactive === "true" && req.user?.role === "admin";
+  req.query.includeInactive === "true" && isStaff(req.user);
 
 module.exports = {
   authenticate,
   authorize,
   adminOnly,
+  allow,
+  staffOnly,
   optionalAuth,
   wantsInactive,
 };

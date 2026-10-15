@@ -6,7 +6,7 @@ const reportService = require("./report.service");
 const exportService = require("./export.service");
 const activityService = require("../activity/activity.service");
 const validate = require("../../middleware/validate");
-const { adminOnly } = require("../../middleware/auth");
+const { allow, authenticate, authorize } = require("../../middleware/auth");
 const { sendSuccess } = require("../../utils/response");
 const { USER_ROLES, SUBSCRIBER_STATUSES } = require("../../constants/enums");
 
@@ -40,7 +40,7 @@ const trueFalse = (name) => query(name).optional().isIn(["true", "false"]).withM
 const searchQuery = query("search").optional().isString().isLength({ max: 100 }).withMessage("search can be up to 100 characters");
 
 const exportRules = {
-  customers: [searchQuery, trueFalse("isActive"), query("role").optional().isIn(USER_ROLES).withMessage("Unknown role")],
+  customers: [searchQuery, trueFalse("isActive"), query("role").optional().isIn([...USER_ROLES, "guest", "staff"]).withMessage("Unknown role")],
   inventory: [searchQuery, trueFalse("lowStock"), trueFalse("outOfStock")],
   subscribers: [query("status").optional().isIn(SUBSCRIBER_STATUSES).withMessage("Unknown status")],
   promotionUsage: [dayQuery("from"), dayQuery("to"), query("promotionId").optional().isMongoId().withMessage("Invalid promotionId")],
@@ -65,18 +65,19 @@ const readRange = (req) => ({
 
 const router = express.Router();
 
-router.use(adminOnly);
+// Each route says which staff may use it (D45); unlisted means admin only.
+router.use(authenticate);
 
 // GET /api/admin/dashboard — today, last 7/30 days, daily revenue, top
 // products, low stock, orders needing action, recent orders
-router.get("/dashboard", async (req, res) => {
+router.get("/dashboard", allow("dashboard"), async (req, res) => {
   const data = await dashboardService.getDashboard();
   sendSuccess(res, { message: "Dashboard retrieved", data });
 });
 
 // GET /api/admin/reports/sales?from=2026-09-01&to=2026-09-30&format=json|csv
 // Dates are Indian calendar days, both included (default: last 30 days).
-router.get("/reports/sales", validate(reportRules), async (req, res) => {
+router.get("/reports/sales", authorize("admin"), validate(reportRules), async (req, res) => {
   if (req.query.format === "csv") {
     return sendCsv(req, res, await reportService.getSalesCsv(readRange(req)), { name: "sales", label: "the sales CSV" });
   }
@@ -87,7 +88,7 @@ router.get("/reports/sales", validate(reportRules), async (req, res) => {
 
 // CSV downloads. Each takes the same filters as its admin screen.
 // GET /api/admin/exports/customers?search=&role=&isActive=
-router.get("/exports/customers", validate(exportRules.customers), async (req, res) =>
+router.get("/exports/customers", authorize("admin"), validate(exportRules.customers), async (req, res) =>
   sendCsv(
     req,
     res,
@@ -97,7 +98,7 @@ router.get("/exports/customers", validate(exportRules.customers), async (req, re
 );
 
 // GET /api/admin/exports/inventory?search=&lowStock=&outOfStock=
-router.get("/exports/inventory", validate(exportRules.inventory), async (req, res) =>
+router.get("/exports/inventory", allow("inventory"), validate(exportRules.inventory), async (req, res) =>
   sendCsv(
     req,
     res,
@@ -107,12 +108,12 @@ router.get("/exports/inventory", validate(exportRules.inventory), async (req, re
 );
 
 // GET /api/admin/exports/subscribers?status=
-router.get("/exports/subscribers", validate(exportRules.subscribers), async (req, res) =>
+router.get("/exports/subscribers", authorize("admin"), validate(exportRules.subscribers), async (req, res) =>
   sendCsv(req, res, await exportService.subscribersCsv({ status: text(req, "status") }), { name: "subscribers", label: "the newsletter CSV" })
 );
 
 // GET /api/admin/exports/promotion-usage?from=&to=&promotionId= (Indian days, default last 30)
-router.get("/exports/promotion-usage", validate(exportRules.promotionUsage), async (req, res) =>
+router.get("/exports/promotion-usage", authorize("admin"), validate(exportRules.promotionUsage), async (req, res) =>
   sendCsv(req, res, await exportService.promotionUsageCsv({ ...readRange(req), promotionId: text(req, "promotionId") }), {
     name: "promotion_usage",
     label: "the promotion usage CSV",
@@ -121,7 +122,7 @@ router.get("/exports/promotion-usage", validate(exportRules.promotionUsage), asy
 
 // GET /api/admin/activity?actorId=&entityType=&entityId=&search=&from=&to=&page=&limit=
 // What admins changed, newest first (20 per page, up to 100).
-router.get("/activity", validate(activityRules), async (req, res) => {
+router.get("/activity", authorize("admin"), validate(activityRules), async (req, res) => {
   const text = (name) => (typeof req.query[name] === "string" && req.query[name].trim() ? req.query[name].trim() : undefined);
   const { items, meta } = await activityService.listActivity({
     ...readRange(req),

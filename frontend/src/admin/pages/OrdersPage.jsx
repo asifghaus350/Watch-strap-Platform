@@ -39,7 +39,10 @@ const COLUMNS = [
     header: 'Customer',
     render: (order) => (
       <>
-        <span className="block">{order.customer?.name ?? '—'}</span>
+        <span className="block">
+          {order.customer?.name ?? '—'}
+          {order.customer?.isGuest ? <span className="ml-1.5 text-xs text-muted">(guest)</span> : null}
+        </span>
         <span className="block text-xs text-muted">{accountContact(order.customer)}</span>
       </>
     ),

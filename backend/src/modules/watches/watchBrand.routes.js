@@ -6,7 +6,7 @@ const { crud } = require("./watchBrand.service");
 const { createWatchBrandRules } = require("./watchBrand.validator");
 const { brandIdRules, createWatchSeriesRules } = require("./watchSeries.validator");
 const validate = require("../../middleware/validate");
-const { adminOnly, optionalAuth } = require("../../middleware/auth");
+const { staffOnly, optionalAuth } = require("../../middleware/auth");
 
 const router = express.Router();
 
@@ -14,7 +14,7 @@ const router = express.Router();
 router.get("/", optionalAuth, watchBrandController.getWatchBrands);
 
 // POST /api/watch-brands (admin)
-router.post("/", adminOnly, validate(createWatchBrandRules), watchBrandController.createWatchBrand);
+router.post("/", staffOnly("catalog"), validate(createWatchBrandRules), watchBrandController.createWatchBrand);
 
 // GET /api/watch-brands/:id/series — series of a brand
 router.get(
@@ -27,7 +27,7 @@ router.get(
 // POST /api/watch-brands/:id/series (admin)
 router.post(
   "/:id/series",
-  adminOnly,
+  staffOnly("catalog"),
   validate(createWatchSeriesRules),
   watchSeriesController.createSeriesForBrand
 );

@@ -37,6 +37,12 @@ export const WHATSAPP_EVENT = {
   returned: 'Return received',
 }
 
+export const UPDATE_CHANNEL = { whatsapp: 'WhatsApp', email: 'Email', sms: 'SMS' }
+
+/** "Not sent: email is not set up" for the channel of an update. */
+export const updateStatus = (update) =>
+  update.status === 'skipped' ? `Not sent: ${UPDATE_CHANNEL[update.channel] ?? 'WhatsApp'} is not set up` : WHATSAPP_STATUS[update.status]
+
 export const WHATSAPP_STATUS = {
   sending: 'Sending',
   sent: 'Sent',

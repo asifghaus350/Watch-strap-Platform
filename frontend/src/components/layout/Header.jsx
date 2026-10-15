@@ -31,8 +31,24 @@ function AnnouncementBar() {
   )
 }
 
+// Header shortcuts (C40): an icon with a short label under it from tablet
+// width up; phones show the icons only (each keeps its accessible name).
+const SHORTCUT = 'relative flex flex-col items-center gap-1 rounded-lg px-2 py-1.5 hover:bg-sand md:min-w-14'
+const SHORTCUT_LABEL = 'hidden text-[11px] font-medium leading-none text-ink-soft md:block'
+
+function Shortcut({ to, icon, label, className = '' }) {
+  return (
+    <Link to={to} className={`${SHORTCUT} ${className}`} aria-label={label}>
+      <Icon name={icon} />
+      <span className={SHORTCUT_LABEL} aria-hidden="true">
+        {label}
+      </span>
+    </Link>
+  )
+}
+
 const GUEST_LINKS = [
-  ['Track my order', '/account/orders'],
+  ['Track my order', '/track-order'],
   ['Wishlist', '/account/wishlist'],
   ['Find My Strap', '/find-my-strap'],
   ['Help & FAQs', '/faq'],
@@ -50,7 +66,7 @@ const ACCOUNT_LINKS = [
 
 /** The account menu: sign-in for guests, account links once signed in. */
 function AccountLink() {
-  const { user, isAuthenticated, isAdmin, logout } = useAuth()
+  const { user, isAuthenticated, isStaff, logout } = useAuth()
   const [open, setOpen] = useState(false)
   const [signingIn, setSigningIn] = useState(false)
   const menu = useRef(null)
@@ -76,15 +92,18 @@ function AccountLink() {
 
   return (
     <div className="relative" ref={menu}>
+      {/* The name includes the visible label (the first name when signed in). */}
       <button
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="flex items-center gap-2 rounded-full p-2.5 hover:bg-sand"
-        aria-label="Account"
+        className={SHORTCUT}
+        aria-label={isAuthenticated ? `Account, ${user.name.split(' ')[0]}` : 'Account'}
       >
         <Icon name="user" />
-        {isAuthenticated ? <span className="hidden max-w-28 truncate text-sm font-medium xl:inline">{user.name}</span> : null}
+        <span className={`${SHORTCUT_LABEL} max-w-20 truncate`} aria-hidden="true">
+          {isAuthenticated ? user.name.split(' ')[0] : 'Account'}
+        </span>
       </button>
       {open ? (
         <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-card border border-line bg-surface p-2 shadow-lg">
@@ -109,7 +128,7 @@ function AccountLink() {
               </button>
             </div>
           )}
-          {isAdmin ? (
+          {isStaff ? (
             <Link
               to="/admin"
               onClick={() => setOpen(false)}
@@ -156,14 +175,13 @@ function CartLink() {
   const { count } = useCart()
 
   return (
-    <Link
-      to="/cart"
-      className="relative rounded-full p-2.5 hover:bg-sand"
-      aria-label={count ? `Cart, ${count} ${count === 1 ? 'item' : 'items'}` : 'Cart'}
-    >
+    <Link to="/cart" className={SHORTCUT} aria-label={count ? `Cart, ${count} ${count === 1 ? 'item' : 'items'}` : 'Cart'}>
       <Icon name="bag" />
+      <span className={SHORTCUT_LABEL} aria-hidden="true">
+        Cart
+      </span>
       {count ? (
-        <span className="absolute right-0.5 top-0.5 flex min-w-5 items-center justify-center rounded-full bg-cognac px-1 text-[11px] font-semibold leading-5 text-white">
+        <span className="absolute right-0 top-0 flex min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-semibold leading-5 text-white md:right-1.5">
           {count > 99 ? '99+' : count}
         </span>
       ) : null}
@@ -196,7 +214,7 @@ export default function Header() {
 
         <SearchBox id="site-search" className="hidden flex-1 md:block lg:max-w-xl" />
 
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-0.5 md:gap-1">
           <Link
             to="/find-my-strap"
             className="mr-2 hidden items-center gap-2 rounded-full bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand/90 lg:inline-flex"
@@ -205,6 +223,8 @@ export default function Header() {
             Find my strap
           </Link>
           <ThemeToggle />
+          <Shortcut to="/track-order" icon="truck" label="Track order" className="hidden sm:flex" />
+          <Shortcut to="/account/wishlist" icon="heart" label="Wishlist" className="hidden sm:flex" />
           <AccountLink />
           <CartLink />
         </div>

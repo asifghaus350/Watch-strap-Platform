@@ -22,7 +22,7 @@ function ActionRow({ count, label, to }) {
         <span className="flex items-center gap-2">
           <span
             className={`min-w-8 rounded-full px-2 py-0.5 text-center text-sm font-semibold ${
-              count ? 'bg-cognac text-white' : 'bg-sand text-muted'
+              count ? 'bg-accent text-white' : 'bg-sand text-muted'
             }`}
           >
             {count}
@@ -68,9 +68,11 @@ export default function DashboardPage() {
           <Button variant="outline" size="sm" onClick={() => refetch()} loading={isFetching && !isLoading}>
             Refresh
           </Button>
-          <Button to="/admin/reports" size="sm">
-            Sales reports
-          </Button>
+          {user.role === 'admin' ? (
+            <Button to="/admin/reports" size="sm">
+              Sales reports
+            </Button>
+          ) : null}
         </>
       }
     />

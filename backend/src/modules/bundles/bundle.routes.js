@@ -3,7 +3,7 @@ const express = require("express");
 const bundleService = require("./bundle.service");
 const rules = require("./bundle.validator");
 const validate = require("../../middleware/validate");
-const { adminOnly } = require("../../middleware/auth");
+const { staffOnly } = require("../../middleware/auth");
 const { sendSuccess } = require("../../utils/response");
 
 const router = express.Router();
@@ -21,7 +21,7 @@ router.get("/slug/:slug", validate(rules.slugRules), async (req, res) => {
 });
 
 // Everything below is set management for admins.
-router.use(adminOnly);
+router.use(staffOnly("catalog"));
 
 // GET /api/bundles/all?search=&state=live|scheduled|ended|off&page=&limit=
 router.get("/all", validate(rules.adminListRules), async (req, res) => {

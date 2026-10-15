@@ -31,7 +31,7 @@ const RESOURCES = {
   "/api/pages": { type: "page", noun: "page" },
   "/api/blog": { type: "blogPost", noun: "blog post" },
   "/api/faqs": { type: "faq", noun: "question" },
-  "/api/orders": { type: "order", noun: "order", routes: ["/:id/status", "/:id/cancel"] },
+  "/api/orders": { type: "order", noun: "order", routes: ["/:id/status", "/:id/cancel", "/:id/shipment", "/:id/shipment/book"] },
   "/api/inventory": { type: "inventory", noun: "stock" },
   "/api/reviews": { type: "review", noun: "review", routes: ["/:id/status"] },
   "/api/gallery": { type: "galleryPhoto", noun: "gallery photo", routes: ["/:id/status"] },
@@ -140,6 +140,10 @@ const describe = async (seen) => {
   } else if (seen.routePath === "/:id/cancel") {
     action = "order.cancel";
     summary = `Cancelled order ${label}`;
+  } else if (seen.routePath === "/:id/shipment" || seen.routePath === "/:id/shipment/book") {
+    const parcel = seen.data?.shipment;
+    action = seen.routePath === "/:id/shipment/book" ? "order.book_courier" : "order.shipment";
+    summary = `${action === "order.book_courier" ? "Booked the courier for" : "Saved courier details of"} order ${label}${parcel?.awb ? ` (${[parcel.courier, parcel.awb].filter(Boolean).join(", ")})` : ""}`;
   } else if (type === "order") {
     action = "order.status";
     summary = `Moved order ${label} to ${sent.status}`;

@@ -33,7 +33,7 @@ function Tabs({ label, tabs, value, onChange, count }) {
         >
           {item.label}
           {item.counted && count !== undefined ? (
-            <span className={`rounded-full px-1.5 text-xs ${value === item.value ? 'bg-paper/20' : 'bg-cognac text-white'}`}>
+            <span className={`rounded-full px-1.5 text-xs ${value === item.value ? 'bg-paper/20' : 'bg-accent text-white'}`}>
               {count}
             </span>
           ) : null}

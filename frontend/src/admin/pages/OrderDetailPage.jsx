@@ -4,12 +4,16 @@ import { useParams } from 'react-router-dom'
 
 import { orderApi } from '../../api/endpoints'
 import OrderStatusTimeline from '../../components/account/OrderStatusTimeline'
+import Icon from '../../components/common/Icon'
 import { Badge, Button, ErrorState, Skeleton } from '../../components/common/ui'
+import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { useSettings } from '../../hooks/useSettings'
 import { formatPhone, formatPrice, pluralize } from '../../utils/format'
-import { ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS, WHATSAPP_EVENT, WHATSAPP_STATUS, formatDateTime } from '../../utils/orders'
-import { TextAreaField } from '../components/fields'
+import { ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS, UPDATE_CHANNEL, WHATSAPP_EVENT, formatDateTime, updateStatus } from '../../utils/orders'
+import { can } from '../../utils/permissions'
+import { TextAreaField, TextField } from '../components/fields'
 import { ConfirmDialog } from '../components/Modal'
 import PageHeader, { Panel } from '../components/PageHeader'
 import { thumbnail } from '../../utils/images'
@@ -18,13 +22,45 @@ import { thumbnail } from '../../utils/images'
 const STEPS = {
   confirmed: { action: 'Confirm order', hint: 'e.g. Called the customer to confirm the COD order' },
   processing: { action: 'Start packing', hint: 'Optional note for the team' },
-  shipped: { action: 'Mark as shipped', hint: 'Courier and tracking number, e.g. Delhivery AWB 1234567890' },
+  shipped: { action: 'Mark as shipped', hint: 'Optional note, e.g. Packed in a gift box' },
   delivered: { action: 'Mark as delivered', hint: 'Optional, e.g. Received by the customer' },
+}
+
+const EMPTY_PARCEL = { courier: '', awb: '', trackingUrl: '' }
+const parcelOf = (order) => ({
+  courier: order.shipment?.courier ?? '',
+  awb: order.shipment?.awb ?? '',
+  trackingUrl: order.shipment?.trackingUrl ?? '',
+})
+
+/** Courier, tracking number and tracking link (D43). `prefix` keeps the ids apart. */
+function ParcelFields({ prefix, values, onChange, errors = {} }) {
+  const set = (name) => (event) => onChange({ ...values, [name]: event.target.value })
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <TextField id={`${prefix}-courier`} label="Courier" maxLength={80} value={values.courier} onChange={set('courier')} error={errors.courier} placeholder="e.g. Delhivery" />
+      <TextField id={`${prefix}-awb`} label="Tracking number (AWB)" maxLength={40} value={values.awb} onChange={set('awb')} error={errors.awb} />
+      <div className="sm:col-span-2">
+        <TextField
+          id={`${prefix}-link`}
+          label="Tracking link (optional)"
+          type="url"
+          maxLength={300}
+          value={values.trackingUrl}
+          onChange={set('trackingUrl')}
+          error={errors.trackingUrl}
+          placeholder="https://"
+        />
+      </div>
+    </div>
+  )
 }
 
 function NextStep({ order, onChange }) {
   const next = order.actions.nextStatuses.find((status) => STEPS[status])
   const [note, setNote] = useState('')
+  const [parcel, setParcel] = useState(() => parcelOf(order))
+  const [fieldErrors, setFieldErrors] = useState({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -43,10 +79,16 @@ function NextStep({ order, onChange }) {
     event.preventDefault()
     setBusy(true)
     setError('')
+    setFieldErrors({})
     try {
-      await onChange(next, note.trim())
+      // Shipping: the courier details go with the step, so the customer's "shipped" message has them.
+      const shipment = next === 'shipped' && (parcel.courier || parcel.awb || parcel.trackingUrl) ? parcel : undefined
+      await onChange(next, note.trim(), shipment)
       setNote('')
     } catch (changeError) {
+      setFieldErrors(
+        Object.fromEntries(Object.entries(changeError.fieldErrors || {}).map(([field, message]) => [field.replace('shipment.', ''), message]))
+      )
       setError(changeError.message)
     } finally {
       setBusy(false)
@@ -58,6 +100,12 @@ function NextStep({ order, onChange }) {
       <p className="text-sm">
         Now <strong>{ORDER_STATUS[order.orderStatus].label}</strong> → next <strong>{ORDER_STATUS[next].label}</strong>
       </p>
+      {next === 'shipped' ? (
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Parcel</legend>
+          <ParcelFields prefix="ship" values={parcel} onChange={setParcel} errors={fieldErrors} />
+        </fieldset>
+      ) : null}
       <TextAreaField
         id="status-note"
         label="Note (optional)"
@@ -148,47 +196,156 @@ function EndOrder({ order, onChange }) {
 
 const STATUS_TONE = { sent: 'text-success', logged: 'text-muted', sending: 'text-muted', failed: 'text-sale', skipped: 'text-sale' }
 
-/** The WhatsApp updates of an order: where they go, each one's outcome, and "Send again". */
-function WhatsAppPanel({ order, onResend }) {
+/**
+ * The updates sent to the customer (D43): email, WhatsApp (when they asked)
+ * and SMS, each one's outcome, and "Send again" for one that did not go out.
+ */
+function UpdatesPanel({ order, onResend }) {
   const [sending, setSending] = useState(null)
-  const updates = order.whatsappUpdates ?? []
+  const updates = order.orderUpdates ?? order.whatsappUpdates ?? []
   const phone = order.whatsapp?.phone
 
-  const resend = async (event) => {
-    setSending(event)
+  const resend = async (update) => {
+    setSending(update._id)
     try {
-      await onResend(event)
+      await onResend(update.channel ?? 'whatsapp', update.event)
     } finally {
       setSending(null)
     }
   }
 
   return (
-    <Panel title="WhatsApp updates">
-      <p className="text-sm text-ink-soft">{phone ? `To ${formatPhone(phone)}` : 'Off: the customer did not ask for them, or turned them off.'}</p>
+    <Panel title="Customer updates">
+      <p className="text-sm text-ink-soft">
+        WhatsApp: {phone ? formatPhone(phone) : 'off (not asked for, or turned off)'}
+      </p>
       {updates.length ? (
         <ul className="mt-3 space-y-3 text-sm">
           {updates.map((update) => (
             <li key={update._id}>
               <div className="flex items-center justify-between gap-3">
-                <span className="font-medium">{WHATSAPP_EVENT[update.event]}</span>
-                <span className={`text-xs ${STATUS_TONE[update.status]}`}>{WHATSAPP_STATUS[update.status]}</span>
+                <span className="font-medium">
+                  {WHATSAPP_EVENT[update.event]} <span className="font-normal text-muted">· {UPDATE_CHANNEL[update.channel ?? 'whatsapp']}</span>
+                </span>
+                <span className={`text-right text-xs ${STATUS_TONE[update.status]}`}>{updateStatus(update)}</span>
               </div>
-              <p className="text-xs text-muted">
-                {formatDateTime(update.sentAt || update.createdAt)}
+              <p className="break-all text-xs text-muted">
+                {update.channel === 'email' ? update.to : formatPhone(update.to)} · {formatDateTime(update.sentAt || update.createdAt)}
                 {update.attempts > 1 ? ` · ${update.attempts} tries` : ''}
               </p>
               {update.error ? <p className="mt-1 break-words text-xs text-sale">{update.error}</p> : null}
-              {phone && ['failed', 'skipped'].includes(update.status) ? (
-                <Button size="sm" variant="outline" className="mt-2" loading={sending === update.event} onClick={() => resend(update.event)}>
-                  Send again <span className="sr-only">{WHATSAPP_EVENT[update.event]}</span>
+              {['failed', 'skipped'].includes(update.status) && (update.channel !== 'whatsapp' || phone) ? (
+                <Button size="sm" variant="outline" className="mt-2" loading={sending === update._id} onClick={() => resend(update)}>
+                  Send again{' '}
+                  <span className="sr-only">
+                    {WHATSAPP_EVENT[update.event]} by {UPDATE_CHANNEL[update.channel ?? 'whatsapp']}
+                  </span>
                 </Button>
               ) : null}
             </li>
           ))}
         </ul>
-      ) : phone ? (
+      ) : (
         <p className="mt-2 text-xs text-muted">Nothing sent yet.</p>
+      )}
+    </Panel>
+  )
+}
+
+const SHIPPABLE = ['confirmed', 'processing', 'shipped', 'delivered']
+
+/** The parcel (D43): courier and tracking, typed in or booked with Shiprocket. */
+function ParcelPanel({ order, onSave, onBook }) {
+  const { user } = useAuth()
+  const { features } = useSettings()
+  const [editing, setEditing] = useState(false)
+  const [values, setValues] = useState(EMPTY_PARCEL)
+  const [errors, setErrors] = useState({})
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(null) // 'save' | 'book'
+  const parcel = order.shipment
+  const mayEdit = can(user, 'fulfilment') && SHIPPABLE.includes(order.orderStatus)
+  const mayBook = mayEdit && features?.courierBooking && ['confirmed', 'processing'].includes(order.orderStatus) && !parcel?.awb
+
+  if (!parcel?.awb && !parcel?.courier && !mayEdit) return null
+
+  const run = async (kind, action) => {
+    setBusy(kind)
+    setError('')
+    setErrors({})
+    try {
+      await action()
+      setEditing(false)
+    } catch (err) {
+      setErrors(err.fieldErrors || {})
+      setError(err.message)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <Panel title="Parcel">
+      {editing ? (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            run('save', () => onSave(values))
+          }}
+          className="space-y-3"
+        >
+          <ParcelFields prefix="parcel" values={values} onChange={setValues} errors={errors} />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="sm" loading={busy === 'save'}>
+              Save courier details
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => setEditing(false)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <>
+          {parcel?.awb || parcel?.courier ? (
+            <dl>
+              {parcel.courier ? <Row label="Courier">{parcel.courier}</Row> : null}
+              {parcel.awb ? <Row label="Tracking number">{parcel.awb}</Row> : null}
+              {parcel.lastStatus ? <Row label="Courier says">{parcel.lastStatus.toLowerCase()}</Row> : null}
+              {parcel.provider === 'shiprocket' ? <Row label="Booked">Shiprocket</Row> : null}
+            </dl>
+          ) : (
+            <p className="text-sm text-ink-soft">No courier yet.</p>
+          )}
+          {parcel?.trackingUrl ? (
+            <a href={parcel.trackingUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm font-medium underline underline-offset-2">
+              Open tracking <Icon name="external" className="size-3.5" />
+            </a>
+          ) : null}
+          {mayEdit ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {mayBook ? (
+                <Button size="sm" variant="accent" loading={busy === 'book'} onClick={() => run('book', onBook)}>
+                  Book with Shiprocket
+                </Button>
+              ) : null}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setValues(parcelOf(order))
+                  setEditing(true)
+                }}
+              >
+                {parcel?.awb ? 'Edit courier details' : 'Enter courier details'}
+              </Button>
+            </div>
+          ) : null}
+        </>
+      )}
+      {error ? (
+        <p role="alert" className="mt-3 rounded-lg bg-sale/10 px-3 py-2.5 text-sm text-sale">
+          {error}
+        </p>
       ) : null}
     </Panel>
   )
@@ -214,9 +371,9 @@ export default function OrderDetailPage() {
   })
   useDocumentTitle(order ? `${order.orderNumber} · Admin` : 'Order · Admin')
 
-  const resendWhatsApp = async (event) => {
+  const resendUpdate = async (channel, event) => {
     try {
-      const { data, message } = await orderApi.resendWhatsApp(id, event)
+      const { data, message } = await orderApi.resendUpdate(id, channel, event)
       queryClient.setQueryData(['admin', 'order', id], data)
       toast.show(message)
     } catch (err) {
@@ -224,11 +381,23 @@ export default function OrderDetailPage() {
     }
   }
 
-  const changeStatus = async (status, note) => {
-    const { data, message } = await orderApi.setStatus(id, status, note || undefined)
+  const changeStatus = async (status, note, shipment) => {
+    const { data, message } = await orderApi.setStatus(id, status, note || undefined, ...(shipment ? [shipment] : []))
     queryClient.setQueryData(['admin', 'order', id], data)
     queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] })
     queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] })
+    toast.show(message)
+  }
+
+  const saveParcel = async (shipment) => {
+    const { data, message } = await orderApi.setShipment(id, shipment)
+    queryClient.setQueryData(['admin', 'order', id], data)
+    toast.show(message)
+  }
+
+  const bookCourier = async () => {
+    const { data, message } = await orderApi.bookCourier(id)
+    queryClient.setQueryData(['admin', 'order', id], data)
     toast.show(message)
   }
 
@@ -340,7 +509,10 @@ export default function OrderDetailPage() {
 
         <div className="min-w-0 space-y-6">
           <Panel title="Customer">
-            <p className="font-medium">{customer?.name ?? 'Deleted account'}</p>
+            <p className="font-medium">
+              {customer?.name ?? 'Deleted account'}
+              {customer?.isGuest ? <span className="ml-2 text-xs font-normal text-muted">Guest checkout</span> : null}
+            </p>
             {customer?.email ? (
               <a href={`mailto:${customer.email}`} className="text-sm text-ink-soft underline-offset-2 hover:underline">
                 {customer.email}
@@ -392,7 +564,9 @@ export default function OrderDetailPage() {
             </dl>
           </Panel>
 
-          <WhatsAppPanel order={order} onResend={resendWhatsApp} />
+          <ParcelPanel order={order} onSave={saveParcel} onBook={bookCourier} />
+
+          <UpdatesPanel order={order} onResend={resendUpdate} />
         </div>
       </div>
     </div>

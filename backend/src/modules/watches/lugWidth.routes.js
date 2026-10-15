@@ -4,7 +4,7 @@ const lugWidthController = require("./lugWidth.controller");
 const { crud } = require("./lugWidth.service");
 const { createLugWidthRules } = require("./lugWidth.validator");
 const validate = require("../../middleware/validate");
-const { adminOnly, optionalAuth } = require("../../middleware/auth");
+const { staffOnly, optionalAuth } = require("../../middleware/auth");
 
 const router = express.Router();
 
@@ -12,7 +12,7 @@ const router = express.Router();
 router.get("/", optionalAuth, lugWidthController.getLugWidths);
 
 // POST /api/lug-widths (admin)
-router.post("/", adminOnly, validate(createLugWidthRules), lugWidthController.createLugWidth);
+router.post("/", staffOnly("catalog"), validate(createLugWidthRules), lugWidthController.createLugWidth);
 
 // GET /:id · PUT /:id (admin, partial) · PATCH /:id/status (admin)
 crud.mount(router);

@@ -13,7 +13,7 @@ import { useSettings } from './useSettings'
 export const DEFAULT_SHARE_IMAGE = '/og-default.png'
 
 // Personal and private pages stay out of search results (robots.txt says so too).
-const PRIVATE_PATHS = /^\/(admin|account|cart|checkout|login|register|forgot-password|reset-password|verify-email|compare|newsletter)(\/|$)/
+const PRIVATE_PATHS = /^\/(admin|account|cart|checkout|login|register|forgot-password|reset-password|verify-email|compare|newsletter|track-order|order)(\/|$)/
 
 const absolute = (url) => {
   try {

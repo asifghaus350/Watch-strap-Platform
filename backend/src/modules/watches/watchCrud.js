@@ -1,6 +1,6 @@
 const AppError = require("../../errors/AppError");
 const validate = require("../../middleware/validate");
-const { adminOnly, optionalAuth, wantsInactive } = require("../../middleware/auth");
+const { staffOnly, optionalAuth, wantsInactive } = require("../../middleware/auth");
 const { sendSuccess } = require("../../utils/response");
 const { idParam, statusRules } = require("../../utils/validators");
 
@@ -100,8 +100,8 @@ const createWatchCrud = ({ Model, label, parent, uniqueKey, beforeUpdate, update
   /** Adds GET /:id, PUT /:id and PATCH /:id/status to a router. */
   const mount = (router) => {
     router.get("/:id", optionalAuth, validate([idParam()]), controller.getById);
-    router.put("/:id", adminOnly, validate([idParam(), ...updateRules]), controller.update);
-    router.patch("/:id/status", adminOnly, validate(statusRules), controller.setStatus);
+    router.put("/:id", staffOnly("catalog"), validate([idParam(), ...updateRules]), controller.update);
+    router.patch("/:id/status", staffOnly("catalog"), validate(statusRules), controller.setStatus);
   };
 
   return { service, controller, mount };

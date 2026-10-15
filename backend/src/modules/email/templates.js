@@ -46,4 +46,28 @@ const backInStockEmail = ({ storeName, strap, url }) => {
   };
 };
 
-module.exports = { passwordResetEmail, verifyEmailEmail, backInStockEmail };
+const ORDER_EMAILS = {
+  placed: { subject: "Order {n} is placed", heading: "Thank you for your order", button: "See your order" },
+  shipped: { subject: "Order {n} has shipped", heading: "Your strap is on its way", button: "Track your parcel" },
+  delivered: { subject: "Order {n} was delivered", heading: "Your order has arrived", button: "See your order" },
+  cancelled: { subject: "Order {n} is cancelled", heading: "Your order is cancelled", button: "See your order" },
+  returned: { subject: "We received the return of order {n}", heading: "Your return is in", button: "See your order" },
+};
+
+/**
+ * An order update (D43). `lines` are ready-made sentences (the order
+ * summary, the courier, the refund); `url` is the order page, or the
+ * courier's tracking page for "shipped" when there is one.
+ */
+const orderUpdateEmail = ({ storeName, event, orderNumber, name, lines, url }) => {
+  const copy = ORDER_EMAILS[event];
+  const all = [`Hi ${name},`, ...lines];
+  const footer = "Questions about your order? Reply to this email or use the contact page on our website.";
+  return {
+    subject: `${copy.subject.replace("{n}", orderNumber)} · ${storeName}`,
+    text: `${all.join("\n\n")}\n\n${copy.button}: ${url}\n\n${footer}`,
+    html: layout({ storeName, heading: copy.heading, lines: all, button: copy.button, url, footer }),
+  };
+};
+
+module.exports = { passwordResetEmail, verifyEmailEmail, backInStockEmail, orderUpdateEmail };

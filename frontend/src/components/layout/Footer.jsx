@@ -161,7 +161,7 @@ export default function Footer() {
               </Link>
             </li>
             <li>
-              <Link to="/account/orders" className={linkClass}>
+              <Link to="/track-order" className={linkClass}>
                 Track my order
               </Link>
             </li>
@@ -229,7 +229,7 @@ export default function Footer() {
       </div>
 
       <div className="border-t border-white/10">
-        <div className="container-page flex flex-col gap-3 py-5 text-xs text-sand/50 sm:flex-row sm:items-center sm:justify-between">
+        <div className="container-page flex flex-col gap-3 py-5 text-xs text-sand/60 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
             <p>
               © {new Date().getFullYear()} {settings.storeName} · Prices in INR, inclusive of taxes

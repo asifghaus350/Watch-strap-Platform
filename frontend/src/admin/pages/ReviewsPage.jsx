@@ -142,7 +142,7 @@ export default function ReviewsPage() {
           >
             {item.label}{' '}
             {item.value === 'pending' && pending !== undefined ? (
-              <span className={`rounded-full px-1.5 text-xs ${tab === 'pending' ? 'bg-paper/20' : 'bg-cognac text-white'}`}>{pending}</span>
+              <span className={`rounded-full px-1.5 text-xs ${tab === 'pending' ? 'bg-paper/20' : 'bg-accent text-white'}`}>{pending}</span>
             ) : null}
           </button>
         ))}

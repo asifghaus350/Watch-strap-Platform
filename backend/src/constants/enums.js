@@ -2,7 +2,8 @@
  * Shared enum values. Models, validators and services import from here
  * so the allowed values are defined in exactly one place.
  */
-const USER_ROLES = Object.freeze(["customer", "admin"]);
+// admin, operations and support are staff (constants/permissions.js, D45).
+const USER_ROLES = Object.freeze(["customer", "admin", "operations", "support"]);
 
 /**
  * strapType: leather, sailcloth, rubber... (every product needs one)
@@ -184,7 +185,16 @@ const HOMEPAGE_SECTION_TYPES = Object.freeze([
 // Sections that list products and accept a `limit`.
 const PRODUCT_SECTION_TYPES = Object.freeze(["best_sellers", "new_arrivals", "on_sale"]);
 
+// Order updates go out on these channels (D43): WhatsApp for customers who
+// asked, email to every customer with an email, SMS when a provider is set up.
+const NOTIFICATION_CHANNELS = Object.freeze(["whatsapp", "email", "sms"]);
+
+// How a parcel was booked: typed in by staff, or through Shiprocket.
+const COURIER_PROVIDERS = Object.freeze(["manual", "shiprocket"]);
+
 module.exports = {
+  NOTIFICATION_CHANNELS,
+  COURIER_PROVIDERS,
   HOMEPAGE_SECTION_TYPES,
   PRODUCT_SECTION_TYPES,
   USER_ROLES,

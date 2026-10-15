@@ -8,7 +8,9 @@ import { Button, ErrorState, Skeleton } from '../../components/common/ui'
 import { useSettings } from '../../hooks/useSettings'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useOrder } from '../../hooks/useOrders'
+import { useAuth } from '../../context/AuthContext'
 import { formatPrice } from '../../utils/format'
+import { guestOrderToken } from '../../utils/guestOrders'
 
 const METHODS = [
   { value: 'upi', label: 'UPI' },
@@ -27,37 +29,52 @@ export default function MockPaymentPage() {
   const { orderId } = useParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { data: order, isLoading, isError, error, refetch } = useOrder(orderId)
+  const { status } = useAuth()
+  // A guest checkout's order (D44) opens with the link this browser kept.
+  const guest = Boolean(guestOrderToken(orderId))
+  const orderPage = guest ? `/order/${orderId}` : `/account/orders/${orderId}`
+  const { data: order, isLoading, isError, error, refetch } = useOrder(guest || status === 'authenticated' ? orderId : null)
 
   const [method, setMethod] = useState('upi')
   const [busy, setBusy] = useState(null) // 'success' | 'failure'
   const [message, setMessage] = useState('')
+  // Set once paid: while the order page loads, this page stays on screen and
+  // must not redirect to the order without its thank-you note.
+  const [leaving, setLeaving] = useState(false)
 
   const pay = async (outcome) => {
     setBusy(outcome)
     setMessage('')
     try {
       const { data: attempt } = await paymentApi.create(orderId)
-      const { data: result } = await paymentApi.verify({
-        paymentId: attempt.paymentId,
-        providerOrderId: attempt.providerOrderId,
-        outcome,
-      })
+      const { data: result } = await paymentApi.verify(
+        {
+          paymentId: attempt.paymentId,
+          providerOrderId: attempt.providerOrderId,
+          outcome,
+        },
+        orderId
+      )
+
+      if (result.payment.status === 'paid') {
+        setLeaving(true)
+        navigate(`${orderPage}?placed=1`, { replace: true })
+        queryClient.invalidateQueries({ queryKey: ['order', orderId] })
+        queryClient.invalidateQueries({ queryKey: ['orders'] })
+        return
+      }
 
       queryClient.invalidateQueries({ queryKey: ['order', orderId] })
       queryClient.invalidateQueries({ queryKey: ['orders'] })
 
-      if (result.payment.status === 'paid') {
-        navigate(`/account/orders/${orderId}?placed=1`, { replace: true })
-        return
-      }
-
-      setMessage('Your bank declined the payment. Nothing was charged. Try again, or pay later from My orders.')
+      setMessage(`Your bank declined the payment. Nothing was charged. Try again, or pay later from ${guest ? 'your order page' : 'My orders'}.`)
     } catch (payError) {
       setMessage(payError.message)
     }
     setBusy(null)
   }
+
+  if (!guest && status === 'guest') return <Navigate to="/login" replace state={{ from: `/checkout/pay/${orderId}` }} />
 
   if (isError) {
     return (
@@ -67,7 +84,7 @@ export default function MockPaymentPage() {
     )
   }
 
-  if (isLoading) {
+  if (isLoading || status === 'loading') {
     return (
       <div className="container-page max-w-lg py-10">
         <Skeleton className="h-96 w-full" />
@@ -76,7 +93,7 @@ export default function MockPaymentPage() {
   }
 
   // Nothing to pay here: a COD order, an already paid one, or a cancelled one.
-  if (!order.actions.canPay) return <Navigate to={`/account/orders/${orderId}`} replace />
+  if (!order.actions.canPay) return leaving ? null : <Navigate to={orderPage} replace />
 
   return (
     <div className="container-page max-w-lg py-10">
@@ -152,8 +169,8 @@ export default function MockPaymentPage() {
 
       <p className="mt-5 text-center text-sm text-muted">
         Your order is saved.{' '}
-        <Link to={`/account/orders/${orderId}`} className="font-medium text-ink underline underline-offset-2">
-          Pay later from My orders
+        <Link to={orderPage} className="font-medium text-ink underline underline-offset-2">
+          {guest ? 'Pay later from your order page' : 'Pay later from My orders'}
         </Link>
       </p>
     </div>

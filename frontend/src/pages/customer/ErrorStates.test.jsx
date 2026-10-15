@@ -82,6 +82,27 @@ describe('Shop with a filter that no longer exists', () => {
   })
 })
 
+describe('Shop search with a typo (C39)', () => {
+  it('shows the results for the corrected words and says so', async () => {
+    const user = userEvent.setup()
+    productApi.list.mockReturnValue(
+      envelope([{ _id: 'p1', name: 'Classic Tan Leather', slug: 'classic-tan-leather', fromPrice: 249900, image: null }], {
+        page: 1,
+        limit: 12,
+        total: 1,
+        totalPages: 1,
+        didYouMean: 'leather',
+      })
+    )
+    renderWithProviders(<ShopPage />, { url: '/shop?search=lether' })
+
+    expect(await screen.findByRole('heading', { name: 'Results for “leather”' })).toBeInTheDocument()
+    expect(screen.getByText(/No straps match “lether”/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Search for “leather” instead' }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('search=leather'))
+  })
+})
+
 describe('account pages when the API fails', () => {
   beforeEach(signIn)
 

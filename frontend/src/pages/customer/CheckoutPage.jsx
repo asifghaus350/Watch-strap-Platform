@@ -4,10 +4,11 @@ import { Link, useNavigate } from 'react-router-dom'
 
 import { orderApi } from '../../api/endpoints'
 import AddressForm from '../../components/account/AddressForm'
+import FormField from '../../components/common/FormField'
 import { GiftLine, PromotionHints, PromotionRows } from '../../components/cart/Promotions'
 import WhatsAppOptIn from '../../components/checkout/WhatsAppOptIn'
 import Icon from '../../components/common/Icon'
-import { Button, EmptyState, ErrorState, Skeleton } from '../../components/common/ui'
+import { Button, EmptyState, ErrorState, Skeleton, Spinner } from '../../components/common/ui'
 import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
 import { useAddresses } from '../../hooks/useAddresses'
@@ -15,6 +16,8 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useSettings } from '../../hooks/useSettings'
 import { formatPrice, pluralize } from '../../utils/format'
 import { newCheckoutKey } from '../../utils/orders'
+import { rememberGuestOrder } from '../../utils/guestOrders'
+import { normalizePhone } from '../../utils/validators'
 import { thumbnail } from '../../utils/images'
 
 const PAYMENT_OPTIONS = [
@@ -120,6 +123,40 @@ function AddressStep({ addresses, selectedId, onSelect, formHandle }) {
           ))}
         </div>
       )}
+    </Section>
+  )
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** Guest checkout (D44): an email and the delivery address, nothing saved to an account. */
+function GuestDetailsStep({ email, onEmailChange, emailError, formHandle, onPhoneChange }) {
+  return (
+    <Section step={1} title="Contact and delivery">
+      <p className="rounded-lg bg-sand px-4 py-3 text-sm text-ink-soft">
+        You are checking out as a guest.{' '}
+        <Link to="/login" state={{ from: '/checkout' }} className="font-medium text-ink underline underline-offset-2">
+          Sign in
+        </Link>{' '}
+        to use saved addresses and keep the order in your account.
+      </p>
+      <div className="mt-5">
+        <FormField
+          id="guestEmail"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          maxLength={254}
+          hint="For your order confirmation and to track the order"
+          value={email}
+          onChange={(event) => onEmailChange(event.target.value)}
+          error={emailError}
+        />
+      </div>
+      {/* The mobile number is read as it is typed, for the WhatsApp box below. */}
+      <div className="mt-4" onChange={(event) => event.target.id === 'phone' && onPhoneChange(event.target.value)}>
+        <AddressForm embedded handle={formHandle} onSubmit={(values) => values} />
+      </div>
     </Section>
   )
 }
@@ -304,6 +341,8 @@ export default function CheckoutPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
+  const { user, status, isAuthenticated } = useAuth()
+  const isGuest = status === 'guest'
   const addresses = useAddresses()
   const cart = useCart()
   // Known to be empty: no need to ask the server for prices.
@@ -317,7 +356,6 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState('cod')
   const [notes, setNotes] = useState('')
   // WhatsApp updates: the customer's last choice until they tick or untick the box.
-  const { user } = useAuth()
   const settings = useSettings()
   const [whatsappChoice, setWhatsappChoice] = useState(null)
   const whatsapp = whatsappChoice ?? Boolean(user?.whatsappUpdates)
@@ -325,6 +363,10 @@ export default function CheckoutPage() {
   const [couponCode, setCouponCode] = useState(null)
   const [placing, setPlacing] = useState(false)
   const [placeError, setPlaceError] = useState('')
+  // Guest checkout: the email, and the mobile number typed (for the WhatsApp box).
+  const [guestEmail, setGuestEmail] = useState('')
+  const [guestEmailError, setGuestEmailError] = useState('')
+  const [guestPhone, setGuestPhone] = useState('')
 
   // One key per visit to this page: if the network drops after the order
   // was created, pressing the button again returns that same order.
@@ -332,33 +374,81 @@ export default function CheckoutPage() {
   // Set while the address form is open, so placing the order can save it first.
   const addressForm = useRef(null)
 
+  // An account prices its server cart; a guest sends the browser cart.
+  const fetchQuote = (code) => (isAuthenticated ? orderApi.quote(code) : orderApi.guestQuote({ items: cart.guestItems, couponCode: code || undefined }))
+  const quoteKey = (code) => ['checkoutQuote', code, isAuthenticated ? 'account' : cart.guestItems]
+
   const quote = useQuery({
-    queryKey: ['checkoutQuote', couponCode],
+    queryKey: quoteKey(couponCode),
     queryFn: async () => {
       try {
-        return (await orderApi.quote(couponCode)).data
+        return (await fetchQuote(couponCode)).data
       } catch (error) {
         if (!couponCode || error.status !== 400 || error.message === 'Your cart is empty') throw error
         // The coupon stopped applying (expired, limit reached, cart changed):
         // price without it so checkout can continue, and say why.
-        return { ...(await orderApi.quote()).data, couponDropped: error.message }
+        return { ...(await fetchQuote()).data, couponDropped: error.message }
       }
     },
     staleTime: 0,
-    enabled: !cart.isLoading && !cart.isError && !cartIsEmpty,
+    enabled: status !== 'loading' && !cart.isLoading && !cart.isError && !cartIsEmpty,
   })
 
   // The coupon that is actually applied to the prices shown.
   const appliedCoupon = quote.data?.summary.coupon || null
 
   const applyCoupon = async (code) => {
-    const { data } = await orderApi.quote(code)
-    queryClient.setQueryData(['checkoutQuote', data.summary.coupon.code], data)
+    const { data } = await fetchQuote(code)
+    queryClient.setQueryData(quoteKey(data.summary.coupon.code), data)
     setCouponCode(data.summary.coupon.code)
+  }
+
+  /** Guest checkout: no account, so the address goes with the order and the browser keeps the order's link. */
+  const placeGuestOrder = async () => {
+    const email = guestEmail.trim()
+    const emailProblem = !email ? 'Enter your email' : EMAIL_PATTERN.test(email) ? '' : 'Enter a valid email address'
+    setGuestEmailError(emailProblem)
+    const address = await addressForm.current?.save()
+    if (emailProblem || !address) return setPlaceError('Check your contact and delivery details above')
+
+    setPlacing(true)
+    try {
+      const { fullName, phone, addressLine1, addressLine2, city, state, postalCode } = address
+      const {
+        data: { order, guestToken },
+      } = await orderApi.placeGuest(
+        {
+          ...{ fullName, phone, addressLine1, addressLine2, city, state, postalCode },
+          email,
+          items: cart.guestItems,
+          paymentMethod,
+          couponCode: appliedCoupon?.code,
+          notes: notes.trim() || undefined,
+          whatsappUpdates: offerWhatsApp ? whatsapp : undefined,
+        },
+        checkoutKey.current
+      )
+
+      rememberGuestOrder({ id: order._id, orderNumber: order.orderNumber, token: guestToken })
+      cart.clearGuestCart()
+      queryClient.setQueryData(['order', order._id], order)
+      queryClient.removeQueries({ queryKey: ['checkoutQuote'] })
+
+      navigate(
+        order.paymentMethod === 'mock' && order.paymentStatus !== 'paid' ? `/checkout/pay/${order._id}` : `/order/${order._id}?placed=1`,
+        { replace: true }
+      )
+    } catch (error) {
+      if (error.fieldErrors?.email) setGuestEmailError(error.fieldErrors.email)
+      setPlaceError(error.message)
+      if (error.status === 409 || error.status === 400) quote.refetch()
+      setPlacing(false)
+    }
   }
 
   const placeOrder = async () => {
     setPlaceError('')
+    if (isGuest) return placeGuestOrder()
     let deliverTo = addressId
 
     // The customer typed an address but did not press "Save address": save it now.
@@ -403,6 +493,14 @@ export default function CheckoutPage() {
     }
   }
 
+  if (status === 'loading') {
+    return (
+      <div className="flex justify-center py-24 text-muted">
+        <Spinner />
+      </div>
+    )
+  }
+
   if (cartIsEmpty || (quote.isError && quote.error?.message === 'Your cart is empty')) {
     return (
       <div className="container-page py-10">
@@ -442,13 +540,26 @@ export default function CheckoutPage() {
       ) : (
         <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
           <div className="space-y-6">
-            <AddressStep addresses={addresses} selectedId={addressId} onSelect={setAddressId} formHandle={addressForm} />
+            {isGuest ? (
+              <GuestDetailsStep
+                email={guestEmail}
+                onEmailChange={(value) => {
+                  setGuestEmail(value)
+                  setGuestEmailError('')
+                }}
+                emailError={guestEmailError}
+                formHandle={addressForm}
+                onPhoneChange={setGuestPhone}
+              />
+            ) : (
+              <AddressStep addresses={addresses} selectedId={addressId} onSelect={setAddressId} formHandle={addressForm} />
+            )}
             <PaymentStep method={paymentMethod} onChange={setPaymentMethod} notes={notes} onNotesChange={setNotes}>
               {offerWhatsApp ? (
                 <WhatsAppOptIn
                   checked={whatsapp}
                   onChange={setWhatsappChoice}
-                  phone={addresses.items.find((address) => address._id === addressId)?.phone}
+                  phone={isGuest ? (/^[6-9]\d{9}$/.test(normalizePhone(guestPhone)) ? normalizePhone(guestPhone) : undefined) : addresses.items.find((address) => address._id === addressId)?.phone}
                 />
               ) : null}
             </PaymentStep>
