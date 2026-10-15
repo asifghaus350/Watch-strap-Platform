@@ -68,7 +68,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 - [x] **C34. Dev dependency audit:** Done 2026-10-15: nodemon replaced by `node --watch`; jest's js-yaml overridden to 4 (no sprintf-js). `npm audit`: 0 in both apps. `braces` and `sprintf-js` inside jest and nodemon (dev only; the fix needs major upgrades).
 - [ ] **C35. Rate limits in Redis** once the app runs on more than one server.
 - [x] **C36. Image processing:** Done 2026-10-14: every upload is turned upright, stripped of metadata, scaled to 1600 px (avatars 512) and saved as WebP with a 480 px thumbnail, used by cards, carts and tables. resize, thumbnails and compression on upload.
-- [ ] **C37. CMS:**
+- [x] **C37. CMS:** Done 2026-10-15: meta description, link-preview tags and JSON-LD (products, posts, FAQ), sitemap.xml and robots.txt, scheduled posts, images in page and post text.
   - SEO meta (description, share image);
   - `sitemap.xml` and `robots.txt`;
   - scheduled blog posts;

@@ -40,6 +40,7 @@ const stockAlertRoutes = require("./modules/stockAlerts/stockAlerts.routes");
 const settingsRoutes = require("./modules/settings/settings.routes");
 const promotionRoutes = require("./modules/promotions/promotion.routes");
 const bundleRoutes = require("./modules/bundles/bundle.routes");
+const seoRoutes = require("./modules/seo/seo.routes");
 const contentRoutes = require("./modules/content/content.routes");
 const activityLog = require("./middleware/activityLog");
 
@@ -56,6 +57,9 @@ app.use(
 );
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+
+// /sitemap.xml and /robots.txt (outside /api: search engines ask for them at the root)
+app.use(seoRoutes);
 
 app.get("/api/health", (req, res) => {
   res.status(200).json({

@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { adminContentApi } from '../../api/endpoints'
+import { adminCatalogApi, adminContentApi } from '../../api/endpoints'
 import { Badge, Button } from '../../components/common/ui'
 import RichText from '../../components/content/RichText'
 import { useToast } from '../../context/ToastContext'
@@ -25,7 +25,14 @@ const STATUS_OPTIONS = [
 const STATUS_TONE = { draft: 'info', published: 'new', archived: 'muted' }
 const FAQ_CATEGORIES = ['Orders & delivery', 'Fit & sizing', 'Payments', 'Returns & warranty', 'Strap care', 'Account']
 
-const FORMAT_HELP = '## Heading · - list item · 1. step · **bold** · *italic* · [link text](/path or https://…) · {freeShipping}'
+const FORMAT_HELP = '## Heading · - list item · 1. step · **bold** · *italic* · [link text](/path or https://…) · ![caption](image address) on its own line · {freeShipping}'
+
+/** A date as <input type="datetime-local"> in the viewer's time zone. */
+const toLocalInput = (value) => {
+  if (!value) return ''
+  const date = new Date(value)
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60 * 1000).toISOString().slice(0, 16)
+}
 
 function StatusBadge({ status }) {
   return <Badge tone={STATUS_TONE[status]}>{STATUS_OPTIONS.find((option) => option.value === status)?.label ?? status}</Badge>
@@ -35,6 +42,31 @@ function StatusBadge({ status }) {
 function BodyEditor({ id, label, value, onChange, error, rows = 14, maxLength }) {
   const [tab, setTab] = useState('write')
   const { freeShippingThreshold, shippingFee } = useSettings()
+  const textarea = useRef(null)
+  const picker = useRef(null)
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState('')
+
+  /** Uploads a photo and puts "![caption](address)" on its own line at the cursor. */
+  const insertImage = async (file) => {
+    if (!file) return
+    setUploading(true)
+    setUploadError('')
+    try {
+      const { data } = await adminCatalogApi.uploadImages([file])
+      const at = textarea.current?.selectionStart ?? value.length
+      const before = value.slice(0, at).replace(/\s*$/, '')
+      const after = value.slice(at).replace(/^\s*/, '')
+      const line = `![${file.name.replace(/\.[^.]+$/, '').replace(/[[\]]/g, '')}](${data[0].url})`
+      onChange([before, line, after].filter(Boolean).join('\n\n'))
+      setTab('write')
+    } catch (err) {
+      setUploadError(err.message)
+    } finally {
+      setUploading(false)
+      if (picker.current) picker.current.value = ''
+    }
+  }
 
   return (
     <div>
@@ -42,6 +74,18 @@ function BodyEditor({ id, label, value, onChange, error, rows = 14, maxLength })
         <label htmlFor={id} className="text-sm font-medium">
           {label}
         </label>
+        <div className="flex items-center gap-2">
+        <Button type="button" size="sm" variant="outline" loading={uploading} onClick={() => picker.current?.click()}>
+          Insert image
+        </Button>
+        <input
+          ref={picker}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          aria-label={`${label}: insert an image`}
+          onChange={(event) => insertImage(event.target.files?.[0])}
+        />
         <div role="tablist" aria-label={`${label} view`} className="flex rounded-full bg-sand p-0.5 text-xs">
           {['write', 'preview'].map((name) => (
             <button
@@ -56,9 +100,16 @@ function BodyEditor({ id, label, value, onChange, error, rows = 14, maxLength })
             </button>
           ))}
         </div>
+        </div>
       </div>
+      {uploadError ? (
+        <p role="alert" className="mt-1.5 text-sm text-sale">
+          {uploadError}
+        </p>
+      ) : null}
       {tab === 'write' ? (
         <textarea
+          ref={textarea}
           id={id}
           rows={rows}
           maxLength={maxLength}
@@ -144,12 +195,34 @@ const nextStatusAction = (status) =>
 
 /* ---------- Pages ---------- */
 
+/** How the page looks in search results and link previews. */
+function SearchFields({ idPrefix, values, set, text, withImage = false }) {
+  return (
+    <fieldset className="space-y-4 rounded-lg border border-line p-4">
+      <legend className="px-1 text-sm font-medium">Search and sharing (optional)</legend>
+      <TextAreaField
+        id={`${idPrefix}SeoDescription`}
+        label="Search description"
+        rows={2}
+        maxLength={160}
+        hint={`${values.seoDescription.length}/160 · shown by Google under the title; the summary is used when empty`}
+        {...text('seoDescription')}
+      />
+      {withImage ? (
+        <ImageUploader label="Share image" hint="Shown when the page is shared on WhatsApp or social media" value={values.shareImage} onChange={(images) => set('shareImage', images)} max={1} />
+      ) : null}
+    </fieldset>
+  )
+}
+
 function PageForm({ page, onSaved, onCancel }) {
   const [followTitle, setFollowTitle] = useState(!page)
   const form = useForm({
     title: page?.title ?? '',
     slug: page?.slug ?? '',
     summary: page?.summary ?? '',
+    seoDescription: page?.seoDescription ?? '',
+    shareImage: page?.shareImage ? [page.shareImage] : [],
     body: page?.body ?? '',
     placement: page?.placement ?? 'help',
     sortOrder: String(page?.sortOrder ?? 0),
@@ -166,7 +239,14 @@ function PageForm({ page, onSaved, onCancel }) {
   }
 
   const save = async (v) => {
-    const payload = { ...v, title: v.title.trim(), summary: v.summary.trim(), sortOrder: Number(v.sortOrder) || 0 }
+    const payload = {
+      ...v,
+      title: v.title.trim(),
+      summary: v.summary.trim(),
+      seoDescription: v.seoDescription.trim(),
+      shareImage: v.shareImage[0] ?? null,
+      sortOrder: Number(v.sortOrder) || 0,
+    }
     const { data } = page ? await adminContentApi.updatePage(page._id, payload) : await adminContentApi.createPage(payload)
     onSaved(data)
   }
@@ -199,6 +279,7 @@ function PageForm({ page, onSaved, onCancel }) {
       </div>
       <TextField id="pageSummary" label="Summary (optional)" maxLength={200} hint="One line under the title" {...text('summary')} />
       <BodyEditor id="pageBody" label="Page text" value={values.body} onChange={(value) => set('body', value)} error={form.errors.body} maxLength={20000} />
+      <SearchFields idPrefix="page" values={values} set={set} text={text} withImage />
       <div className="grid gap-4 sm:grid-cols-3">
         <SelectField
           id="pagePlacement"
@@ -322,6 +403,8 @@ function PostForm({ post, onSaved, onCancel }) {
     title: post?.title ?? '',
     slug: post?.slug ?? '',
     excerpt: post?.excerpt ?? '',
+    seoDescription: post?.seoDescription ?? '',
+    publishedAt: toLocalInput(post?.publishedAt),
     body: post?.body ?? '',
     coverImage: post?.coverImage ? [post.coverImage] : [],
     tags: (post?.tags ?? []).join(', '),
@@ -346,7 +429,10 @@ function PostForm({ post, onSaved, onCancel }) {
       title: v.title.trim(),
       slug: v.slug,
       excerpt: v.excerpt.trim(),
+      seoDescription: v.seoDescription.trim(),
       body: v.body,
+      // Empty: published now (or kept as it was). A future date schedules the post.
+      ...(v.publishedAt ? { publishedAt: new Date(v.publishedAt).toISOString() } : {}),
       coverImage: v.coverImage[0] ?? null,
       tags: v.tags.split(',').map((tag) => tag.trim()).filter(Boolean),
       status: v.status,
@@ -390,6 +476,14 @@ function PostForm({ post, onSaved, onCancel }) {
         <TextField id="postAuthor" label="Author (optional)" placeholder="Your name" {...text('authorName')} />
         <SelectField id="postStatus" label="Status" value={values.status} onChange={(event) => set('status', event.target.value)} options={STATUS_OPTIONS} />
       </div>
+      <TextField
+        id="postPublishedAt"
+        label="Publish on (optional)"
+        type="datetime-local"
+        hint={values.status === 'published' && values.publishedAt && new Date(values.publishedAt) > new Date() ? 'Scheduled: it appears on this date' : 'Set a future date to schedule a published post'}
+        {...text('publishedAt')}
+      />
+      <SearchFields idPrefix="post" values={values} set={set} text={text} />
       <FormButtons onCancel={onCancel} saving={form.saving} label={post ? 'Save post' : 'Create post'} />
     </form>
   )
@@ -429,7 +523,16 @@ export function BlogAdminPage() {
         </button>
       ),
     },
-    { key: 'status', header: 'Status', render: (row) => <StatusBadge status={row.status} /> },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (row) => (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <StatusBadge status={row.status} />
+          {row.scheduled ? <Badge tone="info">Scheduled {formatDateTime(row.publishedAt)}</Badge> : null}
+        </span>
+      ),
+    },
     {
       key: 'published',
       header: 'Published',

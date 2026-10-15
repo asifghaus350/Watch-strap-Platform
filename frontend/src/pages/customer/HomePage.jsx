@@ -11,6 +11,7 @@ import { TrustBlocks } from '../../components/layout/Footer'
 import { ProductGrid } from '../../components/product/ProductCard'
 import RatingStars from '../../components/product/RatingStars'
 import { useColors, useLugWidths, useProducts, useStrapTypes, useWatchBrands } from '../../hooks/queries'
+import { useSeo } from '../../hooks/useSeo'
 import { useSettings } from '../../hooks/useSettings'
 
 function HeroPicker() {
@@ -325,6 +326,7 @@ const SECTIONS = {
 
 export default function HomePage() {
   const { homepageSections, storeName } = useSettings()
+  useSeo({ description: 'Handcrafted watch straps in leather, suede, sailcloth, rubber and nylon. Pick your watch and see only the straps that fit it.' })
   const visible = homepageSections.filter((section) => section.isVisible && SECTIONS[section.type])
   // The page needs one h1: when the hero is hidden, give it a hidden one.
   const hasHero = visible.some((section) => section.type === 'hero')

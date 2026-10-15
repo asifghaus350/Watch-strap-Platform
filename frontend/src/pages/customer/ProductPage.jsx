@@ -20,7 +20,7 @@ import { useToast } from '../../context/ToastContext'
 import { useProduct } from '../../hooks/queries'
 import { promotionsFor, useLivePromotions } from '../../hooks/usePromotions'
 import { useWishlist } from '../../hooks/useWishlist'
-import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { useSeo } from '../../hooks/useSeo'
 import { formatPrice } from '../../utils/format'
 import { colorOf, colorOptions, initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from '../../utils/variants'
 import NotFoundPage from './NotFoundPage'
@@ -222,13 +222,48 @@ function ProductSkeleton() {
   )
 }
 
+/** Search details for a product: its own words and photo, and its price range for Google. */
+const productSeo = (product) => {
+  const prices = product.variants.map((item) => item.price)
+  const inStock = product.variants.some((item) => item.stock > 0)
+  return {
+    title: product.name,
+    description: product.shortDescription || product.description,
+    image: product.images?.[0],
+    type: 'product',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: product.name,
+      description: product.shortDescription || product.description,
+      image: product.images?.slice(0, 4),
+      brand: { '@type': 'Brand', name: 'Watch Strap Co.' },
+      ...(prices.length
+        ? {
+            offers: {
+              '@type': 'AggregateOffer',
+              priceCurrency: 'INR',
+              lowPrice: (Math.min(...prices) / 100).toFixed(2),
+              highPrice: (Math.max(...prices) / 100).toFixed(2),
+              offerCount: prices.length,
+              availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+            },
+          }
+        : {}),
+      ...(product.ratingCount > 0
+        ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: product.ratingAvg.toFixed(1), reviewCount: product.ratingCount } }
+        : {}),
+    },
+  }
+}
+
 function ProductDetail({ product }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const variants = product.variants
   const variant = initialVariant(variants, searchParams.get('variant'))
   const [onWatch, setOnWatch] = useState(false)
 
-  useDocumentTitle(product.name)
+  useSeo(productSeo(product))
   useEffect(() => rememberViewed(product._id), [product._id])
 
   const select = (changes, changed) => {

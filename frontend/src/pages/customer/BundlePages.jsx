@@ -6,7 +6,7 @@ import { Badge, Button, EmptyState, ErrorState, Skeleton } from '../../component
 import { useCart } from '../../context/CartContext'
 import { useToast } from '../../context/ToastContext'
 import { useBundle, useBundles } from '../../hooks/useBundles'
-import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { useSeo } from '../../hooks/useSeo'
 import { formatPrice } from '../../utils/format'
 import { colorOf, colorOptions, initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from '../../utils/variants'
 import NotFoundPage from './NotFoundPage'
@@ -54,7 +54,7 @@ function SetCard({ bundle }) {
 }
 
 export function BundlesPage() {
-  useDocumentTitle('Strap sets')
+  useSeo({ title: 'Strap sets', description: 'Straps that go well together, for one better price. Pick the size and colour of every strap.' })
   const { data: bundles, isLoading, isError, error, refetch } = useBundles()
 
   return (
@@ -185,7 +185,7 @@ const sharedSizes = (products) => {
 }
 
 function SetDetail({ bundle }) {
-  useDocumentTitle(bundle.name)
+  useSeo({ title: bundle.name, description: bundle.description || `${bundle.products.map((product) => product.name).join(' + ')} for one price.`, image: bundle.image || bundle.products[0]?.image })
   const { addItems } = useCart()
   const toast = useToast()
   const [adding, setAdding] = useState(false)

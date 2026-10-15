@@ -8,7 +8,9 @@ import Pagination from '../../components/common/Pagination'
 import { EmptyState, ErrorState, Skeleton } from '../../components/common/ui'
 import RichText from '../../components/content/RichText'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { toDescription, useSeo } from '../../hooks/useSeo'
 import { useSettings } from '../../hooks/useSettings'
+import { fillPlaceholders } from '../../utils/content'
 import NotFoundPage from './NotFoundPage'
 import { thumbnail } from '../../utils/images'
 
@@ -41,7 +43,7 @@ export function CmsPage() {
   const { slug } = useParams()
   const values = useContentValues()
   const page = useQuery({ queryKey: ['page', slug], queryFn: () => contentApi.page(slug).then((envelope) => envelope.data) })
-  useDocumentTitle(page.data?.title)
+  useSeo({ title: page.data?.title, description: page.data?.seoDescription || page.data?.summary || page.data?.body, image: page.data?.shareImage })
 
   if (page.isError && page.error.status === 404) return <NotFoundPage />
   if (page.isError) {
@@ -174,7 +176,25 @@ export function BlogPostPage() {
   const { slug } = useParams()
   const values = useContentValues()
   const post = useQuery({ queryKey: ['blog', 'post', slug], queryFn: () => contentApi.post(slug).then((envelope) => envelope.data) })
-  useDocumentTitle(post.data?.title)
+  useSeo(
+    post.data
+      ? {
+          title: post.data.title,
+          description: post.data.seoDescription || post.data.excerpt || post.data.body,
+          image: post.data.coverImage,
+          type: 'article',
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@type': 'BlogPosting',
+            headline: post.data.title,
+            datePublished: post.data.publishedAt,
+            dateModified: post.data.updatedAt,
+            author: { '@type': 'Person', name: post.data.authorName || 'Watch Strap Co.' },
+            ...(post.data.coverImage ? { image: [post.data.coverImage] } : {}),
+          },
+        }
+      : {}
+  )
 
   if (post.isError && post.error.status === 404) return <NotFoundPage />
   if (post.isError) {
@@ -236,10 +256,24 @@ export function BlogPostPage() {
 /* ---------- /faq ---------- */
 
 export function FaqPage() {
-  useDocumentTitle('FAQ')
   const values = useContentValues()
   const [search, setSearch] = useState('')
   const faqs = useQuery({ queryKey: ['faqs'], queryFn: () => contentApi.faqs().then((envelope) => envelope.data) })
+  useSeo({
+    title: 'FAQ',
+    description: 'Answers about fit, lug widths, delivery, returns and caring for your strap.',
+    jsonLd: faqs.data?.length
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: faqs.data.slice(0, 30).map((faq) => ({
+            '@type': 'Question',
+            name: faq.question,
+            acceptedAnswer: { '@type': 'Answer', text: toDescription(fillPlaceholders(faq.answer, values)) },
+          })),
+        }
+      : null,
+  })
 
   const groups = useMemo(() => {
     const term = search.trim().toLowerCase()

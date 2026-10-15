@@ -8,7 +8,7 @@ import Pagination from '../../components/common/Pagination'
 import { Button, EmptyState, ErrorState } from '../../components/common/ui'
 import { ProductGrid } from '../../components/product/ProductCard'
 import { useColors, useLugWidths, useMaterials, useStrapSearch, useWatchBrands } from '../../hooks/queries'
-import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { useSeo } from '../../hooks/useSeo'
 import { readFilters, updateFilters } from '../../utils/filters'
 
 const KEYS = ['brand', 'series', 'model', 'size', 'lugWidth', 'material', 'color', 'inStock', 'sort', 'page', 'by']
@@ -127,7 +127,7 @@ function ResultsHeading({ resolved, total }) {
 }
 
 export default function FindMyStrapPage() {
-  useDocumentTitle('Find my strap')
+  useSeo({ title: 'Find my strap', description: 'Pick your watch and see only the straps that fit it: by brand and model, or by lug width.' })
 
   const [searchParams, setSearchParams] = useSearchParams()
   const filters = readFilters(searchParams, KEYS)

@@ -7,7 +7,7 @@ import Icon from '../../components/common/Icon'
 import { Button } from '../../components/common/ui'
 import FormField from '../../components/common/FormField'
 import { useLugWidths } from '../../hooks/queries'
-import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { useSeo } from '../../hooks/useSeo'
 import {
   CARD_SHORT_SIDE_MM,
   DEFAULT_PX_PER_MM,
@@ -253,7 +253,7 @@ function Step({ number, title, children }) {
 }
 
 export default function LugWidthGuidePage() {
-  useDocumentTitle('Lug width guide')
+  useSeo({ title: 'Lug width guide', description: 'Measure the gap between your watch lugs and find your strap size, with a ruler on your screen and advice for in-between sizes.' })
   const [searchParams] = useSearchParams()
   const { data } = useLugWidths()
   const widths = (data ?? []).filter((width) => width.value).sort((a, b) => a.value - b.value)
