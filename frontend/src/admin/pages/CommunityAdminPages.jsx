@@ -11,9 +11,10 @@ import { accountContact, formatPhone } from '../../utils/format'
 import { formatDateTime } from '../../utils/orders'
 import DataTable from '../components/DataTable'
 import DownloadCsvButton from '../components/DownloadCsvButton'
-import { FilterSelect, SearchInput, SelectField, TextAreaField } from '../components/fields'
-import { ConfirmDialog } from '../components/Modal'
+import { FilterSelect, SearchInput, SelectField, TextAreaField, TextField } from '../components/fields'
+import { ConfirmDialog, Modal } from '../components/Modal'
 import PageHeader, { Panel } from '../components/PageHeader'
+import { BodyEditor } from './ContentAdminPages'
 import { useListParams } from '../hooks/useListParams'
 import { thumbnail } from '../../utils/images'
 
@@ -503,6 +504,192 @@ export function SupportRequestAdminPage() {
 
 /* ------------------------------------------------------------- Newsletter */
 
+const NEWSLETTER_STATUS = {
+  draft: { label: 'Draft', tone: 'muted' },
+  sending: { label: 'Sending…', tone: 'info' },
+  sent: { label: 'Sent', tone: 'new' },
+}
+
+/** Write a newsletter, try it on your own inbox, then send it to every subscriber once. */
+function NewsletterEditor({ newsletter, subscribers, onClose, onChanged }) {
+  const toast = useToast()
+  const [values, setValues] = useState({ subject: newsletter?.subject ?? '', body: newsletter?.body ?? '' })
+  const [savedId, setSavedId] = useState(newsletter?._id ?? null)
+  const [errors, setErrors] = useState({})
+  const [formError, setFormError] = useState('')
+  const [busy, setBusy] = useState(null) // 'save' | 'test' | 'send'
+  const [confirming, setConfirming] = useState(false)
+  const readOnly = newsletter && newsletter.status !== 'draft'
+
+  /** Saves the draft first, so a test or a send always uses what is on screen. */
+  const save = async () => {
+    const payload = { subject: values.subject.trim(), body: values.body }
+    const { data } = savedId ? await adminNewsletterApi.updateCampaign(savedId, payload) : await adminNewsletterApi.createCampaign(payload)
+    setSavedId(data._id)
+    onChanged()
+    return data._id
+  }
+
+  const run = async (kind, action) => {
+    setBusy(kind)
+    setErrors({})
+    setFormError('')
+    try {
+      await action()
+    } catch (err) {
+      setErrors(err.fieldErrors || {})
+      if (!Object.keys(err.fieldErrors || {}).length) setFormError(err.message)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {formError ? (
+        <p role="alert" className="rounded-lg bg-sale/10 px-4 py-3 text-sm text-sale">
+          {formError}
+        </p>
+      ) : null}
+      <TextField
+        id="newsletter-subject"
+        label="Subject"
+        maxLength={120}
+        value={values.subject}
+        onChange={(event) => setValues({ ...values, subject: event.target.value })}
+        error={errors.subject}
+        disabled={readOnly}
+      />
+      {readOnly ? (
+        <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-paper p-4 text-sm">{values.body}</pre>
+      ) : (
+        <BodyEditor
+          id="newsletter-body"
+          label="Newsletter"
+          value={values.body}
+          onChange={(body) => setValues({ ...values, body })}
+          error={errors.body}
+          maxLength={20000}
+          rows={12}
+        />
+      )}
+      {readOnly ? (
+        <p className="text-sm text-ink-soft">
+          {newsletter.status === 'sent'
+            ? `Sent ${formatDateTime(newsletter.sentAt)} to ${newsletter.sentCount} of ${newsletter.recipientCount} subscribers${newsletter.failedCount ? ` (${newsletter.failedCount} failed)` : ''}.`
+            : `Sending to ${newsletter.recipientCount} subscribers…`}
+        </p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            loading={busy === 'save'}
+            onClick={() =>
+              run('save', async () => {
+                await save()
+                toast.show('Draft saved')
+              })
+            }
+          >
+            Save draft
+          </Button>
+          <Button
+            variant="outline"
+            loading={busy === 'test'}
+            onClick={() =>
+              run('test', async () => {
+                const id = await save()
+                const { message } = await adminNewsletterApi.testCampaign(id)
+                toast.show(message)
+              })
+            }
+          >
+            Send me a test
+          </Button>
+          <Button variant="accent" disabled={!subscribers || Boolean(busy)} onClick={() => setConfirming(true)}>
+            Send to {subscribers ?? 0} subscribers
+          </Button>
+          <Button variant="outline" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      )}
+      <ConfirmDialog
+        open={confirming}
+        title={`Send to ${subscribers} subscribers?`}
+        message="Every subscriber gets it now, with their own unsubscribe link. A newsletter can be sent only once."
+        confirmLabel="Send now"
+        onClose={() => setConfirming(false)}
+        onConfirm={() =>
+          run('send', async () => {
+            const id = await save()
+            const { message } = await adminNewsletterApi.sendCampaign(id)
+            toast.show(message)
+            onChanged()
+            onClose()
+          })
+        }
+      />
+    </div>
+  )
+}
+
+function NewslettersPanel() {
+  const queryClient = useQueryClient()
+  const campaigns = useQuery({ queryKey: ['admin', 'newsletters'], queryFn: () => adminNewsletterApi.campaigns() })
+  const [open, setOpen] = useState(null) // { newsletter? }
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['admin', 'newsletters'] })
+  const subscribers = campaigns.data?.meta?.subscribers
+  const items = campaigns.data?.data ?? []
+
+  return (
+    <Panel
+      title="Newsletters"
+      actions={
+        <Button size="sm" onClick={() => setOpen({})}>
+          New newsletter
+        </Button>
+      }
+    >
+      {campaigns.isError ? (
+        <ErrorState error={campaigns.error} onRetry={campaigns.refetch} />
+      ) : campaigns.isLoading ? (
+        <Skeleton className="h-16 w-full" />
+      ) : items.length ? (
+        <ul className="divide-y divide-line">
+          {items.map((item) => (
+            <li key={item._id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+              <div className="min-w-0">
+                <button type="button" onClick={() => setOpen({ newsletter: item })} className="text-left font-medium hover:underline">
+                  {item.subject}
+                </button>
+                <p className="text-xs text-muted">
+                  {item.status === 'sent'
+                    ? `Sent ${formatDateTime(item.sentAt)} · ${item.sentCount} of ${item.recipientCount}`
+                    : `Created ${formatDateTime(item.createdAt)}`}
+                </p>
+              </div>
+              <Badge tone={NEWSLETTER_STATUS[item.status].tone}>{NEWSLETTER_STATUS[item.status].label}</Badge>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-ink-soft">No newsletters yet. Write one, send yourself a test, then send it to your subscribers.</p>
+      )}
+      <Modal open={Boolean(open)} size="lg" title={open?.newsletter ? open.newsletter.subject : 'New newsletter'} onClose={() => setOpen(null)}>
+        {open ? (
+          <NewsletterEditor
+            key={open.newsletter?._id ?? 'new'}
+            newsletter={open.newsletter}
+            subscribers={subscribers}
+            onClose={() => setOpen(null)}
+            onChanged={refresh}
+          />
+        ) : null}
+      </Modal>
+    </Panel>
+  )
+}
+
 export function SubscribersPage() {
   useDocumentTitle('Newsletter · Admin')
   const queryClient = useQueryClient()
@@ -564,8 +751,11 @@ export function SubscribersPage() {
       <PageHeader
         title="Newsletter"
         actions={<DownloadCsvButton kind="subscribers" params={{ status: params.status }} />}
-        description={`${subscribed === undefined ? '…' : subscribed} subscribed. Sign-ups come from the homepage and the footer; every email must carry its unsubscribe link (emails are not sent yet).`}
+        description={`${subscribed === undefined ? '…' : subscribed} subscribed. Sign-ups come from the homepage and the footer; each newsletter email carries the reader's own unsubscribe link.`}
       />
+      <div className="mb-6">
+        <NewslettersPanel />
+      </div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <SearchInput
           value={params.search}

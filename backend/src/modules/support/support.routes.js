@@ -1,5 +1,5 @@
 const express = require("express");
-const { body, query } = require("express-validator");
+const { body, param, query } = require("express-validator");
 
 const supportService = require("./support.service");
 const validate = require("../../middleware/validate");
@@ -75,6 +75,24 @@ router.get("/mine/:id", authenticate, validate([idParam()]), async (req, res) =>
 // POST /api/support/mine/:id/replies — { message }
 router.post("/mine/:id/replies", authenticate, validate([idParam(), messageRule()]), async (req, res) => {
   const data = await supportService.replyAsCustomer(req.user.userId, req.params.id, req.body);
+  sendSuccess(res, { status: 201, message: "Message sent", data });
+});
+
+// A guest's request through the private link from the contact form and the emails.
+const keyRules = [
+  param("number").matches(/^SR-\d{6}-\d{4,}$/i).withMessage("Unknown request"),
+  query("key").optional().isString().isLength({ max: 64 }),
+  body("key").optional().isString().isLength({ max: 64 }),
+];
+
+// GET /api/support/requests/:number?key= — the conversation
+router.get("/requests/:number", validate(keyRules), async (req, res) => {
+  sendSuccess(res, { message: "Your request", data: await supportService.getByKey(req.params.number, req.query.key) });
+});
+
+// POST /api/support/requests/:number/replies — { key, message }
+router.post("/requests/:number/replies", formLimiter, validate([...keyRules, messageRule()]), async (req, res) => {
+  const data = await supportService.replyByKey(req.params.number, req.body.key, req.body);
   sendSuccess(res, { status: 201, message: "Message sent", data });
 });
 

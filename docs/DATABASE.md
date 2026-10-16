@@ -897,6 +897,24 @@ A message from the contact form and its conversation (`modules/support`).
 | `messages` | Array | `{ from: "customer" \| "staff", authorId, body (up to 3,000), createdAt }`. |
 | `lastMessageAt`, `lastMessageFrom` | Date, String | For sorting the inbox and "Needs a reply". |
 
+A guest follows their request with a private link whose key is an HMAC of the request id with `JWT_SECRET` (nothing stored).
+
+## Newsletter
+
+A newsletter email (`models/Newsletter.js`).
+
+| Field | Type | Notes |
+|---|---|---|
+| `subject` | String | Required, 3 to 120. |
+| `body` | String | Required, up to 20,000, light text format. |
+| `status` | String | `draft` (default), `sending`, `sent`. |
+| `recipientCount`, `sentCount`, `failedCount` | Number | Subscribers when sending started, and the outcome. |
+| `lastError` | String | The last failure, for the admin. |
+| `sendingAt`, `sentAt` | Date | |
+| `createdBy`, `sentBy` | ObjectId → User | |
+
+**Index:** `{ createdAt: -1 }`.
+
 **Indexes:** `{ requestNumber: 1 }` unique; `{ status: 1, lastMessageAt: -1 }` (inbox); `{ userId: 1, lastMessageAt: -1 }` (My requests).
 
 ---

@@ -204,7 +204,7 @@ export function VerifyEmailPage() {
   useDocumentTitle('Confirm your email')
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token') || ''
-  const { user, setUser } = useAuth()
+  const { user, setUser, setClaimedOrders } = useAuth()
   const [state, setState] = useState({ status: 'idle', message: '' })
 
   if (!token) return <Navigate to="/account" replace />
@@ -213,8 +213,15 @@ export function VerifyEmailPage() {
     setState({ status: 'sending', message: '' })
     try {
       const response = await authApi.verifyEmail(token)
-      if (user && user._id === response.data.user._id) setUser(response.data.user)
-      setState({ status: 'done', message: response.message })
+      if (user && user._id === response.data.user._id) {
+        setUser(response.data.user)
+        setClaimedOrders(response.data.claimedOrders ?? 0)
+      }
+      const moved = response.data.claimedOrders
+      setState({
+        status: 'done',
+        message: moved ? `${response.message} Your ${moved === 1 ? 'guest order is' : `${moved} guest orders are`} now in your account.` : response.message,
+      })
     } catch (err) {
       setState({ status: 'error', message: err.message })
     }

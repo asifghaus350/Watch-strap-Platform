@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../../api/client'
-import { cartApi, orderApi, paymentApi } from '../../api/endpoints'
+import { authApi, cartApi, orderApi, paymentApi } from '../../api/endpoints'
+import ClaimedOrdersNotice from '../../components/account/ClaimedOrdersNotice'
+import { LoginPage } from './AuthPages'
 import { envelope, renderWithProviders } from '../../test/render'
 import { guestOrderHeaders, readGuestOrders, rememberGuestOrder } from '../../utils/guestOrders'
 import CartPage from './CartPage'
@@ -12,7 +14,7 @@ import MockPaymentPage from './MockPaymentPage'
 import { GuestOrderPage, TrackOrderPage } from './TrackOrderPages'
 
 vi.mock('../../api/endpoints', () => ({
-  authApi: { profile: vi.fn(), logout: vi.fn() },
+  authApi: { profile: vi.fn(), logout: vi.fn(), login: vi.fn() },
   cartApi: { get: vi.fn(), preview: vi.fn(), merge: vi.fn() },
   addressApi: { list: vi.fn() },
   orderApi: { quote: vi.fn(), guestQuote: vi.fn(), placeGuest: vi.fn(), track: vi.fn(), get: vi.fn(), cancel: vi.fn() },
@@ -203,5 +205,30 @@ describe('track order (D44)', () => {
     rememberGuestOrder({ id: 'o9', orderNumber: 'WS-261015-0042', token: 'guest-jwt' })
     renderWithProviders(<TrackOrderPage />, { url: '/track-order', path: '/track-order' })
     expect(screen.getByLabelText('Order number')).toHaveValue('WS-261015-0042')
+  })
+})
+
+describe('guest orders in the account (D44)', () => {
+  it('says so when signing in moved guest orders into the account', async () => {
+    const user = userEvent.setup()
+    cartApi.merge.mockReturnValue(envelope(priced))
+    authApi.login.mockReturnValue(
+      envelope({ token: 'jwt', claimedOrders: 2, user: { _id: 'u1', name: 'Meera Iyer', email: 'meera@example.com', role: 'customer' } })
+    )
+    renderWithProviders(
+      <>
+        <ClaimedOrdersNotice />
+        <LoginPage />
+      </>,
+      { url: '/login' }
+    )
+
+    await user.type(screen.getByLabelText('Email', { exact: true }), 'meera@example.com')
+    await user.type(screen.getByLabelText('Password', { exact: true }), 'Password123')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByText(/We added 2 orders you placed as a guest/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByText(/We added 2 orders/)).not.toBeInTheDocument()
   })
 })

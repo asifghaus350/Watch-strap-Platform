@@ -61,6 +61,9 @@ export const supportApi = {
   mine: () => request({ url: '/support/mine' }),
   get: (id) => request({ url: `/support/mine/${id}` }),
   reply: (id, message) => request({ method: 'post', url: `/support/mine/${id}/replies`, data: { message } }),
+  /** A guest's request through the private link from the contact form and emails. */
+  byKey: (number, key) => request({ url: `/support/requests/${number}`, params: { key } }),
+  replyByKey: (number, key, message) => request({ method: 'post', url: `/support/requests/${number}/replies`, data: { key, message } }),
 }
 
 export const catalogApi = {
@@ -364,6 +367,13 @@ export const adminSupportApi = {
 export const adminNewsletterApi = {
   list: (params) => request({ url: '/newsletter/subscribers', params: cleanParams(params) }),
   setStatus: (id, status) => request({ method: 'patch', url: `/newsletter/subscribers/${id}/status`, data: { status } }),
+  /** Newsletters to the subscribers: drafts, a test to the admin, then one send. */
+  campaigns: () => request({ url: '/newsletters' }),
+  createCampaign: (body) => request({ method: 'post', url: '/newsletters', data: body }),
+  updateCampaign: (id, body) => request({ method: 'put', url: `/newsletters/${id}`, data: body }),
+  deleteCampaign: (id) => request({ method: 'delete', url: `/newsletters/${id}` }),
+  testCampaign: (id) => request({ method: 'post', url: `/newsletters/${id}/test`, data: {} }),
+  sendCampaign: (id) => request({ method: 'post', url: `/newsletters/${id}/send` }),
 }
 
 export const addressApi = {

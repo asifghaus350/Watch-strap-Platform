@@ -57,10 +57,14 @@ export function AuthProvider({ children }) {
     }
   }, [clearSession])
 
-  const startSession = useCallback(({ user: nextUser, token }) => {
+  // Guest orders the server just moved into this account (D44), for a notice.
+  const [claimedOrders, setClaimedOrders] = useState(0)
+
+  const startSession = useCallback(({ user: nextUser, token, claimedOrders: moved = 0 }) => {
     tokenStorage.set(token)
     setUser(nextUser)
     setStatus('authenticated')
+    setClaimedOrders(moved)
   }, [])
 
   const login = useCallback(
@@ -138,8 +142,10 @@ export function AuthProvider({ children }) {
       setUser,
       // After a password change: the new token replaces the old one.
       startSession,
+      claimedOrders,
+      setClaimedOrders,
     }),
-    [user, status, login, register, verifyOtp, signInWithGoogle, logout, logoutEverywhere, startSession]
+    [user, status, login, register, verifyOtp, signInWithGoogle, logout, logoutEverywhere, startSession, claimedOrders]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

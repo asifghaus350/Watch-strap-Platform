@@ -70,4 +70,44 @@ const orderUpdateEmail = ({ storeName, event, orderNumber, name, lines, url }) =
   };
 };
 
-module.exports = { passwordResetEmail, verifyEmailEmail, backInStockEmail, orderUpdateEmail };
+/** "We have your message" after the contact form, with the link to follow it. */
+const supportReceivedEmail = ({ storeName, name, requestNumber, subject, url }) => {
+  const lines = [`Hi ${name},`, `Thank you for writing to ${storeName}. Your request ${requestNumber} ("${subject}") has reached our team, and we usually answer within one working day.`];
+  const footer = "Keep this email: the link shows our replies and lets you write back.";
+  return {
+    subject: `We have your message (${requestNumber}) · ${storeName}`,
+    text: `${lines.join("\n\n")}\n\nFollow your request: ${url}\n\n${footer}`,
+    html: layout({ storeName, heading: "We have your message", lines, button: "Follow your request", url, footer }),
+  };
+};
+
+/** A staff reply to a support request, with the reply itself and the link to answer. */
+const supportReplyEmail = ({ storeName, name, requestNumber, reply, url }) => {
+  const excerpt = reply.length > 600 ? `${reply.slice(0, 600).trimEnd()}…` : reply;
+  const lines = [`Hi ${name},`, `Our team replied to your request ${requestNumber}:`, excerpt];
+  const footer = "Please answer through the link rather than by replying to this email.";
+  return {
+    subject: `New reply to your request ${requestNumber} · ${storeName}`,
+    text: `${lines.join("\n\n")}\n\nRead and answer: ${url}\n\n${footer}`,
+    html: layout({ storeName, heading: "We replied to your request", lines, button: "Read and answer", url, footer }),
+  };
+};
+
+/**
+ * A newsletter: the admin's text (already turned into safe HTML and plain
+ * text by utils/lightFormat.js) and the reader's own unsubscribe link.
+ */
+const newsletterEmail = ({ storeName, subject, html, text, unsubscribeUrl }) => ({
+  subject,
+  text: `${text}\n\n--\n${storeName}\nUnsubscribe: ${unsubscribeUrl}`,
+  html: `<!doctype html>
+<html><body style="margin:0;background:#f7f4ef;font-family:Arial,Helvetica,sans-serif;color:#1d1b18">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;padding:32px">
+<tr><td style="font-family:Georgia,serif;font-size:20px;padding-bottom:20px">${escape(storeName)}</td></tr>
+<tr><td>${html}</td></tr>
+<tr><td style="font-size:12px;line-height:18px;color:#6e665b;padding-top:16px;border-top:1px solid #e2d9ca">You get this email because you subscribed to ${escape(storeName)} news. <a href="${escape(unsubscribeUrl)}" style="color:#6e665b">Unsubscribe</a></td></tr>
+</table></td></tr></table></body></html>`,
+});
+
+module.exports = { passwordResetEmail, verifyEmailEmail, backInStockEmail, orderUpdateEmail, supportReceivedEmail, supportReplyEmail, newsletterEmail };

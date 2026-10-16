@@ -3,6 +3,7 @@ const User = require("../../models/User");
 const AppError = require("../../errors/AppError");
 const { generateToken } = require("../../utils/jwt");
 const { sendVerificationQuietly } = require("./emailLinks.service");
+const { claimGuestOrdersQuietly } = require("../orders/guestClaim.service");
 
 const issueSession = (user) => ({
   user: user.toJSON(),
@@ -70,7 +71,9 @@ const loginUser = async ({ email, password }) => {
   user.lastLoginAt = new Date();
   await user.save();
 
-  return issueSession(user);
+  // Guest orders placed with this (verified) email move into the account.
+  const claimedOrders = await claimGuestOrdersQuietly(user);
+  return { ...issueSession(user), claimedOrders };
 };
 
 const getProfile = async (userId) => {

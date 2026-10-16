@@ -39,7 +39,8 @@ function StatusBadge({ status }) {
 }
 
 /** A text area with a Write / Preview switch that shows the storefront rendering. */
-function BodyEditor({ id, label, value, onChange, error, rows = 14, maxLength }) {
+/** Text with light formatting, a preview tab and "Insert image" (also used for newsletters). */
+export function BodyEditor({ id, label, value, onChange, error, rows = 14, maxLength }) {
   const [tab, setTab] = useState('write')
   const { freeShippingThreshold, shippingFee } = useSettings()
   const textarea = useRef(null)

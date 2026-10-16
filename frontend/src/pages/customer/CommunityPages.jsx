@@ -412,10 +412,13 @@ export function ContactPage() {
             <p className="mt-2 text-sm text-ink-soft">
               {isAuthenticated
                 ? 'You can follow the conversation and write again from My requests.'
-                : 'We will reply to the email or mobile number you left.'}
+                : sent.followPath
+                  ? 'Read our replies and write back on your request page. If you left an email, we have sent you its link too.'
+                  : 'We will reply to the email or mobile number you left.'}
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               {isAuthenticated ? <Button to={`/account/support/${sent._id}`}>See my request</Button> : null}
+              {!isAuthenticated && sent.followPath ? <Button to={sent.followPath}>Follow my request</Button> : null}
               <Button
                 variant="outline"
                 onClick={() => {

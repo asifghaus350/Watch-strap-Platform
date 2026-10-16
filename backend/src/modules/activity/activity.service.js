@@ -37,6 +37,7 @@ const RESOURCES = {
   "/api/gallery": { type: "galleryPhoto", noun: "gallery photo", routes: ["/:id/status"] },
   "/api/support": { type: "supportRequest", noun: "support request", routes: ["/:id/replies", "/:id/status"] },
   "/api/newsletter": { type: "subscriber", noun: "subscriber", routes: ["/subscribers/:id/status"] },
+  "/api/newsletters": { type: "newsletter", noun: "newsletter", routes: ["/", "/:id", "/:id/send"], hardDelete: true },
   "/api/users": { type: "user", noun: "account" },
   "/api/settings": { type: "settings", noun: "store settings" },
   "/api/uploads": { type: "upload", noun: "images", routes: ["/"] },
@@ -58,7 +59,7 @@ const REVIEW_VERBS = { approved: "Published", rejected: "Rejected", hidden: "Hid
 const recordOf = (data) => {
   const record = data?.user ?? data;
   if (!record || typeof record !== "object" || Array.isArray(record)) return { id: null, label: "" };
-  const label = record.orderNumber ?? record.sku ?? record.code ?? record.email ?? record.name ?? record.label ?? record.title ?? record.question ?? "";
+  const label = record.orderNumber ?? record.sku ?? record.code ?? record.email ?? record.name ?? record.label ?? record.title ?? record.question ?? record.subject ?? "";
   return { id: record._id ?? null, label: String(label) };
 };
 
@@ -112,6 +113,9 @@ const describe = async (seen) => {
     action = `subscriber.${sent.status}`;
     summary = `${sent.status === "unsubscribed" ? "Unsubscribed" : "Subscribed again"} ${seen.data?.email ?? "a subscriber"}`;
     details = { status: sent.status };
+  } else if (type === "newsletter" && seen.routePath === "/:id/send") {
+    action = "newsletter.send";
+    summary = `Sent newsletter "${label}" to ${seen.data?.recipientCount ?? 0} subscribers`;
   } else if (type === "inventory") {
     const variant = seen.data?.variantId ? await ProductVariant.findById(seen.data.variantId).select("sku").lean() : null;
     action = "inventory.adjust";

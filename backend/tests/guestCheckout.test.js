@@ -3,6 +3,8 @@ const { seedShop, coupon, shopper, admin, stockOf } = require("./shopFixtures");
 const Order = require("../src/models/Order");
 const User = require("../src/models/User");
 const Promotion = require("../src/models/Promotion");
+const Payment = require("../src/models/Payment");
+const mailer = require("../src/modules/email/mailer");
 const { settleOrderUpdates } = require("../src/modules/notifications/orderUpdates.service");
 
 beforeAll(db.connectReplSet);
@@ -215,4 +217,48 @@ describe("track order (D44)", () => {
 it("an account token still opens the rest of the store", async () => {
   const { token } = await createUser();
   expect((await api().get("/api/addresses").set(bearer(token))).status).toBe(200);
+});
+
+describe("guest orders move into the account (D44)", () => {
+  const placeAsGuest = async (email = "meera@example.com") => {
+    const { tan } = await seedShop();
+    return (await guestOrder({ items: [{ variantId: tan._id, quantity: 1 }], email })).body.data;
+  };
+
+  it("moves them at sign-in once the account's email is verified", async () => {
+    const { order, guestToken } = await placeAsGuest();
+    const guestUserId = (await Order.findById(order._id)).userId;
+    const { user } = await createUser({ email: "Meera@Example.com", emailVerifiedAt: new Date() });
+
+    const login = await api().post("/api/auth/login").send({ email: "meera@example.com", password: "Password123" });
+    expect(login.body.data.claimedOrders).toBe(1);
+
+    const mine = await api().get("/api/orders").set(bearer(login.body.data.token));
+    expect(mine.body.data.map((item) => item.orderNumber)).toEqual([order.orderNumber]);
+    const moved = await Order.findById(order._id).lean();
+    expect(moved).toMatchObject({ userId: user._id, guestEmail: null });
+    expect(String(moved.statusHistory[0].by)).toBe(String(user._id));
+    expect(String((await Payment.findOne({ orderId: order._id })).userId)).toBe(String(user._id));
+    // The guest user is gone, and with it the old order link.
+    expect(await User.exists({ _id: guestUserId })).toBeNull();
+    expect((await api().get(`/api/orders/${order._id}`).set(bearer(guestToken))).status).toBe(401);
+    // Signing in again moves nothing more.
+    expect((await api().post("/api/auth/login").send({ email: "meera@example.com", password: "Password123" })).body.data.claimedOrders).toBe(0);
+  });
+
+  it("leaves them alone for an account whose email is not verified, then moves them when it is", async () => {
+    const { order } = await placeAsGuest();
+    mailer.outbox.length = 0;
+    const register = await api().post("/api/auth/register").send({ name: "Meera Iyer", email: "meera@example.com", password: "Password123" });
+    expect(register.status).toBe(201);
+
+    const login = await api().post("/api/auth/login").send({ email: "meera@example.com", password: "Password123" });
+    expect(login.body.data.claimedOrders).toBe(0);
+    expect((await Order.findById(order._id)).guestEmail).toBe("meera@example.com");
+
+    const link = mailer.outbox.find((email) => email.subject.startsWith("Confirm your email")).text.match(/token=([a-f0-9]{64})/)[1];
+    const verified = await api().post("/api/auth/verify-email").send({ token: link });
+    expect(verified.body.data.claimedOrders).toBe(1);
+    expect((await Order.findById(order._id)).guestEmail).toBeNull();
+  });
 });

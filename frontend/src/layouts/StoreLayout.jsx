@@ -1,6 +1,7 @@
 import { Suspense, useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 
+import ClaimedOrdersNotice from '../components/account/ClaimedOrdersNotice'
 import Footer from '../components/layout/Footer'
 import CompareBar from '../components/product/CompareBar'
 import Header from '../components/layout/Header'
@@ -30,6 +31,7 @@ export default function StoreLayout() {
       <ScrollToTop />
       <Header />
       <OfflineBanner />
+      <ClaimedOrdersNotice />
       <main id="main" className="flex-1">
         <Suspense fallback={<PageLoading />}>
           <Outlet />

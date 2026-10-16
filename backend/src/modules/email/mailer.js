@@ -37,17 +37,17 @@ const appUrl = (path = "/") => {
 };
 
 /**
- * @param {{ to: string, subject: string, text: string, html?: string }} email
+ * @param {{ to: string, subject: string, text: string, html?: string, headers?: object }} email
  * @returns {Promise<{ sent: boolean }>} sent is false when the email was only kept locally
  */
-const sendEmail = async ({ to, subject, text, html }) => {
+const sendEmail = async ({ to, subject, text, html, headers }) => {
   if (process.env.SMTP_URL) {
-    await getTransport().sendMail({ from: process.env.EMAIL_FROM || "Watch Strap Co. <no-reply@watchstrap.local>", to, subject, text, html });
+    await getTransport().sendMail({ from: process.env.EMAIL_FROM || "Watch Strap Co. <no-reply@watchstrap.local>", to, subject, text, html, headers });
     return { sent: true };
   }
 
   if (isDevelopment()) {
-    outbox.push({ to, subject, text, html, at: new Date() });
+    outbox.push({ to, subject, text, html, headers, at: new Date() });
     if (outbox.length > 20) outbox.shift();
     if (process.env.NODE_ENV === "development") {
       console.log(`[email] To ${to}: ${subject}\n${text}\n(development only, no email sent)`);

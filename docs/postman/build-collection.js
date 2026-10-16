@@ -45,6 +45,9 @@ const VARIABLES = [
   ["guestOrderNumber", ""],
   ["guestToken", ""],
   ["supportToken", ""],
+  ["guestRequestNumber", ""],
+  ["guestRequestKey", ""],
+  ["newsletterId", ""],
   ["paymentId", ""],
   ["providerOrderId", ""],
   ["couponId", ""],
@@ -1095,7 +1098,22 @@ const collection = {
       request("Contact form (guest)", "POST", "/api/support", {
         auth: "none",
         body: { name: "Kavya Menon", email: "kavya@example.com", topic: "product", subject: "Do you make 19mm straps?", message: "I have an older watch with 19mm lugs." },
-        description: "A guest must leave an email or a mobile number. Returns the request number (SR-YYMMDD-NNNN).",
+        tests: [
+          save("guestRequestNumber", "pm.response.json().data.requestNumber"),
+          save("guestRequestKey", "pm.response.json().data.followPath.split('key=')[1]"),
+        ],
+        description:
+          "A guest must leave an email or a mobile number. Returns the request number (SR-YYMMDD-NNNN) and followPath, the guest's private link to the conversation (also emailed).",
+      }),
+      request("Guest: open my request", "GET", "/api/support/requests/{{guestRequestNumber}}", {
+        auth: "none",
+        query: [["key", "{{guestRequestKey}}"]],
+        description: "The key comes from the private link. A wrong key is the same 404 as an unknown number.",
+      }),
+      request("Guest: write again", "POST", "/api/support/requests/{{guestRequestNumber}}/replies", {
+        auth: "none",
+        body: { key: "{{guestRequestKey}}", message: "Also, do you have them in brown?" },
+        statusTest: statusIs(201),
       }),
       request("Contact form (customer)", "POST", "/api/support", {
         auth: "customer",
@@ -1131,6 +1149,20 @@ const collection = {
       }),
       request("Unsubscribe a subscriber (admin)", "PATCH", "/api/newsletter/subscribers/{{subscriberId}}/status", { body: { status: "unsubscribed" } }),
       request("Subscribe again (admin)", "PATCH", "/api/newsletter/subscribers/{{subscriberId}}/status", { body: { status: "subscribed" } }),
+      request("Newsletter draft (admin)", "POST", "/api/newsletters", {
+        body: { subject: "New straps for the festive season", body: "## Festive edit\n\nFree delivery over {freeShipping}. [See the straps](/shop)" },
+        tests: [save("newsletterId", "pm.response.json().data._id")],
+        description: "Light text format, like pages. {freeShipping} and {shippingFee} are filled in when sent.",
+      }),
+      request("Newsletters (admin)", "GET", "/api/newsletters", { description: "Newest first; meta.subscribers is how many would get one." }),
+      request("Send me a test (admin)", "POST", "/api/newsletters/{{newsletterId}}/test", {
+        body: {},
+        description: "To the admin's own email unless { email } is given. Subject starts with [Test].",
+      }),
+      request("Send to every subscriber (admin)", "POST", "/api/newsletters/{{newsletterId}}/send", {
+        statusTest: statusIs(200, 400),
+        description: "Once only (409 the second time). The emails go out in the background, each with the reader's own unsubscribe link; status moves to sent.",
+      }),
       request("Unsubscribe link with an unknown token", "POST", "/api/newsletter/unsubscribe", {
         auth: "none",
         body: { token: "000000000000000000000000000000000000000000000000" },

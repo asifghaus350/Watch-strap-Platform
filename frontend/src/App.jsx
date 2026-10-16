@@ -26,6 +26,7 @@ const ProfilePage = page(() => import('./pages/customer/account/ProfilePage'))
 const MyWatchesPage = page(() => import('./pages/customer/account/MyWatchesPage'))
 const MyRequestPage = page(() => import('./pages/customer/account/SupportPages'), 'MyRequestPage')
 const MyRequestsPage = page(() => import('./pages/customer/account/SupportPages'), 'MyRequestsPage')
+const GuestRequestPage = page(() => import('./pages/customer/account/SupportPages'), 'GuestRequestPage')
 const OrderDetailPage = page(() => import('./pages/customer/account/OrderDetailPage'))
 const OrdersPage = page(() => import('./pages/customer/account/OrdersPage'))
 const MyReviewsPage = page(() => import('./pages/customer/account/MyReviewsPage'))
@@ -105,6 +106,7 @@ export default function App() {
         <Route path="checkout/pay/:orderId" element={<MockPaymentPage />} />
         <Route path="order/:id" element={<GuestOrderPage />} />
         <Route path="track-order" element={<TrackOrderPage />} />
+        <Route path="support/requests/:number" element={<GuestRequestPage />} />
 
         <Route element={<ProtectedRoute />}>
           <Route path="account" element={<AccountLayout />}>

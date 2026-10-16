@@ -2417,6 +2417,8 @@ Not recorded: reads, failed requests, and anything a customer does.
 
 Text fields (`body`, FAQ `answer`) use light formatting that the storefront renders without raw HTML: `## ` and `### ` headings, `- ` and `1. ` lists, `**bold**`, `*italic*`, `[text](/path)` links (internal paths, `https://` and `mailto:` only; anything else shows as plain text), and `![caption](image address)` on a line of its own for an image (our `/uploads/` or `http(s)` addresses only; the admin editor's "Insert image" uploads one and adds the line). `{freeShipping}` and `{shippingFee}` are filled in from store settings.
 
+Guest orders (D44) move into an account with the same email once the account has proved that email is theirs (the emailed verification link, a password reset or Google): at that moment and at every sign-in. `POST /auth/login`, `/auth/google`, `/auth/otp/verify`, `/auth/reset-password` and `/auth/verify-email` return `claimedOrders`, how many moved.
+
 Pages and posts have `status`: `draft` (admins only), `published` (live) or `archived` (taken down). `publishedAt` is set the first time something is published and kept after that. Posts also accept `publishedAt`: a future date schedules a published post (readers get 404 until then; the admin list marks it `scheduled: true`).
 
 Search details (C37): pages take `seoDescription` (up to 160) and `shareImage`; posts take `seoDescription`. The storefront puts them in the page's meta description and link-preview (Open Graph) tags, with structured data (JSON-LD) for products, posts and the FAQ.
@@ -2631,6 +2633,33 @@ Suggestions for the search box while typing. Every word must appear, in any orde
 | `lugWidths` | For a query like `20` or `20mm`: `[{ label: "20mm" }]` |
 | `categories` | Up to 3 strap types: `{ _id, name, slug }` |
 | `products` | Up to 5 active straps by name, best sellers first: `{ _id, name, slug, image, fromPrice }` |
+
+---
+
+## Guest support conversations
+
+`POST /support` from a guest (no token) also returns `followPath`: `/support/requests/<number>?key=<key>`, the guest's private page for the request. The key is made from the request id and the server secret (nothing stored; a new `JWT_SECRET` makes old links stop working). Everyone who left an email gets a "We have your message" email with their link (accounts: `/account/support/:id`), and an email with the reply whenever staff answer.
+
+| Route | Access | Notes |
+|---|---|---|
+| `GET /support/requests/:number?key=` | Public | The conversation, as in My requests. A wrong key or an account's request is `404 Request not found` |
+| `POST /support/requests/:number/replies` | Public, form rate limit | `{ key, message }` (10 to 3,000 characters). A resolved request opens again |
+
+---
+
+## Newsletters
+
+**Access:** Admin. Written as drafts, tried on the admin's own inbox, then sent once to every subscriber.
+
+| Route | Notes |
+|---|---|
+| `GET /newsletters` | Newest first: `{ _id, subject, status, recipientCount, sentCount, failedCount, sentAt, createdAt }`; `meta.subscribers` |
+| `POST /newsletters` | `{ subject (3 to 120), body (10 to 20,000) }` in the light text format of pages; a draft |
+| `GET /newsletters/:id` · `PUT /newsletters/:id` · `DELETE /newsletters/:id` | Change or delete drafts only (`400` once sent) |
+| `POST /newsletters/:id/test` | `{ email? }`: to the admin's own email by default; subject starts with `[Test]` |
+| `POST /newsletters/:id/send` | `draft` → `sending` in one step (`409 This newsletter was already sent`), then the emails go out in the background and it becomes `sent` with the counts. `400` without subscribers, `503` without email set up |
+
+Each email has the reader's own unsubscribe link and a `List-Unsubscribe` header; `{freeShipping}` and `{shippingFee}` are filled in from the store settings. A server restart during sending leaves it `sending` with the count so far.
 
 ---
 

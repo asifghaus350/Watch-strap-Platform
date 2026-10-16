@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 
 const User = require("../../models/User");
+const { claimGuestOrdersQuietly } = require("../orders/guestClaim.service");
 const AppError = require("../../errors/AppError");
 const { generateToken } = require("../../utils/jwt");
 
@@ -114,7 +115,9 @@ const signInWithGoogle = async ({ credential }) => {
   user.lastLoginAt = new Date();
   await user.save();
 
-  return { user: user.toJSON(), token: generateToken(user), created };
+  // Google vouches for the email: guest orders placed with it move in (D44).
+  const claimedOrders = await claimGuestOrdersQuietly(user);
+  return { user: user.toJSON(), token: generateToken(user), created, claimedOrders };
 };
 
 module.exports = { isEnabled, clientId, verifyIdToken, signInWithGoogle, resetKeyCache, GOOGLE_CERTS_URL };

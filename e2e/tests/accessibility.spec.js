@@ -61,7 +61,7 @@ test.describe('accessibility (axe)', () => {
 
   test('account and admin screens', async ({ page }) => {
     await signIn(page, 'admin')
-    for (const path of ['/account', '/account/orders', '/admin', '/admin/orders', '/admin/products', '/admin/customers']) {
+    for (const path of ['/account', '/account/orders', '/admin', '/admin/orders', '/admin/products', '/admin/customers', '/admin/newsletter']) {
       await page.goto(path)
       await page.waitForLoadState('networkidle')
       expect(await audit(page), path).toEqual([])

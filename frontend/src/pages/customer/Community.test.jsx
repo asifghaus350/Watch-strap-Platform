@@ -20,7 +20,7 @@ import { DEFAULT_SETTINGS } from '../../config/site'
 import AdminRoute from '../../routes/AdminRoute'
 import ProtectedRoute from '../../routes/ProtectedRoute'
 import { envelope, renderWithProviders } from '../../test/render'
-import { MyRequestPage } from './account/SupportPages'
+import { GuestRequestPage, MyRequestPage } from './account/SupportPages'
 import { ContactPage, GalleryPage, UnsubscribePage } from './CommunityPages'
 
 vi.mock('../../api/endpoints', () => ({
@@ -29,11 +29,19 @@ vi.mock('../../api/endpoints', () => ({
   settingsApi: { get: vi.fn() },
   orderApi: { list: vi.fn() },
   galleryApi: { list: vi.fn(), mine: vi.fn(), myStraps: vi.fn(), upload: vi.fn(), submit: vi.fn(), remove: vi.fn() },
-  supportApi: { create: vi.fn(), mine: vi.fn(), get: vi.fn(), reply: vi.fn() },
+  supportApi: { create: vi.fn(), mine: vi.fn(), get: vi.fn(), reply: vi.fn(), byKey: vi.fn(), replyByKey: vi.fn() },
   newsletterApi: { subscribe: vi.fn(), unsubscribe: vi.fn() },
   adminGalleryApi: { list: vi.fn(), setStatus: vi.fn() },
   adminSupportApi: { list: vi.fn(), get: vi.fn(), reply: vi.fn(), setStatus: vi.fn() },
-  adminNewsletterApi: { list: vi.fn(), setStatus: vi.fn() },
+  adminNewsletterApi: {
+    list: vi.fn(),
+    setStatus: vi.fn(),
+    campaigns: vi.fn(() => Promise.resolve({ success: true, data: [], meta: { subscribers: 0 } })),
+    createCampaign: vi.fn(),
+    updateCampaign: vi.fn(),
+    testCampaign: vi.fn(),
+    sendCampaign: vi.fn(),
+  },
 }))
 
 const ASHA = { _id: 'u1', name: 'Asha Rao', email: 'asha@example.com', role: 'customer' }
@@ -287,5 +295,77 @@ describe('admin community screens', () => {
     await user.click(screen.getByRole('button', { name: 'Unsubscribe reader@example.com' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Unsubscribe' }))
     await waitFor(() => expect(adminNewsletterApi.setStatus).toHaveBeenCalledWith('n1', 'unsubscribed'))
+  })
+
+  it('writes a newsletter, sends a test and then sends it to every subscriber', async () => {
+    const user = userEvent.setup()
+    adminNewsletterApi.list.mockReturnValue(envelope([], { ...page(1), subscribed: 2 }))
+    adminNewsletterApi.campaigns.mockReturnValue(envelope([], { subscribers: 2 }))
+    const saved = { _id: 'c1', subject: 'Diwali straps', body: '## New straps\n\nFor every watch.', status: 'draft' }
+    adminNewsletterApi.createCampaign.mockReturnValue(envelope(saved))
+    adminNewsletterApi.updateCampaign.mockReturnValue(envelope(saved))
+    adminNewsletterApi.testCampaign.mockReturnValue(Promise.resolve({ success: true, message: 'Test sent to admin@watchstrap.local', data: {} }))
+    adminNewsletterApi.sendCampaign.mockReturnValue(
+      Promise.resolve({ success: true, message: 'Sending to 2 subscribers', data: { ...saved, status: 'sending', recipientCount: 2 } })
+    )
+    renderAdmin('/admin/newsletter')
+
+    await user.click(await screen.findByRole('button', { name: 'New newsletter' }))
+    const dialog = screen.getByRole('dialog', { name: 'New newsletter' })
+    await user.type(within(dialog).getByLabelText('Subject'), 'Diwali straps')
+    await user.type(within(dialog).getByRole('textbox', { name: 'Newsletter' }), '## New straps{enter}{enter}For every watch.')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Send me a test' }))
+    expect(await screen.findByText('Test sent to admin@watchstrap.local')).toBeInTheDocument()
+    expect(adminNewsletterApi.createCampaign).toHaveBeenCalledWith({ subject: 'Diwali straps', body: '## New straps\n\nFor every watch.' })
+    expect(adminNewsletterApi.testCampaign).toHaveBeenCalledWith('c1')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Send to 2 subscribers' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Send to 2 subscribers?' })).getByRole('button', { name: 'Send now' }))
+    await waitFor(() => expect(adminNewsletterApi.sendCampaign).toHaveBeenCalledWith('c1'))
+    expect(adminNewsletterApi.updateCampaign).toHaveBeenCalledWith('c1', { subject: 'Diwali straps', body: '## New straps\n\nFor every watch.' })
+    expect(await screen.findByText('Sending to 2 subscribers')).toBeInTheDocument()
+  })
+})
+
+describe('a guest follows their support request', () => {
+  const request = (messages) => ({
+    _id: 'r1',
+    requestNumber: 'SR-261016-0003',
+    topic: 'fit',
+    subject: 'Fit question',
+    status: 'in_progress',
+    order: null,
+    messages,
+  })
+
+  it('reads the reply through the private link and answers', async () => {
+    const user = userEvent.setup()
+    supportApi.byKey.mockReturnValue(
+      envelope(
+        request([
+          { _id: 'm1', from: 'customer', body: 'Does it fit a Seiko 5?', createdAt: '2026-10-16T05:00:00.000Z' },
+          { _id: 'm2', from: 'staff', body: 'Yes, Seiko 5 lugs are 20mm.', createdAt: '2026-10-16T06:00:00.000Z' },
+        ])
+      )
+    )
+    supportApi.replyByKey.mockReturnValue(
+      envelope(request([{ _id: 'm3', from: 'customer', body: 'Thank you, ordering it now!', createdAt: '2026-10-16T07:00:00.000Z' }]))
+    )
+    renderWithProviders(<GuestRequestPage />, { url: '/support/requests/SR-261016-0003?key=abc123', path: '/support/requests/:number' })
+
+    expect(await screen.findByText('Yes, Seiko 5 lugs are 20mm.')).toBeInTheDocument()
+    expect(supportApi.byKey).toHaveBeenCalledWith('SR-261016-0003', 'abc123')
+    await user.type(screen.getByLabelText('Write a reply'), 'Thank you, ordering it now!')
+    await user.click(screen.getByRole('button', { name: 'Send reply' }))
+
+    expect(supportApi.replyByKey).toHaveBeenCalledWith('SR-261016-0003', 'abc123', 'Thank you, ordering it now!')
+    expect(await screen.findByText('Thank you, ordering it now!', { selector: 'p' })).toBeInTheDocument()
+  })
+
+  it('explains a link without its key, or with a wrong one', async () => {
+    supportApi.byKey.mockRejectedValue(new ApiError('Request not found', 404))
+    renderWithProviders(<GuestRequestPage />, { url: '/support/requests/SR-261016-0003?key=wrong', path: '/support/requests/:number' })
+    expect(await screen.findByText('This link does not open a request')).toBeInTheDocument()
   })
 })

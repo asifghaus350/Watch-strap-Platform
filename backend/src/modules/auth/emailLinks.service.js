@@ -2,6 +2,7 @@ const crypto = require("crypto");
 
 const AuthToken = require("../../models/AuthToken");
 const User = require("../../models/User");
+const { claimGuestOrdersQuietly } = require("../orders/guestClaim.service");
 const AppError = require("../../errors/AppError");
 const { generateToken } = require("../../utils/jwt");
 const { appUrl, canSendEmail, isDevelopment, sendEmail } = require("../email/mailer");
@@ -103,7 +104,9 @@ const resetPassword = async ({ token, password }) => {
   user.lastLoginAt = new Date();
   await user.save();
 
-  return { user: user.toJSON(), token: generateToken(user) };
+  // The link proved the email, so guest orders placed with it move in (D44).
+  const claimedOrders = await claimGuestOrdersQuietly(user);
+  return { user: user.toJSON(), token: generateToken(user), claimedOrders };
 };
 
 /* ---------- Email verification ---------- */
@@ -163,7 +166,8 @@ const verifyEmail = async ({ token }) => {
     user.emailVerifiedAt = new Date();
     await user.save();
   }
-  return { user: user.toJSON() };
+  const claimedOrders = await claimGuestOrdersQuietly(user);
+  return { user: user.toJSON(), claimedOrders };
 };
 
 module.exports = { LINKS, forgotPassword, resetPassword, sendVerification, sendVerificationQuietly, resendVerification, verifyEmail };
