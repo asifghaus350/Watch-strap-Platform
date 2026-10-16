@@ -2,7 +2,7 @@ const { db, api, bearer, createUser, createAdmin } = require("./helpers");
 const Subscriber = require("../src/models/Subscriber");
 const Newsletter = require("../src/models/Newsletter");
 const mailer = require("../src/modules/email/mailer");
-const { settleNewsletters } = require("../src/modules/newsletter/campaign.service");
+const { settleNewsletters, resumeNewsletters } = require("../src/modules/newsletter/campaign.service");
 
 beforeAll(db.connect);
 afterEach(async () => {
@@ -69,6 +69,27 @@ describe("newsletters", () => {
 
     expect((await api().delete(`/api/newsletters/${_id}`).set(bearer(token))).status).toBe(200);
     expect(await Newsletter.countDocuments()).toBe(0);
+  });
+
+  it("carries on after a restart from the last subscriber reached, without sending twice", async () => {
+    const [first, second, third] = await Subscriber.create([{ email: "a@example.com" }, { email: "b@example.com" }, { email: "c@example.com" }]);
+    // The server stopped after the first email: status still "sending".
+    const newsletter = await Newsletter.create({
+      subject: "Festive edit",
+      body: "## New straps for the season",
+      status: "sending",
+      sendingAt: new Date(),
+      recipientCount: 3,
+      sentCount: 1,
+      resumeAfter: first._id,
+    });
+
+    expect(await resumeNewsletters()).toBe(1);
+    await settleNewsletters();
+
+    expect(mailer.outbox.map((email) => email.to)).toEqual([second.email, third.email]);
+    expect(await Newsletter.findById(newsletter._id).lean()).toMatchObject({ status: "sent", sentCount: 3, failedCount: 0, resumeAfter: third._id });
+    expect(await resumeNewsletters()).toBe(0);
   });
 
   it("is for admins only", async () => {

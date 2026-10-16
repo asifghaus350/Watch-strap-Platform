@@ -910,6 +910,7 @@ A newsletter email (`models/Newsletter.js`).
 | `status` | String | `draft` (default), `sending`, `sent`. |
 | `recipientCount`, `sentCount`, `failedCount` | Number | Subscribers when sending started, and the outcome. |
 | `lastError` | String | The last failure, for the admin. |
+| `resumeAfter` | ObjectId → Subscriber | The last subscriber handled, saved after every email; a restart carries on after it. |
 | `sendingAt`, `sentAt` | Date | |
 | `createdBy`, `sentBy` | ObjectId → User | |
 

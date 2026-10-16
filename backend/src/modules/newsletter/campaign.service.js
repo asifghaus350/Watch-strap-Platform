@@ -98,32 +98,68 @@ const sendTest = async (id, { email }, adminId) => {
   return { to };
 };
 
-/** Goes through every subscriber, a few at a time, and records the outcome. */
+/**
+ * Goes through the subscribers in id order, from where it stopped last time
+ * (resumeAfter), and saves its place and the counts after every email. Only
+ * people subscribed when sending began get it.
+ */
 const deliver = async (newsletterId) => {
   const newsletter = await Newsletter.findById(newsletterId).lean();
+  if (!newsletter || newsletter.status !== "sending") return;
   const settings = await getSettings();
-  let sent = 0;
-  let failed = 0;
-  let lastError = null;
 
-  const cursor = Subscriber.find({ status: "subscribed" }).select("+unsubscribeToken email").cursor();
+  const filter = { status: "subscribed", subscribedAt: { $lte: newsletter.sendingAt } };
+  if (newsletter.resumeAfter) filter._id = { $gt: newsletter.resumeAfter };
+  const cursor = Subscriber.find(filter).sort({ _id: 1 }).select("+unsubscribeToken email").cursor();
+
   for await (const subscriber of cursor) {
-    if (mongoose.connection.readyState !== 1) break;
+    if (mongoose.connection.readyState !== 1) return;
+    let outcome;
     try {
       await sendEmail({ to: subscriber.email, ...buildEmail(newsletter, settings, subscriber.unsubscribeToken) });
-      sent += 1;
+      outcome = { $inc: { sentCount: 1 } };
     } catch (error) {
-      failed += 1;
-      lastError = String(error.message || error).slice(0, 300);
+      outcome = { $inc: { failedCount: 1 }, $set: { lastError: String(error.message || error).slice(0, 300) } };
     }
-    if ((sent + failed) % 25 === 0) await Newsletter.updateOne({ _id: newsletterId }, { $set: { sentCount: sent, failedCount: failed } });
+    await Newsletter.updateOne({ _id: newsletterId }, { ...outcome, $set: { ...outcome.$set, resumeAfter: subscriber._id } });
   }
 
   if (mongoose.connection.readyState !== 1) return;
-  await Newsletter.updateOne(
-    { _id: newsletterId },
-    { $set: { status: "sent", sentAt: new Date(), sentCount: sent, failedCount: failed, lastError } }
-  );
+  await Newsletter.updateOne({ _id: newsletterId, status: "sending" }, { $set: { status: "sent", sentAt: new Date() } });
+};
+
+/** Runs the delivery in the background, once per newsletter in this process. */
+const running = new Map();
+const startDelivery = (newsletterId) => {
+  const key = String(newsletterId);
+  if (running.has(key)) return running.get(key);
+  const job = new Promise((resolve) => setImmediate(resolve))
+    .then(() => deliver(newsletterId))
+    .catch(async (error) => {
+      console.error(`[newsletter] Sending ${key} stopped: ${error.message}`);
+      if (mongoose.connection.readyState === 1) {
+        await Newsletter.updateOne({ _id: newsletterId }, { $set: { lastError: String(error.message).slice(0, 300) } });
+      }
+    })
+    .finally(() => {
+      running.delete(key);
+      pending.delete(job);
+    });
+  running.set(key, job);
+  pending.add(job);
+  return job;
+};
+
+/**
+ * At server start: newsletters left "sending" by a restart carry on from
+ * their saved place. Returns how many were picked up.
+ */
+const resumeNewsletters = async () => {
+  if (!canSendEmail()) return 0;
+  const stuck = await Newsletter.find({ status: "sending" }).select("_id").lean();
+  stuck.forEach((newsletter) => startDelivery(newsletter._id));
+  if (stuck.length) console.log(`[newsletter] Carrying on with ${stuck.length} newsletter(s) left sending`);
+  return stuck.length;
 };
 
 /**
@@ -146,17 +182,7 @@ const sendNewsletter = async (id, adminId) => {
     throw new AppError("This newsletter was already sent", 409);
   }
 
-  const job = new Promise((resolve) => setImmediate(resolve))
-    .then(() => deliver(newsletter._id))
-    .catch(async (error) => {
-      console.error(`[newsletter] Sending ${newsletter._id} stopped: ${error.message}`);
-      if (mongoose.connection.readyState === 1) {
-        await Newsletter.updateOne({ _id: newsletter._id }, { $set: { lastError: String(error.message).slice(0, 300) } });
-      }
-    })
-    .finally(() => pending.delete(job));
-  pending.add(job);
-
+  startDelivery(newsletter._id);
   return newsletter.toObject();
 };
 
@@ -169,4 +195,5 @@ module.exports = {
   deleteNewsletter,
   sendTest,
   sendNewsletter,
+  resumeNewsletters,
 };

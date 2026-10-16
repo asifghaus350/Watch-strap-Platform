@@ -15,6 +15,11 @@ const startServer = async () => {
     app.listen(PORT, () => {
       console.log(`Server running on http://localhost:${PORT}`);
     });
+
+    // A newsletter that was sending when the server stopped carries on.
+    require("./modules/newsletter/campaign.service")
+      .resumeNewsletters()
+      .catch((error) => console.error("Could not resume newsletters:", error.message));
   } catch (error) {
     console.error("Failed to start server:", error.message);
     process.exit(1);

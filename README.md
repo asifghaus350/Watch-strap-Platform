@@ -45,7 +45,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Staff roles.** Besides the admin (everything), **Operations** staff run orders and shipping, products, watches, sets and stock, and **Support** staff see every order (and can cancel one), look customers up, moderate reviews and the gallery and answer the support inbox. Each sees only their part of the admin panel, and the API checks every request. Admins add staff from Customers → Add account.
 - **Activity log.** Every change an admin makes is recorded in plain words, for example "Moved order WS-261005-0001 to shipped" or "Changed stock of HFL-20-TAN by +25 (Supplier delivery)". The log stores the names of changed fields, never their values, so passwords cannot end up in it.
 - **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
-- **Tested.** 567 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 298 frontend tests; and a 242-request Postman collection, 38 browser tests (with an accessibility audit) and a Lighthouse check covers the same API.
+- **Tested.** 568 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 298 frontend tests; and a 242-request Postman collection, 38 browser tests (with an accessibility audit) and a Lighthouse check covers the same API.
 
 ## 📸 Screenshots
 
@@ -321,6 +321,7 @@ The server refuses to start when a required variable is missing.
 | `npm run seed` | Replace the database with demo data (development only) |
 | `npm run db:sync-indexes` | Make database indexes match the models. It first repairs data that would break a unique rule (several default addresses, a strap twice in a cart, a product twice in a wishlist) and lists names used twice, which you rename in the admin panel. Run it once after pulling C31, and again after D43/D44 (guest retries and courier tracking numbers have new indexes) |
 | `npm run db:migrate` | Run one-off data migrations |
+| `npm run check:services` | Checks every outside service set in `.env` (MongoDB, SMTP, Redis, Shiprocket, WhatsApp, MSG91, Cloudinary, Google) without sending anything, one line each. Run it after adding an account and before going live |
 
 ## 🔌 API
 

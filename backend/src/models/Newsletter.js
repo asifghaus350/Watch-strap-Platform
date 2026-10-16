@@ -15,6 +15,9 @@ const newsletterSchema = new mongoose.Schema(
     sentCount: { type: Number, default: 0 },
     failedCount: { type: Number, default: 0 },
     lastError: { type: String, default: null },
+    // The last subscriber handled, saved after every email: a restart picks
+    // up after it, so nobody gets the newsletter twice.
+    resumeAfter: { type: mongoose.Schema.Types.ObjectId, default: null },
     sendingAt: { type: Date, default: null },
     sentAt: { type: Date, default: null },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },

@@ -2659,7 +2659,7 @@ Suggestions for the search box while typing. Every word must appear, in any orde
 | `POST /newsletters/:id/test` | `{ email? }`: to the admin's own email by default; subject starts with `[Test]` |
 | `POST /newsletters/:id/send` | `draft` → `sending` in one step (`409 This newsletter was already sent`), then the emails go out in the background and it becomes `sent` with the counts. `400` without subscribers, `503` without email set up |
 
-Each email has the reader's own unsubscribe link and a `List-Unsubscribe` header; `{freeShipping}` and `{shippingFee}` are filled in from the store settings. A server restart during sending leaves it `sending` with the count so far.
+Each email has the reader's own unsubscribe link and a `List-Unsubscribe` header; `{freeShipping}` and `{shippingFee}` are filled in from the store settings. Progress is saved after every email (`resumeAfter`, the last subscriber reached); after a restart the server carries on from there, so nobody gets it twice. Only people subscribed when sending began get it.
 
 ---
 
