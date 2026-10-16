@@ -56,6 +56,7 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
 | M10 Part 3: WhatsApp order updates | Done |
 | Backlog (2026-10-16): C40 header labels, D44 guest checkout and Track order, D45 staff roles, D43 order emails/SMS and courier (Shiprocket), C39 search, C35 Redis rate limits, C38 e2e tests, axe, Lighthouse and CI | Done |
 | **M10 Part 4: live deployment and launch QA** | **Next** |
+| M11: Watch Reborn (new and vintage watches in their own section, `/reborn`) | Planned, see `docs/M11_PLAN.md` |
 
 Everything still to build, fix or decide is listed in `docs/BACKLOG.md` (tick items there when done). Tier 1 is complete. Known gaps worth fixing during M7 are listed at the end of `docs/DATABASE.md` and in the README's "Known limitations".
 
