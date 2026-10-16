@@ -40,6 +40,14 @@ const VARIABLES = [
   ["checkoutKey", ""],
   ["orderId", ""],
   ["mockOrderId", ""],
+  ["guestCheckoutKey", ""],
+  ["guestOrderId", ""],
+  ["guestOrderNumber", ""],
+  ["guestToken", ""],
+  ["supportToken", ""],
+  ["guestRequestNumber", ""],
+  ["guestRequestKey", ""],
+  ["newsletterId", ""],
   ["paymentId", ""],
   ["providerOrderId", ""],
   ["couponId", ""],
@@ -101,7 +109,11 @@ const request = (name, method, urlPath, options = {}) => {
           : {
               type: "bearer",
               bearer: [
-                { key: "token", value: auth === "customer" ? "{{customerToken}}" : "{{adminToken}}", type: "string" },
+                {
+                  key: "token",
+                  value: { customer: "{{customerToken}}", guest: "{{guestToken}}", support: "{{supportToken}}" }[auth] ?? "{{adminToken}}",
+                  type: "string",
+                },
               ],
             },
       header: headers.map(([key, value]) => ({ key, value })),
@@ -679,6 +691,90 @@ const collection = {
     ),
 
     folder(
+      "Guest checkout & track order",
+      [
+        request("Guest quote", "POST", "/api/orders/guest/quote", {
+          auth: "none",
+          body: { items: [{ variantId: "{{variantId}}", quantity: 1 }] },
+          tests: ['pm.collectionVariables.set("guestCheckoutKey", `pm-guest-${Date.now()}`);'],
+          description:
+            "The browser cart priced for a visitor who is not signed in. Add email to check per-customer coupon and offer limits early. Also sets a fresh Idempotency-Key.",
+        }),
+        request("Place a guest order", "POST", "/api/orders/guest", {
+          auth: "none",
+          headers: [["Idempotency-Key", "{{guestCheckoutKey}}"]],
+          body: {
+            items: [{ variantId: "{{variantId}}", quantity: 1 }],
+            email: "meera@example.com",
+            fullName: "Meera Iyer",
+            phone: "9845012345",
+            addressLine1: "4 Lake View Road",
+            city: "Chennai",
+            state: "Tamil Nadu",
+            postalCode: "600017",
+            paymentMethod: "cod",
+          },
+          tests: [
+            save("guestOrderId", "pm.response.json().data.order._id"),
+            save("guestOrderNumber", "pm.response.json().data.order.orderNumber"),
+            save("guestToken", "pm.response.json().data.guestToken"),
+          ],
+          description:
+            "No account: the order belongs to a guest user made for it, and guestToken (30 days) opens only this order and its payment. Signup offers never apply; per-customer limits count orders placed with the same email.",
+        }),
+        request("Guest: open the order", "GET", "/api/orders/{{guestOrderId}}", {
+          auth: "guest",
+          description: "The guest token works for /api/orders and /api/payments (pay online, cancel, WhatsApp updates).",
+        }),
+        request("Guest token cannot open the rest", "GET", "/api/addresses", {
+          auth: "guest",
+          statusTest: statusIs(403),
+        }),
+        request("Track an order", "POST", "/api/orders/track", {
+          auth: "none",
+          body: { orderNumber: "{{guestOrderNumber}}", contact: "meera@example.com" },
+          description:
+            "Anyone with the order number and the email or mobile number used for it (guest or account). No street address or payment ids in the answer.",
+        }),
+        request("Track: wrong contact", "POST", "/api/orders/track", {
+          auth: "none",
+          body: { orderNumber: "{{guestOrderNumber}}", contact: "someone@example.com" },
+          statusTest: statusIs(404),
+          description: "Same 404 as an unknown order number, so the endpoint does not confirm which numbers exist.",
+        }),
+      ],
+      "Checking out without an account (D44), and finding an order by its number."
+    ),
+
+    folder(
+      "Staff roles",
+      [
+        request("Login as support staff", "POST", "/api/auth/login", {
+          auth: "none",
+          body: { email: "support@watchstrap.local", password: "Staff@12345" },
+          tests: [save("supportToken", "pm.response.json().data.token")],
+          description: "Seeded support staff. ops@watchstrap.local (same password) is operations staff.",
+        }),
+        request("Support: look customers up", "GET", "/api/users", {
+          auth: "support",
+          query: [["search", "asha"]],
+          description: "The customers area is open to support (read only).",
+        }),
+        request("Support: every order", "GET", "/api/orders", { auth: "support", query: [["limit", "5"]] }),
+        request("Support: store settings are admin only", "PUT", "/api/settings", {
+          auth: "support",
+          body: { storeName: "Not allowed" },
+          statusTest: statusIs(403),
+        }),
+        request("List staff", "GET", "/api/users", {
+          query: [["role", "staff"]],
+          description: "role=staff lists admin, operations and support accounts; role=guest lists guest checkouts.",
+        }),
+      ],
+      "Operations and support staff (D45): each role reaches only its areas of the API. See the access table in docs/API.md."
+    ),
+
+    folder(
       "Orders (admin)",
       [
         request("All orders", "GET", "/api/orders", { query: [["limit", "20"]] }),
@@ -699,13 +795,32 @@ const collection = {
         }),
         request("Mark processing", "PATCH", "/api/orders/{{mockOrderId}}/status", { body: { status: "processing" } }),
         request("Mark shipped", "PATCH", "/api/orders/{{mockOrderId}}/status", {
-          body: { status: "shipped", note: "Shipped with Delhivery, AWB 1234567890" },
+          body: {
+            status: "shipped",
+            shipment: { courier: "Delhivery", awb: "1234567890", trackingUrl: "https://www.delhivery.com/track/package/1234567890" },
+          },
+          description: "The courier and tracking number go with the step (D43), so the customer's shipped email and WhatsApp carry them.",
+        }),
+        request("Correct the courier details", "PATCH", "/api/orders/{{mockOrderId}}/shipment", {
+          body: { courier: "Delhivery Surface", awb: "1234567890" },
+          description: "Type in or correct the parcel at any time after confirming. POST /api/orders/:id/shipment/book books it with Shiprocket instead (when set up).",
+        }),
+        request("Courier webhook: wrong token", "POST", "/api/shipping/courier-updates", {
+          auth: "none",
+          headers: [["x-api-key", "not-the-token"]],
+          body: { awb: "1234567890", current_status: "DELIVERED" },
+          statusTest: statusIs(401),
+          description: "Shiprocket's tracking webhook. With x-api-key = SHIPROCKET_WEBHOOK_TOKEN, DELIVERED marks the order delivered by itself.",
         }),
         request("Mark delivered", "PATCH", "/api/orders/{{mockOrderId}}/status", { body: { status: "delivered" } }),
         request("Send a WhatsApp update again", "POST", "/api/orders/{{mockOrderId}}/whatsapp/shipped/resend", {
           statusTest: statusIs(200, 400, 404),
           description:
             "Only a failed or skipped update can be sent again (400 when it already went out or updates are off, 404 when it was never due).",
+        }),
+        request("Send an email update again", "POST", "/api/orders/{{mockOrderId}}/updates/email/shipped/resend", {
+          statusTest: statusIs(200, 400, 404),
+          description: "Any channel: whatsapp, email or sms. order.orderUpdates lists every update with its channel and outcome.",
         }),
         request("Customer reviews the delivered strap", "POST", "/api/reviews", {
           auth: "customer",
@@ -983,7 +1098,22 @@ const collection = {
       request("Contact form (guest)", "POST", "/api/support", {
         auth: "none",
         body: { name: "Kavya Menon", email: "kavya@example.com", topic: "product", subject: "Do you make 19mm straps?", message: "I have an older watch with 19mm lugs." },
-        description: "A guest must leave an email or a mobile number. Returns the request number (SR-YYMMDD-NNNN).",
+        tests: [
+          save("guestRequestNumber", "pm.response.json().data.requestNumber"),
+          save("guestRequestKey", "pm.response.json().data.followPath.split('key=')[1]"),
+        ],
+        description:
+          "A guest must leave an email or a mobile number. Returns the request number (SR-YYMMDD-NNNN) and followPath, the guest's private link to the conversation (also emailed).",
+      }),
+      request("Guest: open my request", "GET", "/api/support/requests/{{guestRequestNumber}}", {
+        auth: "none",
+        query: [["key", "{{guestRequestKey}}"]],
+        description: "The key comes from the private link. A wrong key is the same 404 as an unknown number.",
+      }),
+      request("Guest: write again", "POST", "/api/support/requests/{{guestRequestNumber}}/replies", {
+        auth: "none",
+        body: { key: "{{guestRequestKey}}", message: "Also, do you have them in brown?" },
+        statusTest: statusIs(201),
       }),
       request("Contact form (customer)", "POST", "/api/support", {
         auth: "customer",
@@ -1019,6 +1149,20 @@ const collection = {
       }),
       request("Unsubscribe a subscriber (admin)", "PATCH", "/api/newsletter/subscribers/{{subscriberId}}/status", { body: { status: "unsubscribed" } }),
       request("Subscribe again (admin)", "PATCH", "/api/newsletter/subscribers/{{subscriberId}}/status", { body: { status: "subscribed" } }),
+      request("Newsletter draft (admin)", "POST", "/api/newsletters", {
+        body: { subject: "New straps for the festive season", body: "## Festive edit\n\nFree delivery over {freeShipping}. [See the straps](/shop)" },
+        tests: [save("newsletterId", "pm.response.json().data._id")],
+        description: "Light text format, like pages. {freeShipping} and {shippingFee} are filled in when sent.",
+      }),
+      request("Newsletters (admin)", "GET", "/api/newsletters", { description: "Newest first; meta.subscribers is how many would get one." }),
+      request("Send me a test (admin)", "POST", "/api/newsletters/{{newsletterId}}/test", {
+        body: {},
+        description: "To the admin's own email unless { email } is given. Subject starts with [Test].",
+      }),
+      request("Send to every subscriber (admin)", "POST", "/api/newsletters/{{newsletterId}}/send", {
+        statusTest: statusIs(200, 400),
+        description: "Once only (409 the second time). The emails go out in the background, each with the reader's own unsubscribe link; status moves to sent.",
+      }),
       request("Unsubscribe link with an unknown token", "POST", "/api/newsletter/unsubscribe", {
         auth: "none",
         body: { token: "000000000000000000000000000000000000000000000000" },

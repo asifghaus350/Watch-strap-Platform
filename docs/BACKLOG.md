@@ -66,7 +66,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
   - Counter documents grow every day, and the activity log has no retention.
   - **Decision:** should a returned order give its coupon use back?
 - [x] **C34. Dev dependency audit:** Done 2026-10-15: nodemon replaced by `node --watch`; jest's js-yaml overridden to 4 (no sprintf-js). `npm audit`: 0 in both apps. `braces` and `sprintf-js` inside jest and nodemon (dev only; the fix needs major upgrades).
-- [ ] **C35. Rate limits in Redis** once the app runs on more than one server.
+- [x] **C35. Rate limits in Redis** Done 2026-10-16: with `REDIS_URL`, every limiter counts in Redis (one Lua call per hit); while Redis is down each server counts in memory again. Guest checkout and Track order got their own limiter. Tested with a stand-in Redis only. once the app runs on more than one server.
 - [x] **C36. Image processing:** Done 2026-10-14: every upload is turned upright, stripped of metadata, scaled to 1600 px (avatars 512) and saved as WebP with a 480 px thumbnail, used by cards, carts and tables. resize, thumbnails and compression on upload.
 - [x] **C37. CMS:** Done 2026-10-15: meta description, link-preview tags and JSON-LD (products, posts, FAQ), sitemap.xml and robots.txt, scheduled posts, images in page and post text.
   - SEO meta (description, share image);
@@ -74,20 +74,20 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
   - scheduled blog posts;
   - images inside the text.
 - [x] **C41. Smaller storefront bundle:** Done 2026-10-13 (M10 Part 1): main file 130 kB + libraries 319 kB in their own cached file (was 600 kB in one). The main JavaScript file was 600 kB (174 kB gzipped) after M9; load rarely used pages (account, content, community) lazily like the admin panel.
-- [ ] **C38. Testing:**
+- [x] **C38. Testing:** Done 2026-10-16: `e2e/` (Playwright journeys, phone widths, axe audit with every serious finding fixed, Lighthouse on the build) and GitHub Actions CI for the API, the storefront and the browser tests.
   - move the browser (Playwright) journeys into the repo and run them in GitHub CI;
   - run an accessibility audit (axe) and a performance check (Lighthouse).
-- [ ] **C39. Search:** regex today; Atlas Search or proper ranking for a large catalogue.
-- [ ] **C40. Header shortcuts with labels** (Account, Wishlist, Cart, Track order under the icons). Built on 2026-10-08, then removed from the working copy; decide whether to bring it back.
+- [x] **C39. Search:** Done 2026-10-16: every word in any order at word starts, plurals, typo correction ("Did you mean") in the shop and the search box, ranking by where words matched then by sales. Atlas Search stays an option past ~50,000 products. regex today; Atlas Search or proper ranking for a large catalogue.
+- [x] **C40. Header shortcuts with labels** Done 2026-10-15: Track order, Wishlist, Account (first name when signed in) and Cart with a label under each icon from tablet width; phones keep the icons, with Track order and Wishlist in the menu. (Account, Wishlist, Cart, Track order under the icons.)
 
 ## D. Before going live (mostly not code)
 
 - [ ] D40. Real product photos and verified lug widths and data (today: placeholders).
 - [ ] D41. Real shipping, returns, privacy and terms text, reviewed by someone qualified.
 - [ ] D42. A real payment gateway (Razorpay); today it is a mock.
-- [ ] D43. Courier integration (Shiprocket) and order emails and SMS.
-- [ ] D44. Guest checkout (today a customer must sign in).
-- [ ] D45. Staff roles (Support, Operations); today there is only "admin".
+- [x] D43. Courier integration and order emails and SMS. Done 2026-10-15: every order update emailed (accounts and guests), SMS through MSG91 when set up, courier and tracking number on orders (typed in or booked with Shiprocket), "Track your parcel" for customers, courier webhook moves orders to shipped and delivered. Needs real Shiprocket and MSG91 accounts to go live.
+- [x] D44. Guest checkout. Done 2026-10-15: checkout without an account (email + address), order link kept in the browser for 30 days (pay online, cancel), public Track order page by order number and email or mobile, guests apart in the admin, per-customer limits by email.
+- [x] D45. Staff roles. Done 2026-10-15: `operations` (orders and shipping, catalogue, watches, sets, stock) and `support` (orders and cancelling, customers, reviews, inbox, gallery) next to `admin`; the panel shows each role its screens, the API checks every route (`constants/permissions.js`), demo staff in the seed.
 - [ ] D46. SMS provider for mobile OTP sign-in (Twilio Verify to test, MSG91 or similar with DLT registration for launch). Today the code is only shown on screen in development.
 
 Suggested order: A1 and C28 first (small and quick), then M7 Part 4.

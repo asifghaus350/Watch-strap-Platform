@@ -159,6 +159,9 @@ function Summary({ summary }) {
           <Button to="/login" state={{ from: '/checkout' }} size="lg" variant="accent" className="mt-6 w-full">
             Sign in to check out
           </Button>
+          <Button to="/checkout" size="lg" variant="outline" className="mt-3 w-full">
+            Check out as a guest
+          </Button>
           <p className="mt-3 text-center text-xs text-muted">
             New here?{' '}
             <Link to="/register" state={{ from: '/checkout' }} className="font-medium text-ink underline underline-offset-2">

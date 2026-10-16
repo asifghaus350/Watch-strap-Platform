@@ -5,9 +5,12 @@ import { Button } from '../../components/common/ui'
 import { validateRegister } from '../../utils/validators'
 import { SelectField, TextField } from './fields'
 
+// Staff roles (D45): what each may do in this panel.
 const ROLES = [
   { value: 'customer', label: 'Customer: shops in the store' },
-  { value: 'admin', label: 'Staff: can open this admin panel' },
+  { value: 'support', label: 'Support: orders, customers, reviews and the support inbox' },
+  { value: 'operations', label: 'Operations: orders and shipping, products and stock' },
+  { value: 'admin', label: 'Admin: everything, including settings, offers and staff' },
 ]
 
 /**

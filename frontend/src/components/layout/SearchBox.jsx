@@ -21,6 +21,16 @@ function useDebounced(value, delay = 200) {
 const optionsFrom = (data, term) => {
   if (!data) return []
   const options = []
+  // Nothing matched what was typed, but a correction did (C39).
+  if (data.didYouMean) {
+    options.push({
+      key: 'did-you-mean',
+      group: '',
+      label: `Did you mean “${data.didYouMean}”?`,
+      to: `/shop?search=${encodeURIComponent(data.didYouMean)}`,
+      icon: 'sparkle',
+    })
+  }
   for (const watch of data.watches) {
     const path = ['/watches', watch.brand, watch.series, watch.model].filter(Boolean).join('/')
     options.push({

@@ -5,6 +5,9 @@
 // Demo accounts only. Never reuse these passwords outside local development.
 const users = [
   { name: "Store Admin", email: "admin@watchstrap.local", password: "Admin@12345", role: "admin" },
+  // Staff roles (D45): operations runs orders, catalog and stock; support answers customers.
+  { name: "Ravi Kumar", email: "ops@watchstrap.local", password: "Staff@12345", role: "operations" },
+  { name: "Neha Singh", email: "support@watchstrap.local", password: "Staff@12345", role: "support" },
   { name: "Asha Rao", email: "asha@example.com", password: "Customer@123", role: "customer" },
   { name: "Rahul Mehta", email: "rahul@example.com", password: "Customer@123", role: "customer" },
 ];

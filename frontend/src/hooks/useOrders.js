@@ -15,7 +15,7 @@ export function useOrders(page = 1, { enabled = true } = {}) {
 export function useOrder(id) {
   return useQuery({
     queryKey: ['order', id],
-    queryFn: () => orderApi.get(id).then((envelope) => envelope.data),
+    queryFn: () => orderApi.get(id, { guestLink: true }).then((envelope) => envelope.data),
     enabled: Boolean(id),
   })
 }

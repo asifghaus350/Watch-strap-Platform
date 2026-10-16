@@ -25,6 +25,22 @@ This is the full reference for the REST API in `backend/src`, built with Express
 | Signed in | Any active user (customer or admin) with a valid token. Data is limited to the caller's own records unless stated otherwise |
 | Customer | Signed in. The route is meant for customers, but the server only checks that the user is signed in |
 | Admin | Signed in with `role: "admin"`. A customer token gets `403` |
+| Staff: *area* | Signed in as an admin, or as `operations` or `support` staff whose role covers the area (below). Anyone else gets `403` |
+
+**Staff roles (D45).** `admin` is the owner and may use every route. The other staff roles (`constants/permissions.js`) may use these areas; routes marked **Admin** stay admin only (settings, coupons, promotions, content, newsletter, sales reports, the activity log, the customers, newsletter and promotion CSVs, creating staff and changing roles).
+
+| Area | Routes | operations | support |
+|---|---|---|---|
+| dashboard | `GET /admin/dashboard` | yes | yes |
+| orders | every order (`GET /orders`, `GET /orders/:id`), cancel, resend a WhatsApp update, `PATCH /orders/:id/status` with `cancelled` | yes | yes |
+| fulfilment | `PATCH /orders/:id/status` with any other status | yes | no |
+| catalog | products, variants, categories, collections, materials, colours, lug widths, watches, compatibility mappings, sets, `POST /uploads` | yes | no |
+| inventory | `/inventory`, `GET /admin/exports/inventory` | yes | no |
+| customers | `GET /users`, `GET /users/:id` (read only) | no | yes |
+| reviews | review moderation | no | yes |
+| community | the support inbox, gallery moderation | no | yes |
+
+Staff see orders and payments the way an admin does, see inactive catalogue records with `includeInactive=true`, and their changes go into the activity log. Order `actions.nextStatuses` lists only the steps the caller's role may take (support: `cancelled`).
 
 A token stops working when the account is deactivated or the password is changed. Each token carries a version number (`tokenVersion`), and the server re-reads the user on every request to compare it.
 
@@ -102,10 +118,13 @@ Lists without pagination return every match in `data`. These are reference data,
 
 Limits are counted per client IP over a fixed 15-minute window. They are switched off when `NODE_ENV=test` and multiplied by 10 when `NODE_ENV=development`. Responses carry the draft-7 `RateLimit` and `RateLimit-Policy` headers.
 
+With `REDIS_URL` set (C35), the counts live in Redis (keys `ws:rl:<limiter>:<ip>`), so several API servers share them. While Redis is unreachable each server counts in its own memory again and logs a warning at most once a minute; a Redis outage never fails a request.
+
 | Limiter | Applies to | Production | Development | 429 message |
 |---|---|---|---|---|
 | Global | Every `/api/*` route except `GET /api/health` (registered before the limiter) | 300 requests / 15 min | 3000 | `Too many requests, please try again later` |
 | Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/otp/request`, `POST /auth/otp/verify`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `POST /auth/verify-email` and `POST /auth/google`, with one shared counter | 10 requests / 15 min | 100 | `Too many authentication attempts, please try again in 15 minutes` |
+| Orders | `POST /orders/guest` and `POST /orders/track` (D44), one shared counter | 30 requests / 15 min | 300 | `Too many tries, please wait 15 minutes and try again` |
 
 ### Deactivation instead of deletion and `includeInactive`
 
@@ -401,14 +420,14 @@ Lists users, newest first, with order statistics.
 | Name | In | Type | Required | Notes |
 |---|---|---|---|---|
 | search | query | string | no | Max 100. Case-insensitive match on name or email |
-| role | query | `customer` \| `admin` | no | |
+| role | query | `customer` \| `admin` \| `operations` \| `support` \| `staff` \| `guest` | no | `guest` lists guest checkouts (one per order). Without it, guests are left out unless a search is given |
 | isActive | query | `true` \| `false` | no | |
 | page | query | int | no | Default 1 |
 | limit | query | int | no | Default 20, max 50 |
 
 Each item has these fields:
 
-- `_id`, `name`, `email`, `role`, `isActive`, `lastLoginAt`, `createdAt`
+- `_id`, `name`, `email` (a guest's checkout email), `isGuest`, `role`, `isActive`, `lastLoginAt`, `createdAt`
 - `orderCount`: all orders
 - `totalSpent`: paise, counted orders only
 - `lastOrderAt`
@@ -634,7 +653,7 @@ Storefront and admin listing with search, filters, sorting and pagination.
 
 | Name | In | Type | Notes |
 |---|---|---|---|
-| search | query | string | 1 to 100 characters, case-insensitive. Matches the product name or short description, a variant SKU, or the name of a category, collection, material or colour |
+| search | query | string | 1 to 100 characters, case-insensitive. Up to 6 words; **every** word must match, in any order, at the start of a word (so `tan` finds "Classic Tan" but not "Titanium"), in the product name or short description, a variant SKU, or the name of a category, collection, material or colour. A plural finds the singular (`straps` → strap). With no result, the closest known words are tried once ("lether" → "leather") and `meta.didYouMean` says so |
 | ids | query | string | Up to 24 product ids, comma-separated: only those products (used by "Recently viewed"; the order is the API's, the storefront re-orders) |
 | category | query | slug | Unknown or inactive slug → `404 Category not found` |
 | collection | query | slug | Unknown slug → `404` |
@@ -648,7 +667,7 @@ Storefront and admin listing with search, filters, sorting and pagination.
 | newArrival | query | `true` \| `false` | `true`: `isNewArrival` is set, or the product was created within `newArrivalDays` (store settings, default 30) |
 | bestSeller | query | `true` \| `false` | `true`: `bestSellerOverride` is set, or `soldCount` is at least 10 |
 | featured | query | `true` \| `false` | `true`: `isFeatured` |
-| sort | query | enum | `relevance` (default when `search` is given), `newest` (default otherwise), `oldest`, `price_asc`, `price_desc`, `best_selling`, `top_rated`, `featured` |
+| sort | query | enum | `relevance` (default when `search` is given: each word scores 4 in the name, 1.5 in the short description and 1 through a link, the whole query in the name adds 5, a name starting with the first word adds 1; ties go to the better seller), `newest` (default otherwise), `oldest`, `price_asc`, `price_desc`, `best_selling`, `top_rated`, `featured` |
 | page | query | int | Default 1 |
 | limit | query | int | Default 10, max 50 |
 | includeInactive | query | `true` \| `false` | Admin only. Includes inactive products and variants, and products with no variants (unless a variant-level filter is used) |
@@ -1699,7 +1718,54 @@ The body is `{ "isActive": boolean }`.
 
 ## Orders
 
-All routes need **Signed in**. A customer only ever sees their own orders, and another customer's order id returns `404 Order not found`. Admins see every order.
+All routes need **Signed in**, except guest checkout and tracking (below). A customer only ever sees their own orders, and another customer's order id returns `404 Order not found`. Admins see every order.
+
+### Guest checkout (D44)
+
+A visitor can order without an account. The order belongs to a **guest user** made for that one order: it has `isGuest: true` and the buyer's email in `guestEmail`, but no email, phone or password, so nobody can sign in to it. The answer carries a `guestToken` (a JWT valid for 30 days) that opens only `/api/orders/...` and `/api/payments/...` for that user; any other route answers `403`. The storefront keeps it in the browser to pay online, show the confirmation and cancel.
+
+- Signup offers never apply to a guest.
+- Per-customer limits (coupon `perUserLimit`, promotion `perCustomerLimit`) count the orders placed with the same email.
+- Every guest order makes a new guest user (reusing one would let anyone who types an email see that person's earlier orders). Admin → Customers lists them under "Guest checkouts".
+
+#### POST /orders/guest/quote
+
+**Access:** Public.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| items | body | `[{ variantId, quantity }]` | yes | The browser cart, at least one line. Repeated straps are added together |
+| couponCode | body | string | no | Max 30 |
+| email | body | string | no | When given, per-customer limits are checked now instead of when the order is placed |
+
+**Response:** a priced cart, as for `POST /orders/quote`.
+
+#### POST /orders/guest
+
+**Access:** Public. Rate limited like sign-in.
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| Idempotency-Key | header | string | no | A retry with the same key and email returns the first order (with a fresh `guestToken`) |
+| items | body | `[{ variantId, quantity }]` | yes | As for the quote |
+| email | body | string | yes | Valid email, max 254. Lowercased |
+| fullName, phone, addressLine1, addressLine2, city, state, postalCode | body | | | The address fields and rules of `POST /addresses` |
+| paymentMethod, couponCode, notes, whatsappUpdates | body | | | As for `POST /orders` |
+
+**Response:** `201 Order WS-... placed` with `data: { order, guestToken }`, where `order` is the order detail. Errors: the address and email field errors (`400`), `Your cart is empty`, the coupon messages and the stock `409`s of `POST /orders`. A failed checkout removes the guest user it made.
+
+#### POST /orders/track
+
+**Access:** Public. Rate limited like sign-in.
+
+Finds an order by its number and the email or mobile number used for it (a guest's email, an account's email or phone, or the delivery phone).
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| orderNumber | body | string | yes | `WS-YYMMDD-NNNN`, any case |
+| contact | body | string | yes | An email, or a mobile number in any common form (`+91 98450-12345`) |
+
+**Response:** `orderNumber`, `createdAt`, `orderStatus`, `paymentStatus`, `paymentMethod`, `items`, the totals, `shippingAddress` with only `city`, `state` and `postalCode`, `statusHistory` (`status`, `note`, `at`), `isGuestOrder` and `actions.canPay`. No street address, phone or payment ids. A wrong contact gets the same `404 We could not find an order with that number and email or mobile number` as an unknown number.
 
 ### POST /orders/quote
 
@@ -1872,11 +1938,36 @@ Order detail adds `whatsapp: { phone, optedInAt }` and `whatsappUpdates: [{ _id,
 | Route | Access | Notes |
 |---|---|---|
 | `PATCH /orders/:id/whatsapp` | Owner or admin | `{ enabled }`. Off: no more updates for this order. On again: to the delivery phone (missed updates are not sent later) |
-| `POST /orders/:id/whatsapp/:event/resend` | Admin | Sends a `failed` or `skipped` update again, now. `400 This update has already gone out`, `400 WhatsApp updates are turned off for this order`, `404 This update was never due for this order` |
+| `POST /orders/:id/whatsapp/:event/resend` | Staff: orders | Sends a `failed` or `skipped` update again, now. `400 This update has already gone out`, `400 WhatsApp updates are turned off for this order`, `404 This update was never due for this order` |
+
+### Order emails and SMS (D43)
+
+The same five events also go out:
+
+- **by email** to every order: the account's email, or a guest's checkout email (accounts with only a phone get none). The email lists the straps and total ("placed"), the courier and tracking number with a "Track your parcel" button ("shipped"), and the refund ("cancelled", "returned"). Links lead to the order page, or `/track-order?order=<number>` for a guest. Sent through `SMTP_URL`; in development printed in the API terminal (`logged`); in production without SMTP: `skipped`.
+- **by SMS** to the delivery phone, only when an SMS provider is set up (`SMS_PROVIDER=msg91`, `MSG91_AUTH_KEY` and a DLT-approved flow template per event, `MSG91_TEMPLATE_PLACED` … `_RETURNED`, whose `##var1##`… get the WhatsApp template's values) **and** the customer did not choose WhatsApp. Off otherwise, development included.
+
+Order detail adds `orderUpdates`: every update on every channel (`channel` is `whatsapp`, `email` or `sms`); `whatsappUpdates` keeps only the WhatsApp ones.
+
+| Route | Access | Notes |
+|---|---|---|
+| `POST /orders/:id/updates/:channel/:event/resend` | Staff: orders | Any channel. Same answers as the WhatsApp resend, plus `400 This order has no email address (SMS number) to send to` |
+
+### Courier and tracking (D43)
+
+An order gets `shipment` once its parcel is booked (else `null`): `{ provider: "manual" | "shiprocket", courier, awb, trackingUrl, lastStatus, lastEventAt, bookedAt, shiprocketOrderId, shiprocketShipmentId }`. Customers see the courier, tracking number and link on their order page and on Track order (`POST /orders/track` returns `shipment: { courier, awb, trackingUrl, lastStatus }`).
+
+| Route | Access | Notes |
+|---|---|---|
+| `PATCH /orders/:id/shipment` | Staff: fulfilment | `{ courier?, awb?, trackingUrl? }`: type in or correct the parcel. `awb` is 4 to 40 letters, digits or hyphens; `trackingUrl` starts with `http(s)://`; empty clears a field. Only for confirmed, processing, shipped or delivered orders (`400 An order that is pending has no parcel to track`). Changing it sends no new message |
+| `POST /orders/:id/shipment/book` | Staff: fulfilment | Books the parcel with Shiprocket: creates the order there (pickup `SHIPROCKET_PICKUP_LOCATION`, parcel `SHIPROCKET_PARCEL`) and assigns a courier and AWB. Confirmed or processing orders only. `400 Shiprocket is not set up on this store`, `409` when the order already has a tracking number, `400 Shiprocket: <reason>` when Shiprocket refuses, `502` when it cannot be reached |
+| `POST /shipping/courier-updates` | Courier webhook | Shiprocket's tracking webhook (its URL must not contain "shiprocket"). Header `x-api-key` must equal `SHIPROCKET_WEBHOOK_TOKEN` (else `401`). Body `{ awb, current_status, current_timestamp }`. Saves `shipment.lastStatus`; `PICKED UP`, `SHIPPED`, `IN TRANSIT`, `REACHED AT DESTINATION HUB` and `OUT FOR DELIVERY` move a confirmed or processing order to shipped, `DELIVERED` to delivered (the note is "Courier update: …", by the system, and the customer gets the usual updates). `data.known` is false for an unknown tracking number |
+
+`GET /settings` returns `features.courierBooking`: whether Shiprocket is set up (the admin then sees "Book with Shiprocket").
 
 ### PATCH /orders/:id/status
 
-**Access:** Admin.
+**Access:** Staff: fulfilment (support staff may only send `cancelled`).
 
 Moves the order one step along the lifecycle.
 
@@ -1884,9 +1975,10 @@ Moves the order one step along the lifecycle.
 |---|---|---|---|---|
 | status | body | order status | yes | Must be allowed from the current status |
 | note | body | string | no | Max 300. Stored in `statusHistory` |
+| shipment | body | `{ courier?, awb?, trackingUrl? }` | no | With `shipped` only: the parcel, saved before the customer is told (rules as for `PATCH /orders/:id/shipment`) |
 
 ```json
-{ "status": "shipped", "note": "Delhivery AWB 1234567890" }
+{ "status": "shipped", "shipment": { "courier": "Delhivery", "awb": "1234567890", "trackingUrl": "https://www.delhivery.com/track/package/1234567890" } }
 ```
 
 **Response:** the order detail. The message is `Order <number> is now <status>`.
@@ -2325,6 +2417,8 @@ Not recorded: reads, failed requests, and anything a customer does.
 
 Text fields (`body`, FAQ `answer`) use light formatting that the storefront renders without raw HTML: `## ` and `### ` headings, `- ` and `1. ` lists, `**bold**`, `*italic*`, `[text](/path)` links (internal paths, `https://` and `mailto:` only; anything else shows as plain text), and `![caption](image address)` on a line of its own for an image (our `/uploads/` or `http(s)` addresses only; the admin editor's "Insert image" uploads one and adds the line). `{freeShipping}` and `{shippingFee}` are filled in from store settings.
 
+Guest orders (D44) move into an account with the same email once the account has proved that email is theirs (the emailed verification link, a password reset or Google): at that moment and at every sign-in. `POST /auth/login`, `/auth/google`, `/auth/otp/verify`, `/auth/reset-password` and `/auth/verify-email` return `claimedOrders`, how many moved.
+
 Pages and posts have `status`: `draft` (admins only), `published` (live) or `archived` (taken down). `publishedAt` is set the first time something is published and kept after that. Posts also accept `publishedAt`: a future date schedules a published post (readers get 404 until then; the admin list marks it `scheduled: true`).
 
 Search details (C37): pages take `seoDescription` (up to 160) and `shareImage`; posts take `seoDescription`. The storefront puts them in the page's meta description and link-preview (Open Graph) tags, with structured data (JSON-LD) for products, posts and the FAQ.
@@ -2531,7 +2625,7 @@ The store's own settings live in one document. Anything an admin has not saved y
 
 **Access:** Public. `q`: 2 to 60 characters. Answers `Cache-Control: public, max-age=60`.
 
-Suggestions for the search box while typing. Every word must appear, in any order.
+Suggestions for the search box while typing. Every word must appear, in any order, at the start of a word (plurals find the singular). When nothing matches, the closest known words (product, strap type, material, colour, collection and watch names) are tried and `didYouMean` holds them (`"lether"` → `"leather"`), else `null`.
 
 | Key | Contents |
 |---|---|
@@ -2539,6 +2633,33 @@ Suggestions for the search box while typing. Every word must appear, in any orde
 | `lugWidths` | For a query like `20` or `20mm`: `[{ label: "20mm" }]` |
 | `categories` | Up to 3 strap types: `{ _id, name, slug }` |
 | `products` | Up to 5 active straps by name, best sellers first: `{ _id, name, slug, image, fromPrice }` |
+
+---
+
+## Guest support conversations
+
+`POST /support` from a guest (no token) also returns `followPath`: `/support/requests/<number>?key=<key>`, the guest's private page for the request. The key is made from the request id and the server secret (nothing stored; a new `JWT_SECRET` makes old links stop working). Everyone who left an email gets a "We have your message" email with their link (accounts: `/account/support/:id`), and an email with the reply whenever staff answer.
+
+| Route | Access | Notes |
+|---|---|---|
+| `GET /support/requests/:number?key=` | Public | The conversation, as in My requests. A wrong key or an account's request is `404 Request not found` |
+| `POST /support/requests/:number/replies` | Public, form rate limit | `{ key, message }` (10 to 3,000 characters). A resolved request opens again |
+
+---
+
+## Newsletters
+
+**Access:** Admin. Written as drafts, tried on the admin's own inbox, then sent once to every subscriber.
+
+| Route | Notes |
+|---|---|
+| `GET /newsletters` | Newest first: `{ _id, subject, status, recipientCount, sentCount, failedCount, sentAt, createdAt }`; `meta.subscribers` |
+| `POST /newsletters` | `{ subject (3 to 120), body (10 to 20,000) }` in the light text format of pages; a draft |
+| `GET /newsletters/:id` · `PUT /newsletters/:id` · `DELETE /newsletters/:id` | Change or delete drafts only (`400` once sent) |
+| `POST /newsletters/:id/test` | `{ email? }`: to the admin's own email by default; subject starts with `[Test]` |
+| `POST /newsletters/:id/send` | `draft` → `sending` in one step (`409 This newsletter was already sent`), then the emails go out in the background and it becomes `sent` with the counts. `400` without subscribers, `503` without email set up |
+
+Each email has the reader's own unsubscribe link and a `List-Unsubscribe` header; `{freeShipping}` and `{shippingFee}` are filled in from the store settings. Progress is saved after every email (`resumeAfter`, the last subscriber reached); after a restart the server carries on from there, so nobody gets it twice. Only people subscribed when sending began get it.
 
 ---
 

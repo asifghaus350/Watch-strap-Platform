@@ -8,14 +8,15 @@ const Material = require("../../models/Material");
 const Color = require("../../models/Color");
 const LugWidth = require("../../models/LugWidth");
 const AppError = require("../../errors/AppError");
-const { escapeRegex } = require("../../utils/regex");
+const { searchWords, wordPattern, startPattern, phrasePattern, vocabularyOf, correctQuery } = require("../../utils/searchTerms");
 const { getNewArrivalDays } = require("../settings/settings.service");
 
 /** Units sold before a product counts as a best seller (or set bestSellerOverride). */
 const BEST_SELLER_MIN_SOLD = 10;
 
 const SORTS = {
-  relevance: { relevance: -1, createdAt: -1, _id: 1 },
+  // Best match first, then what sells (C39).
+  relevance: { relevance: -1, soldCount: -1, createdAt: -1, _id: 1 },
   newest: { createdAt: -1, _id: 1 },
   oldest: { createdAt: 1, _id: 1 },
   price_asc: { fromPrice: 1, _id: 1 },
@@ -90,20 +91,26 @@ const buildProductMatch = async (params) => {
 
   if (params.minRating !== undefined) match.ratingAvg = { $gte: params.minRating };
 
-  let pattern = null;
+  // Search (C39): every word must match the name, the short description or
+  // something the product is linked to, in any order ("leather tan" finds
+  // "Classic Tan Leather"; "fkm diver" finds the FKM rubber Diver).
+  let terms = null;
+  const words = params.search ? searchWords(params.search) : [];
 
-  if (params.search) {
-    pattern = new RegExp(escapeRegex(params.search), "i");
-    const relatedIds = await findRelatedProductIds(pattern);
-
-    and.push({
-      $or: [{ name: pattern }, { shortDescription: pattern }, { _id: { $in: relatedIds } }],
-    });
+  if (words.length) {
+    terms = { patterns: words.map(wordPattern), phrase: phrasePattern(params.search), start: startPattern(words[0]) };
+    for (const pattern of terms.patterns) {
+      const relatedIds = await findRelatedProductIds(pattern);
+      and.push({ $or: [{ name: pattern }, { shortDescription: pattern }, { _id: { $in: relatedIds } }] });
+    }
+  } else if (params.search) {
+    // Only punctuation: nothing can match.
+    and.push({ _id: null });
   }
 
   if (and.length) match.$and = and;
 
-  return { match, pattern };
+  return { match, terms };
 };
 
 /**
@@ -143,25 +150,31 @@ const buildVariantMatch = async (params) => {
   return { ...match, $expr: { $and: expr } };
 };
 
-const relevanceStage = (pattern) => ({
+const matchesIn = (field, regex) => ({ $regexMatch: { input: { $ifNull: [field, ""] }, regex } });
+
+/**
+ * Relevance (C39): each word scores 4 in the name, 1.5 in the short
+ * description and 1 through a link (material, colour, collection, strap
+ * type, SKU); the whole query in the name adds 5, and a name that starts
+ * with the first word adds 1. Ties go to the better seller.
+ */
+const relevanceStage = (terms) => ({
   $addFields: {
-    relevance: pattern
+    relevance: terms
       ? {
-          $switch: {
-            branches: [
-              {
-                case: { $regexMatch: { input: "$name", regex: pattern } },
-                then: 3,
+          $add: [
+            ...terms.patterns.map((regex) => ({
+              $switch: {
+                branches: [
+                  { case: matchesIn("$name", regex), then: 4 },
+                  { case: matchesIn("$shortDescription", regex), then: 1.5 },
+                ],
+                default: 1,
               },
-              {
-                case: {
-                  $regexMatch: { input: { $ifNull: ["$shortDescription", ""] }, regex: pattern },
-                },
-                then: 2,
-              },
-            ],
-            default: 1,
-          },
+            })),
+            { $cond: [matchesIn("$name", terms.phrase), 5, 0] },
+            { $cond: [matchesIn("$name", terms.start), 1, 0] },
+          ],
         }
       : 0,
   },
@@ -178,10 +191,38 @@ const relevanceStage = (pattern) => ({
  * @param {object} params validated query (prices in paise)
  */
 const searchProducts = async (params) => {
+  const result = await runSearch(params);
+
+  // Nothing found for a search: try the closest known words once ("lether"
+  // → "leather") and say so (meta.didYouMean).
+  if (params.search && result.meta.total === 0 && (params.page ?? 1) === 1) {
+    const corrected = correctQuery(params.search, await searchVocabulary());
+    if (corrected) {
+      const retried = await runSearch({ ...params, search: corrected });
+      if (retried.meta.total > 0) return { items: retried.items, meta: { ...retried.meta, didYouMean: corrected } };
+    }
+  }
+  return result;
+};
+
+/** Words customers may have meant: product names and the names of what they are linked to. */
+const searchVocabulary = async () => {
+  const active = { isActive: true };
+  const lists = await Promise.all([
+    Product.distinct("name", active),
+    Category.distinct("name", active),
+    Collection.distinct("name", active),
+    Material.distinct("name", active),
+    Color.distinct("name", active),
+  ]);
+  return vocabularyOf(lists.flat());
+};
+
+const runSearch = async (params) => {
   const { page = 1, limit = 10 } = params;
   const sort = params.sort || (params.search ? "relevance" : "newest");
 
-  const { match, pattern } = await buildProductMatch(params);
+  const { match, terms } = await buildProductMatch(params);
   const variantMatch = await buildVariantMatch(params);
 
   const requireVariant = !params.includeInactive || hasVariantFilter(params);
@@ -222,7 +263,7 @@ const searchProducts = async (params) => {
         },
       },
     },
-    relevanceStage(pattern),
+    relevanceStage(terms),
     { $sort: SORTS[sort] },
     {
       $facet: {
@@ -273,4 +314,5 @@ module.exports = {
   SORTS,
   BEST_SELLER_MIN_SOLD,
   searchProducts,
+  searchVocabulary,
 };

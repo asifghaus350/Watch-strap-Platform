@@ -3,7 +3,7 @@ const { body, param, query } = require("express-validator");
 
 const inventoryService = require("./inventory.service");
 const validate = require("../../middleware/validate");
-const { adminOnly } = require("../../middleware/auth");
+const { staffOnly } = require("../../middleware/auth");
 const { sendSuccess } = require("../../utils/response");
 
 const pageRules = [
@@ -48,7 +48,7 @@ const historyRules = [param("variantId").isMongoId().withMessage("Invalid varian
 
 const router = express.Router();
 
-router.use(adminOnly);
+router.use(staffOnly("inventory"));
 
 // GET /api/inventory?lowStock=true&outOfStock=true&search=&page=&limit=
 router.get("/", validate(listRules), async (req, res) => {

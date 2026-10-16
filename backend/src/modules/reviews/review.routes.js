@@ -3,7 +3,7 @@ const { body, query } = require("express-validator");
 
 const reviewService = require("./review.service");
 const validate = require("../../middleware/validate");
-const { authenticate, adminOnly } = require("../../middleware/auth");
+const { authenticate, staffOnly } = require("../../middleware/auth");
 const { sendSuccess } = require("../../utils/response");
 const { idParam, isUploadedImage } = require("../../utils/validators");
 const { REVIEW_STATUSES } = require("../../constants/enums");
@@ -88,7 +88,7 @@ router.put("/:id", authenticate, validate(updateRules), async (req, res) => {
 });
 
 // GET /api/reviews?status=pending&rating=&search= — moderation queue (admin)
-router.get("/", adminOnly, validate(listRules), async (req, res) => {
+router.get("/", staffOnly("reviews"), validate(listRules), async (req, res) => {
   const { items, meta } = await reviewService.listReviews({
     status: req.query.status,
     rating: req.query.rating ? Number(req.query.rating) : undefined,
@@ -100,7 +100,7 @@ router.get("/", adminOnly, validate(listRules), async (req, res) => {
 });
 
 // PATCH /api/reviews/:id/status — { status, note? } (admin)
-router.patch("/:id/status", adminOnly, validate(statusRules), async (req, res) => {
+router.patch("/:id/status", staffOnly("reviews"), validate(statusRules), async (req, res) => {
   const data = await reviewService.setReviewStatus(req.params.id, req.body, req.user.userId);
   sendSuccess(res, { message: `Review ${data.status}`, data });
 });

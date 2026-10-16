@@ -5,6 +5,7 @@ const Payment = require("../../models/Payment");
 const AppError = require("../../errors/AppError");
 const { runAtomic } = require("../../utils/atomic");
 const { notifyOrder } = require("../notifications/orderUpdates.service");
+const { isStaff } = require("../../constants/permissions");
 
 /*
  * A simulated online payment gateway ("mockpay"). The flow mirrors a real
@@ -22,7 +23,7 @@ const PUBLIC_FIELDS = "orderId method provider providerOrderId transactionId amo
 
 const findOwnedPayment = async (paymentId, user) => {
   const filter = { _id: paymentId };
-  if (user.role !== "admin") filter.userId = user.userId;
+  if (!isStaff(user)) filter.userId = user.userId;
 
   const payment = await Payment.findOne(filter).select(PUBLIC_FIELDS);
   if (!payment) throw new AppError("Payment not found", 404);

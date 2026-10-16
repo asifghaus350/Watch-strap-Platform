@@ -43,6 +43,8 @@ const addressRules = (partial) => [
 ];
 
 module.exports = {
+  addressRules,
+  normalizePhone,
   createAddressRules: addressRules(false),
   updateAddressRules: [idParam(), ...addressRules(true)],
   addressIdRules: [idParam()],

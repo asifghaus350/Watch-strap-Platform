@@ -10,7 +10,7 @@ const {
   searchRules,
 } = require("./compatibility.validator");
 const validate = require("../../middleware/validate");
-const { adminOnly } = require("../../middleware/auth");
+const { staffOnly } = require("../../middleware/auth");
 
 const router = express.Router();
 
@@ -20,7 +20,7 @@ const router = express.Router();
 router.get("/search", validate(searchRules), compatibilityController.searchStraps);
 
 // Mapping management is admin-only.
-router.use("/mappings", adminOnly);
+router.use("/mappings", staffOnly("catalog"));
 
 // POST /api/compatibility/mappings/bulk — { mappings: [...] }, duplicates skipped
 router.post(

@@ -27,10 +27,10 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
     - `admin/components/` DataTable, fields, PageHeader and StatusPill.
     - `admin/hooks/useListParams` (filters kept in the URL).
   - Watch phone width (390px): content inside a `sr-only` element must not widen the page.
-- Tests: `cd backend && npm test` (528 tests) · `cd frontend && npm test && npm run lint` (278 tests). The Postman collection is built by `docs/postman/build-collection.js` (222 requests, run with newman; refresh its examples with `record-examples.js`).
-- Demo logins after seeding: `admin@watchstrap.local / Admin@12345`, `asha@example.com / Customer@123`, `rahul@example.com / Customer@123`.
+- Tests: `cd backend && npm test` (568 tests) · `cd frontend && npm test && npm run lint` (298 tests) · `cd e2e && npm test` (Playwright, 38 tests: journeys, 390px widths, axe) and `npm run lighthouse`; they use ports 5055/5180 and the `watch_strap_e2e` database (seeded and dropped by global setup/teardown, refuses names not ending in `_e2e`), so stop any check servers first. CI: `.github/workflows/ci.yml`. The Postman collection is built by `docs/postman/build-collection.js` (242 requests, run with newman; refresh its examples with `record-examples.js`).
+- Demo logins after seeding: `admin@watchstrap.local / Admin@12345`, `ops@watchstrap.local / Staff@12345` (operations), `support@watchstrap.local / Staff@12345` (support), `asha@example.com / Customer@123`, `rahul@example.com / Customer@123`.
 
-## Where the project is (2026-10-12)
+## Where the project is (2026-10-16)
 
 | Milestone | Status |
 |---|---|
@@ -54,6 +54,7 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
 | M10 Part 1: smaller first load (lazy pages, vendor file), installable app (PWA) | Done |
 | M10 Part 2: dark mode, strap-on-watch preview | Done |
 | M10 Part 3: WhatsApp order updates | Done |
+| Backlog (2026-10-16): C40 header labels, D44 guest checkout and Track order, D45 staff roles, D43 order emails/SMS and courier (Shiprocket), C39 search, C35 Redis rate limits, C38 e2e tests, axe, Lighthouse and CI | Done |
 | **M10 Part 4: live deployment and launch QA** | **Next** |
 
 Everything still to build, fix or decide is listed in `docs/BACKLOG.md` (tick items there when done). Tier 1 is complete. Known gaps worth fixing during M7 are listed at the end of `docs/DATABASE.md` and in the README's "Known limitations".
@@ -92,5 +93,17 @@ Everything still to build, fix or decide is listed in `docs/BACKLOG.md` (tick it
 - Indexes (C32): admin order search matches an order-number prefix (`WS-…`) through the unique index.
 - Promotion limits (C29): `usageLimit`/`perCustomerLimit`/`usedCount`; checkout `promotionService.redeem` per applied offer (not sets), `release` on cancellation; a sold-out free gift is dropped at checkout. A returned order keeps its coupon and promotion uses. The backend dev server is `node --watch` (no nodemon).
 - SEO (C37): pages call `useSeo` (`hooks/useSeo.js`; `useDocumentTitle` calls it too), which sets the meta description, Open Graph tags, canonical link, robots (`noindex` on private paths) and optional JSON-LD. `/sitemap.xml` and `/robots.txt` come from `modules/seo` at the API's root (the storefront host forwards them; Vite proxies them in development). Blog posts with a future `publishedAt` are scheduled (`livePosts()` in content.service). Content text can hold `![caption](url)` image lines.
+- Guest checkout (D44): `POST /orders/guest` (+ `/guest/quote`) in `checkout.service` (`placeGuestOrder`, shared `createOrder`); each guest order gets its own `User` with `isGuest: true` and `guestEmail` (never reuse one: its token would open the earlier orders). The returned `guestToken` (30 days) only opens `/api/orders` and `/api/payments` (`GUEST_PATHS` in `middleware/auth.js`). Frontend keeps it in `utils/guestOrders.js` (localStorage `ws_guest_orders`); `orderApi.get(id, { guestLink: true })`, cancel, setWhatsApp and the payment calls attach it. `POST /orders/track` + `/track-order` page; guest order page `/order/:id` reuses `OrderDetailPage` with `guest`. Admin Customers hides guests unless `role=guest` or a search.
+- Order updates (D43): `notifications/orderUpdates.service.js` sends each event on every channel that applies (`SENDERS`: whatsapp, email via `email/templates.js` `orderUpdateEmail`, sms via `notifications/sms.js`, MSG91, off unless `SMS_PROVIDER`; tests use `SMS_PROVIDER=test`). Order detail has `orderUpdates` (all) and `whatsappUpdates` (WhatsApp only). Tests that count `Notification` documents must filter by `channel`.
+- Courier (D43): `Order.shipment`; `PATCH /orders/:id/shipment`, `POST /orders/:id/shipment/book` (`shipping/shiprocket.js`, mock `fetch` in tests, `forgetToken()` between them), webhook `POST /api/shipping/courier-updates` (`applyCourierStatus` in order.service). Admin `ParcelPanel` and `UpdatesPanel`; customer `components/account/ParcelInfo.jsx`.
+- Search (C39): `utils/searchTerms.js` (`searchWords`, `stem`, `wordPattern` with ASCII classes so MongoDB runs it, `correctQuery`); `productSearch.service` scores relevance per word and returns `meta.didYouMean`; suggestions return `didYouMean`.
+- Rate limits (C35): `middleware/rateLimit.js` `limiter({ name, limit, message })`; Redis store `redisRateLimitStore.js` (falls back to memory). Tests pass a fake client with `sendCommand` and `skip: () => false`.
+- Accessibility (C38): white text sits on `bg-accent` / `bg-sale-deep` (same in both themes), never on `bg-cognac`/`bg-sale`; `text-muted` is #6e665b for 4.5:1 on sand. Run the axe spec after colour changes.
+- Staff roles (D45): `backend/src/constants/permissions.js` (`ACCESS` areas, `can`, `isStaff`) and `frontend/src/utils/permissions.js` must match. Routes use `staffOnly(area)` / `allow(area)` from `middleware/auth.js` (`adminOnly` = owner only). Use `isStaff(user)`, never `role === "admin"`, for "staff view" checks. Admin nav items carry `area`; `AdminApp` wraps each screen in `<Allowed area>`.
+- Guest orders move into an account (`orders/guestClaim.service.js` `claimGuestOrdersQuietly`) once its email is verified: called in login, reset password, verify email, Google and OTP sign-in; responses carry `claimedOrders`, shown by `components/account/ClaimedOrdersNotice.jsx`.
+- Guest support: `support.service` `accessKey` (HMAC of the id, nothing stored), `GET/POST /support/requests/:number`, page `/support/requests/:number?key=` (`GuestRequestPage`, shares `Conversation` with My requests). Received and staff-reply emails go to whoever left an email.
+- Newsletters: `models/Newsletter.js`, `modules/newsletter/campaign.service.js` (+ routes at `/api/newsletters`, admin only), `utils/lightFormat.js` (safe email HTML/text from the page format), background send with `settleNewsletters()` in tests; progress saved per email (`resumeAfter`) and `resumeNewsletters()` (called from `server.js`) carries on after a restart.
+- `npm run check:services` (`backend/scripts/checkServices.js`): read-only checks of every service in `.env`. Admin `NewslettersPanel` on the Newsletter page reuses `BodyEditor` from ContentAdminPages.
+- Header shortcuts (C40): `Shortcut` in `Header.jsx`, labels from `md`, Track order and Wishlist hidden below `sm` (they are in `MobileMenu`).
 - Activity-log tests wait and clear the log first, because entries are written after the response.
 - In bash heredocs, avoid apostrophes in the text (the tool breaks on them); write a small Python script with the Write tool instead.

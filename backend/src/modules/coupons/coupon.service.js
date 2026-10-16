@@ -36,7 +36,7 @@ const REDEEMED_STATUSES = { $nin: ["cancelled"] };
  * Checks every coupon rule and returns the discount for this subtotal.
  * Throws a 400 whose message tells the customer why the code cannot be used.
  */
-const evaluateCoupon = async (code, { userId, subtotal, now = new Date() }) => {
+const evaluateCoupon = async (code, { userId, guestEmail, subtotal, now = new Date() }) => {
   const coupon = await Coupon.findOne({ code: normalizeCode(code) }).lean();
 
   if (!coupon || !coupon.isActive) {
@@ -62,9 +62,11 @@ const evaluateCoupon = async (code, { userId, subtotal, now = new Date() }) => {
     );
   }
 
-  if (coupon.perUserLimit !== null) {
+  // A guest checkout counts the orders placed with its email (D44); a guest
+  // quote before the email is typed is checked again when the order is placed.
+  if (coupon.perUserLimit !== null && (userId || guestEmail)) {
     const used = await Order.countDocuments({
-      userId,
+      ...(guestEmail ? { guestEmail } : { userId }),
       couponCode: coupon.code,
       orderStatus: REDEEMED_STATUSES,
     });

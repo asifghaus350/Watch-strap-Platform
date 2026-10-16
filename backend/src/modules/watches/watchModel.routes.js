@@ -6,7 +6,7 @@ const { crud } = require("./watchModel.service");
 const { listWatchModelRules, createWatchModelRules } = require("./watchModel.validator");
 const { modelIdRules, createWatchSizeRules } = require("./watchSize.validator");
 const validate = require("../../middleware/validate");
-const { adminOnly, optionalAuth } = require("../../middleware/auth");
+const { staffOnly, optionalAuth } = require("../../middleware/auth");
 
 const router = express.Router();
 
@@ -19,7 +19,7 @@ router.get(
 );
 
 // POST /api/watch-models (admin)
-router.post("/", adminOnly, validate(createWatchModelRules), watchModelController.createWatchModel);
+router.post("/", staffOnly("catalog"), validate(createWatchModelRules), watchModelController.createWatchModel);
 
 // GET /api/watch-models/:id/sizes — sizes of a model
 router.get("/:id/sizes", optionalAuth, validate(modelIdRules), watchSizeController.getSizesByModel);
@@ -27,7 +27,7 @@ router.get("/:id/sizes", optionalAuth, validate(modelIdRules), watchSizeControll
 // POST /api/watch-models/:id/sizes (admin)
 router.post(
   "/:id/sizes",
-  adminOnly,
+  staffOnly("catalog"),
   validate(createWatchSizeRules),
   watchSizeController.createSizeForModel
 );

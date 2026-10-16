@@ -16,8 +16,9 @@ const messageSchema = new mongoose.Schema(
 
 /**
  * A question sent from the contact form. Signed-in customers follow the
- * conversation in "My requests"; guests get staff replies by email or
- * phone (no emails are sent yet).
+ * conversation in "My requests"; guests through a private link (made from
+ * the request id and the server secret, see support.service accessKey).
+ * Both are emailed when the team replies, when they left an email.
  */
 const supportRequestSchema = new mongoose.Schema(
   {

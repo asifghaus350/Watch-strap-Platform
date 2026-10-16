@@ -33,7 +33,7 @@ const CUSTOMER_COLUMNS = [
   ["Name", (user) => user.name],
   ["Email", (user) => user.email],
   ["Mobile", (user) => user.phone],
-  ["Role", (user) => (user.role === "admin" ? "staff" : "customer")],
+  ["Role", (user) => (user.isGuest ? "guest" : user.role)],
   ["Active", (user) => (user.isActive ? "yes" : "no")],
   ["Joined (IST)", (user) => day(user.createdAt)],
   ["Last sign-in (IST)", (user) => day(user.lastLoginAt)],
@@ -45,7 +45,7 @@ const CUSTOMER_COLUMNS = [
 /** Accounts with the same filters as Admin → Customers, newest first. "Spent" counts sales only. */
 const customersCsv = async ({ search, role, isActive }, now = new Date()) => {
   const users = await loadRows(
-    User.find(userFilter({ search, role, isActive })).sort({ createdAt: -1, _id: -1 }).select("name email phone role isActive lastLoginAt createdAt"),
+    User.find(userFilter({ search, role, isActive })).sort({ createdAt: -1, _id: -1 }).select("name email phone role isActive lastLoginAt createdAt isGuest guestEmail"),
     "accounts"
   );
   const stats = await orderStats(users.map((user) => user._id));

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 
 import { supportApi } from '../../../api/endpoints'
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from '../../../components/common/ui'
@@ -65,22 +65,15 @@ export function MyRequestsPage() {
   )
 }
 
-export function MyRequestPage() {
-  const { id } = useParams()
-  const queryClient = useQueryClient()
+/**
+ * One request: the conversation and a reply box. Used by My requests and by
+ * a guest's private link (`orderLink` false: a guest has no order page).
+ */
+function Conversation({ data, onReply, back, orderLink = true }) {
   const { storeName } = useSettings()
-  const request = useQuery({
-    queryKey: ['support', 'mine', id],
-    queryFn: () => supportApi.get(id).then((envelope) => envelope.data),
-  })
-  useDocumentTitle(request.data ? request.data.subject : 'My request')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-
-  if (request.isError) return <ErrorState error={request.error} onRetry={request.refetch} />
-  if (request.isLoading) return <Skeleton className="h-64 w-full" />
-  const data = request.data
 
   const send = async (event) => {
     event.preventDefault()
@@ -91,9 +84,7 @@ export function MyRequestPage() {
     setBusy(true)
     setError('')
     try {
-      const { data: updated } = await supportApi.reply(id, message.trim())
-      queryClient.setQueryData(['support', 'mine', id], updated)
-      queryClient.invalidateQueries({ queryKey: ['support', 'mine'], exact: true })
+      await onReply(message.trim())
       setMessage('')
     } catch (err) {
       setError(err.fieldErrors?.message || err.message)
@@ -104,9 +95,7 @@ export function MyRequestPage() {
 
   return (
     <div>
-      <Link to="/account/support" className="text-sm text-muted hover:text-ink">
-        ← All requests
-      </Link>
+      {back}
       <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-2xl">{data.subject}</h2>
@@ -115,9 +104,13 @@ export function MyRequestPage() {
             {data.order ? (
               <>
                 {' · '}
-                <Link to={`/account/orders/${data.order._id}`} className="underline underline-offset-2">
-                  {data.order.orderNumber}
-                </Link>
+                {orderLink ? (
+                  <Link to={`/account/orders/${data.order._id}`} className="underline underline-offset-2">
+                    {data.order.orderNumber}
+                  </Link>
+                ) : (
+                  data.order.orderNumber
+                )}
               </>
             ) : null}
           </p>
@@ -165,6 +158,80 @@ export function MyRequestPage() {
           Send reply
         </Button>
       </form>
+    </div>
+  )
+}
+
+export function MyRequestPage() {
+  const { id } = useParams()
+  const queryClient = useQueryClient()
+  const request = useQuery({
+    queryKey: ['support', 'mine', id],
+    queryFn: () => supportApi.get(id).then((envelope) => envelope.data),
+  })
+  useDocumentTitle(request.data ? request.data.subject : 'My request')
+
+  if (request.isError) return <ErrorState error={request.error} onRetry={request.refetch} />
+  if (request.isLoading) return <Skeleton className="h-64 w-full" />
+
+  const reply = async (message) => {
+    const { data: updated } = await supportApi.reply(id, message)
+    queryClient.setQueryData(['support', 'mine', id], updated)
+    queryClient.invalidateQueries({ queryKey: ['support', 'mine'], exact: true })
+  }
+
+  return (
+    <Conversation
+      data={request.data}
+      onReply={reply}
+      back={
+        <Link to="/account/support" className="text-sm text-muted hover:text-ink">
+          ← All requests
+        </Link>
+      }
+    />
+  )
+}
+
+/** A guest's request, opened with the private link from the contact form or an email. */
+export function GuestRequestPage() {
+  const { number } = useParams()
+  const [params] = useSearchParams()
+  const key = params.get('key') || ''
+  const queryClient = useQueryClient()
+  const request = useQuery({
+    queryKey: ['support', 'guest', number, key],
+    queryFn: () => supportApi.byKey(number, key).then((envelope) => envelope.data),
+    enabled: Boolean(key),
+    retry: false,
+  })
+  useDocumentTitle(request.data ? request.data.subject : 'Your request')
+
+  const reply = async (message) => {
+    const { data: updated } = await supportApi.replyByKey(number, key, message)
+    queryClient.setQueryData(['support', 'guest', number, key], updated)
+  }
+
+  return (
+    <div className="container-page max-w-3xl py-10">
+      {!key || request.error?.status === 404 ? (
+        <EmptyState
+          title="This link does not open a request"
+          text="Use the full link from our email, or send us a new message."
+          action={<Button to="/contact">Contact us</Button>}
+        />
+      ) : request.isError ? (
+        <ErrorState error={request.error} onRetry={request.refetch} />
+      ) : request.isLoading ? (
+        <Skeleton className="h-64 w-full" />
+      ) : (
+        <Conversation
+          data={request.data}
+          onReply={reply}
+          orderLink={false}
+          back={<p className="text-sm text-muted">Keep the link to this page to follow your request.</p>}
+        />
+      )}
     </div>
   )
 }

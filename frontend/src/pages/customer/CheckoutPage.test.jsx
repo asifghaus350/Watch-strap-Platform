@@ -261,7 +261,7 @@ describe('MockPaymentPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Pay ₹2,499' }))
 
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/account/orders/o1?placed=1'))
-    expect(paymentApi.verify).toHaveBeenCalledWith({ paymentId: 'pay1', providerOrderId: 'mockpay_order_1', outcome: 'success' })
+    expect(paymentApi.verify).toHaveBeenCalledWith({ paymentId: 'pay1', providerOrderId: 'mockpay_order_1', outcome: 'success' }, 'o1')
   })
 
   it('stays on the page after a failed payment so the customer can retry', async () => {

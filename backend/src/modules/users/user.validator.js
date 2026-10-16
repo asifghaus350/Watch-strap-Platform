@@ -14,7 +14,7 @@ const userIdRules = [idParam()];
 // GET /api/users?search=&role=&isActive=&page=&limit=
 const listUserRules = [
   query("search").optional().isString().isLength({ max: 100 }),
-  query("role").optional().isIn(USER_ROLES).withMessage("Unknown role"),
+  query("role").optional().isIn([...USER_ROLES, "guest", "staff"]).withMessage("Unknown role"),
   query("isActive").optional().isIn(["true", "false"]).withMessage("isActive must be true or false"),
   query("page").optional().isInt({ min: 1 }).withMessage("page must be a positive integer"),
   query("limit").optional().isInt({ min: 1, max: 50 }).withMessage("limit must be between 1 and 50"),

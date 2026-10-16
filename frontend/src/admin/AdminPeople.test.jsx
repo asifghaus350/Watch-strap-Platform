@@ -161,11 +161,12 @@ describe('CustomersPage', () => {
     const link = await screen.findByRole('link', { name: 'Asha Rao' })
     expect(link).toHaveAttribute('href', '/admin/customers/u1')
     expect(screen.getByText('₹5,195')).toBeInTheDocument()
-    expect(screen.getByText('Staff', { selector: 'span' })).toBeInTheDocument()
+    expect(screen.getByText('Admin', { selector: 'span' })).toBeInTheDocument()
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Role' }), 'admin')
-    await waitFor(() => expect(adminUserApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ role: 'admin' })))
-    expect(screen.getByTestId('location')).toHaveTextContent('role=admin')
+    // "Staff" lists every staff role (D45).
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Role' }), 'staff')
+    await waitFor(() => expect(adminUserApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ role: 'staff' })))
+    expect(screen.getByTestId('location')).toHaveTextContent('role=staff')
   })
 
   it('creates an account after checking the form', async () => {
@@ -245,17 +246,17 @@ describe('CustomerDetailPage', () => {
   it('saves a new role for someone else', async () => {
     const user = userEvent.setup()
     adminUserApi.get.mockReturnValue(envelope({ user: customer() }))
-    adminUserApi.update.mockReturnValue(envelope({ user: customer({ role: 'admin' }) }))
+    adminUserApi.update.mockReturnValue(envelope({ user: customer({ role: 'support' }) }))
     renderAdmin('/admin/customers/u1')
 
     await user.click(await screen.findByRole('button', { name: 'Edit' }))
     const dialog = screen.getByRole('dialog', { name: 'Edit Asha Rao' })
     expect(within(dialog).queryByLabelText('Email')).not.toBeInTheDocument()
-    await user.selectOptions(within(dialog).getByLabelText('Role'), 'admin')
+    await user.selectOptions(within(dialog).getByLabelText('Role'), 'support')
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
 
-    await waitFor(() => expect(adminUserApi.update).toHaveBeenCalledWith('u1', { name: 'Asha Rao', role: 'admin' }))
-    expect(await screen.findByText('Staff')).toBeInTheDocument()
+    await waitFor(() => expect(adminUserApi.update).toHaveBeenCalledWith('u1', { name: 'Asha Rao', role: 'support' }))
+    expect(await screen.findByText('Support')).toBeInTheDocument()
   })
 })
 

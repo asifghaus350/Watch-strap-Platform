@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import { adminUserApi, orderApi } from '../../api/endpoints'
 import { Badge, Button, ErrorState, Skeleton } from '../../components/common/ui'
 import { useAuth } from '../../context/AuthContext'
+import { ROLE_LABELS, isStaff } from '../../utils/permissions'
 import { useToast } from '../../context/ToastContext'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { formatPhone, formatPrice } from '../../utils/format'
@@ -98,7 +99,8 @@ export default function CustomerDetailPage() {
         title={
           <span className="flex flex-wrap items-center gap-3">
             {user.name}
-            {user.role === 'admin' ? <Badge tone="info">Staff</Badge> : null}
+            {isStaff(user) ? <Badge tone="info">{ROLE_LABELS[user.role]}</Badge> : null}
+            {user.isGuest ? <Badge tone="muted">Guest checkout</Badge> : null}
             <StatusPill active={user.isActive} />
           </span>
         }
@@ -125,6 +127,8 @@ export default function CustomerDetailPage() {
           </>
         }
         actions={
+          // Only an admin edits accounts and roles (D45).
+          me?.role !== 'admin' || user.isGuest ? null : (
           <>
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               Edit
@@ -135,6 +139,7 @@ export default function CustomerDetailPage() {
               </Button>
             )}
           </>
+          )
         }
       />
 

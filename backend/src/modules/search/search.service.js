@@ -4,8 +4,9 @@ const Product = require("../../models/Product");
 const WatchBrand = require("../../models/WatchBrand");
 const WatchModel = require("../../models/WatchModel");
 const WatchSeries = require("../../models/WatchSeries");
-const { escapeRegex } = require("../../utils/regex");
 const { fold, watchLabel } = require("../../utils/watchLabel");
+const { searchWords, stem, wordPattern, vocabularyOf, correctQuery } = require("../../utils/searchTerms");
+const { searchVocabulary } = require("../catalog/productSearch.service");
 
 const LIMITS = { products: 5, watches: 5, categories: 3 };
 
@@ -14,15 +15,19 @@ const LIMITS = { products: 5, watches: 5, categories: 3 };
  * watches (brand, series or model, so "presage" leads to the Presage
  * page), strap types and, for "20" or "20mm", that lug width.
  *
- * Each word must appear (in any order), so "seiko cocktail" finds the
- * Seiko Presage Cocktail Time.
+ * Each word must appear (in any order) at the start of a word, plurals
+ * finding the singular, so "seiko cocktail" finds the Seiko Presage
+ * Cocktail Time. When nothing matches, `didYouMean` offers the closest
+ * known words ("lether" → "leather", C39).
  *
- * @returns {{ query, products, watches, categories, lugWidths }}
+ * @returns {{ query, products, watches, categories, lugWidths, didYouMean }}
  */
-const suggest = async (rawQuery) => {
+const suggest = async (rawQuery, { corrected = false } = {}) => {
   const query = rawQuery.trim().replace(/\s+/g, " ");
-  const words = query.split(" ").filter(Boolean).slice(0, 5);
-  const patterns = words.map((word) => new RegExp(escapeRegex(word), "i"));
+  const words = searchWords(query).slice(0, 5);
+  // Only punctuation (".*"): nothing to look for.
+  if (!words.length) return { query, products: [], watches: [], categories: [], lugWidths: [], didYouMean: null };
+  const patterns = words.map(wordPattern);
   const allWords = (field) => ({ $and: patterns.map((pattern) => ({ [field]: pattern })) });
 
   const widthMatch = /^(\d{2}(?:\.\d)?)\s*(mm)?$/i.exec(query);
@@ -47,7 +52,7 @@ const suggest = async (rawQuery) => {
     WatchModel.find({ isActive: true }).sort({ name: 1 }).select("name slug seriesId").lean(),
   ]);
 
-  const folded = words.map(fold);
+  const folded = words.map((word) => fold(stem(word)));
   const matches = (label) => {
     const text = fold(label);
     return folded.every((word) => text.includes(word));
@@ -72,13 +77,24 @@ const suggest = async (rawQuery) => {
   ];
   const watches = candidates.filter((watch) => matches(watch.label)).slice(0, LIMITS.watches);
 
-  return {
+  const found = {
     query,
     products: products.map(({ _id, name, slug, images, minPrice }) => ({ _id, name, slug, image: images?.[0] ?? null, fromPrice: minPrice })),
     watches,
     categories: categories.map(({ _id, name, slug }) => ({ _id, name, slug })),
     lugWidths: lugWidths.map(({ label }) => ({ label })),
+    didYouMean: null,
   };
+
+  const nothing = !found.products.length && !found.watches.length && !found.categories.length && !found.lugWidths.length;
+  if (!nothing || corrected || !words.length) return found;
+
+  const vocabulary = new Set([...(await searchVocabulary()), ...vocabularyOf(candidates.map((watch) => watch.label))]);
+  const better = correctQuery(query, vocabulary);
+  if (!better) return found;
+  const retried = await suggest(better, { corrected: true });
+  const any = retried.products.length || retried.watches.length || retried.categories.length;
+  return any ? { ...retried, query, didYouMean: better } : found;
 };
 
 module.exports = { LIMITS, suggest };

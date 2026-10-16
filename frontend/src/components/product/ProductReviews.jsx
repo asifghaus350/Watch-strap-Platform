@@ -28,16 +28,26 @@ function Breakdown({ summary, active, onPick }) {
               onClick={() => onPick(active === stars ? null : stars)}
               disabled={count === 0}
               aria-pressed={active === stars}
-              aria-label={`${stars} stars: ${pluralize(count, 'review')}${active === stars ? ' (showing)' : ''}`}
               className={`flex w-full items-center gap-2 rounded px-1 py-0.5 text-xs disabled:cursor-default ${
                 active === stars ? 'bg-sand font-medium' : 'hover:bg-sand/60 disabled:hover:bg-transparent'
               }`}
             >
-              <span className="w-10 shrink-0 text-left">{stars} ★</span>
+              {/* The name is read from the screen-reader text; the star and number are for the eye. */}
+              <span className="w-10 shrink-0 text-left">
+                <span aria-hidden="true">{stars} ★</span>
+                <span className="sr-only">{stars} stars:</span>
+              </span>
               <span className="h-2 flex-1 overflow-hidden rounded-full bg-sand" aria-hidden="true">
                 <span className="block h-full rounded-full bg-cognac" style={{ width: `${percent}%` }} />
               </span>
-              <span className="w-6 shrink-0 text-right text-muted">{count}</span>
+              {/* A space for the spoken name ("5 stars: 4 reviews"); a flex container ignores it. */}{' '}
+              <span className="w-6 shrink-0 text-right text-muted">
+                <span aria-hidden="true">{count}</span>
+                <span className="sr-only">
+                  {pluralize(count, 'review')}
+                  {active === stars ? ' (showing)' : ''}
+                </span>
+              </span>
             </button>
           </li>
         )

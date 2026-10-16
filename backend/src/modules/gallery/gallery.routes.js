@@ -3,7 +3,7 @@ const { body, query } = require("express-validator");
 
 const galleryService = require("./gallery.service");
 const validate = require("../../middleware/validate");
-const { authenticate, adminOnly } = require("../../middleware/auth");
+const { authenticate, staffOnly } = require("../../middleware/auth");
 const { sendSuccess } = require("../../utils/response");
 const { idParam, isUploadedImage } = require("../../utils/validators");
 const { GALLERY_STATUSES } = require("../../constants/enums");
@@ -63,7 +63,7 @@ router.delete("/:id", authenticate, validate([idParam()]), async (req, res) => {
 // GET /api/gallery/manage?status= — moderation queue (admin)
 router.get(
   "/manage",
-  adminOnly,
+  staffOnly("community"),
   validate([...pageRules, query("status").optional().isIn(GALLERY_STATUSES).withMessage("Unknown status")]),
   async (req, res) => {
     const { items, meta } = await galleryService.listForAdmin({
@@ -78,7 +78,7 @@ router.get(
 // PATCH /api/gallery/:id/status — { status, note? } (admin)
 router.patch(
   "/:id/status",
-  adminOnly,
+  staffOnly("community"),
   validate([
     idParam(),
     body("status").isIn(GALLERY_STATUSES).withMessage(`status must be one of: ${GALLERY_STATUSES.join(", ")}`),

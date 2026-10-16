@@ -13,11 +13,13 @@ const { runAtomic } = require("../../utils/atomic");
 const { istDayStart, addDays } = require("../../utils/indiaTime");
 const orderUpdates = require("../notifications/orderUpdates.service");
 const { ORDER_UPDATE_EVENTS } = require("../../constants/enums");
+const { can, isStaff } = require("../../constants/permissions");
+const shiprocket = require("../shipping/shiprocket");
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** A customer only ever sees their own orders; a foreign id is a 404. */
-const ownerFilter = (user) => (user.role === "admin" ? {} : { userId: user.userId });
+/** A customer only ever sees their own orders; a foreign id is a 404. Staff see every order. */
+const ownerFilter = (user) => (isStaff(user) ? {} : { userId: user.userId });
 
 const findVisible = async (orderId, user) => {
   const order = await Order.findOne({ _id: orderId, ...ownerFilter(user) });
@@ -27,9 +29,10 @@ const findVisible = async (orderId, user) => {
 
 /** What the viewer may do next with this order. */
 const actionsFor = (order, user) => {
-  if (user.role === "admin") {
+  if (isStaff(user)) {
     return {
-      nextStatuses: ORDER_TRANSITIONS[order.orderStatus].filter(
+      // Support staff may cancel but not move an order along (D45).
+      nextStatuses: ORDER_TRANSITIONS[order.orderStatus].filter((status) => can(user, "fulfilment") || status === "cancelled").filter(
         // An online order is confirmed by its payment, not by hand.
         (status) => !(status === "confirmed" && order.paymentMethod === "mock" && order.paymentStatus !== "paid")
       ),
@@ -54,17 +57,21 @@ const toDetail = async (order, user) => {
   delete detail.idempotencyKey;
   delete detail.__v;
 
-  if (user.role === "admin") {
+  if (isStaff(user)) {
     await Order.populate(detail, [
-      { path: "userId", select: "name email phone" },
+      { path: "userId", select: "name email phone isGuest" },
       // Who made each status change (null = the system, e.g. a verified payment).
       { path: "statusHistory.by", select: "name role" },
     ]);
-    detail.customerOrderCount = await Order.countDocuments({ userId: order.userId });
+    // A guest (D44) is known by the email typed at checkout.
+    if (order.guestEmail && detail.userId) detail.userId.email = order.guestEmail;
+    detail.customerOrderCount = await Order.countDocuments(order.guestEmail ? { guestEmail: order.guestEmail } : { userId: order.userId });
   }
 
   // WhatsApp updates sent for this order (admins also see why one failed).
-  detail.whatsappUpdates = await orderUpdates.updatesFor(order._id, { withErrors: user.role === "admin" });
+  // Updates sent for this order on every channel (D43); whatsappUpdates keeps the WhatsApp ones.
+  detail.orderUpdates = await orderUpdates.updatesFor(order._id, { withErrors: isStaff(user) });
+  detail.whatsappUpdates = detail.orderUpdates.filter((update) => update.channel === "whatsapp");
 
   return { ...detail, payment, actions: actionsFor(order, user) };
 };
@@ -80,7 +87,13 @@ const toListItem = (order) => ({
   itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
   preview: order.items.slice(0, 3).map((item) => ({ productName: item.productName, image: item.image })),
   customer: order.userId?.name
-    ? { _id: order.userId._id, name: order.userId.name, email: order.userId.email, phone: order.userId.phone }
+    ? {
+        _id: order.userId._id,
+        name: order.userId.name,
+        email: order.userId.email ?? order.guestEmail ?? undefined,
+        phone: order.userId.phone,
+        isGuest: Boolean(order.userId.isGuest),
+      }
     : undefined,
 });
 
@@ -107,7 +120,7 @@ const searchFilter = async (search) => {
   }
   const pattern = new RegExp(escapeRegex(text), "i");
   const userIds = await User.find({ $or: [{ name: pattern }, { email: pattern }, { phone: pattern }] }).distinct("_id");
-  return { $or: [{ orderNumber: pattern }, { userId: { $in: userIds } }] };
+  return { $or: [{ orderNumber: pattern }, { guestEmail: pattern }, { userId: { $in: userIds } }] };
 };
 
 /** Orders per status for the admin's current filters (all statuses, not just the selected one). */
@@ -126,7 +139,7 @@ const listOrders = async (
   { status, paymentStatus, paymentMethod, search, from, to, userId, sort = "newest", page = 1, limit = 10 }
 ) => {
   const filter = { ...ownerFilter(user) };
-  const isAdmin = user.role === "admin";
+  const isAdmin = isStaff(user);
 
   if (isAdmin) {
     if (userId) filter.userId = userId;
@@ -146,10 +159,10 @@ const listOrders = async (
     .sort(SORTS[isAdmin ? sort : "newest"] || SORTS.newest)
     .skip((page - 1) * limit)
     .limit(limit)
-    .select("orderNumber createdAt orderStatus paymentStatus paymentMethod total items userId")
+    .select("orderNumber createdAt orderStatus paymentStatus paymentMethod total items userId guestEmail")
     .lean();
 
-  if (isAdmin) query.populate({ path: "userId", select: "name email phone" });
+  if (isAdmin) query.populate({ path: "userId", select: "name email phone isGuest" });
 
   const [orders, total, statusCounts] = await Promise.all([
     query,
@@ -292,12 +305,92 @@ const announce = (order, status) => {
   if (ORDER_UPDATE_EVENTS.includes(status)) orderUpdates.notifyOrder(order._id, status);
 };
 
-/** Admin: any allowed lifecycle step. */
-const changeStatus = async (orderId, { status, note }, admin) => {
+/** The courier fields staff may type in (D43); empty ones are cleared. */
+const manualShipment = (current, { courier, awb, trackingUrl }) => ({
+  ...(current || {}),
+  provider: current?.provider || "manual",
+  courier: courier?.trim() || null,
+  awb: awb?.trim() || null,
+  trackingUrl: trackingUrl?.trim() || null,
+  bookedAt: current?.bookedAt || new Date(),
+});
+
+/**
+ * Staff: any allowed lifecycle step. Marking an order shipped may carry the
+ * courier and tracking number, saved before the customer is told.
+ */
+const changeStatus = async (orderId, { status, note, shipment }, admin) => {
+  if (status !== "cancelled" && !can(admin, "fulfilment")) {
+    throw new AppError("You are not authorized to perform this action", 403);
+  }
   const order = await findVisible(orderId, admin);
-  const updated = await transition(order, status, { by: admin.userId, note });
+  let updated = await transition(order, status, { by: admin.userId, note });
+  if (status === "shipped" && shipment) {
+    updated = await Order.findByIdAndUpdate(order._id, { $set: { shipment: manualShipment(updated.shipment?.toObject?.() ?? updated.shipment, shipment) } }, { returnDocument: "after" });
+  }
   announce(updated, status);
   return toDetail(updated, admin);
+};
+
+const SHIPPABLE = ["confirmed", "processing", "shipped", "delivered"];
+
+/** Staff: type in or correct the courier and tracking number (D43). */
+const setShipment = async (orderId, fields, user) => {
+  const order = await findVisible(orderId, user);
+  if (!SHIPPABLE.includes(order.orderStatus)) {
+    throw new AppError(`An order that is ${order.orderStatus} has no parcel to track`, 400);
+  }
+  order.shipment = manualShipment(order.shipment?.toObject?.(), fields);
+  await order.save();
+  return toDetail(order, user);
+};
+
+/** Staff: book the parcel with Shiprocket and keep its courier and tracking number (D43). */
+const bookCourier = async (orderId, user) => {
+  if (!shiprocket.isConfigured()) throw new AppError("Shiprocket is not set up on this store", 400);
+  const order = await findVisible(orderId, user);
+  if (!["confirmed", "processing"].includes(order.orderStatus)) {
+    throw new AppError("Book the courier once the order is confirmed and before it ships", 400);
+  }
+  if (order.shipment?.awb) throw new AppError(`This order already has a tracking number (${order.shipment.awb})`, 409);
+
+  const owner = order.guestEmail ? null : await User.findById(order.userId).select("email").lean();
+  const booked = await shiprocket.bookShipment(order.toObject(), order.guestEmail || owner?.email);
+  order.shipment = { provider: "shiprocket", ...booked, bookedAt: new Date() };
+  await order.save();
+  return toDetail(order, user);
+};
+
+// What Shiprocket's tracking statuses mean for the order (D43).
+const COURIER_SHIPPED = ["PICKED UP", "SHIPPED", "IN TRANSIT", "REACHED AT DESTINATION HUB", "OUT FOR DELIVERY"];
+const COURIER_DELIVERED = ["DELIVERED"];
+const FORWARD = ["confirmed", "processing", "shipped", "delivered"];
+
+/**
+ * The courier's tracking webhook: records the latest status and moves the
+ * order forward when the parcel is picked up or delivered (as the system,
+ * with the courier's words as the note). Unknown tracking numbers and
+ * orders that were cancelled are left alone.
+ * @returns {Promise<boolean>} whether an order was found
+ */
+const applyCourierStatus = async ({ awb, status, at }) => {
+  const order = await Order.findOne({ "shipment.awb": String(awb) });
+  if (!order) return false;
+
+  const word = String(status || "").trim().toUpperCase();
+  const when = at && !Number.isNaN(Date.parse(at)) ? new Date(at) : new Date();
+  await Order.updateOne({ _id: order._id }, { $set: { "shipment.lastStatus": word.slice(0, 60), "shipment.lastEventAt": when } });
+
+  const target = COURIER_DELIVERED.includes(word) ? "delivered" : COURIER_SHIPPED.includes(word) ? "shipped" : null;
+  if (!target || !FORWARD.includes(order.orderStatus)) return true;
+
+  let current = order;
+  while (FORWARD.indexOf(current.orderStatus) < FORWARD.indexOf(target)) {
+    const next = FORWARD[FORWARD.indexOf(current.orderStatus) + 1];
+    current = await transition(current, next, { by: null, note: `Courier update: ${word.toLowerCase()}` });
+    announce(current, next);
+  }
+  return true;
 };
 
 /**
@@ -313,10 +406,10 @@ const setWhatsAppUpdates = async (orderId, enabled, user) => {
   return toDetail(order, user);
 };
 
-/** Admin: send a failed WhatsApp update again. */
-const resendWhatsApp = async (orderId, event, admin) => {
+/** Staff: send a failed update again (WhatsApp by default; email or SMS too, D43). */
+const resendWhatsApp = async (orderId, event, admin, channel = "whatsapp") => {
   const order = await findVisible(orderId, admin);
-  await orderUpdates.resend(order._id, event);
+  await orderUpdates.resend(order._id, event, channel);
   return toDetail(order, admin);
 };
 
@@ -324,14 +417,14 @@ const resendWhatsApp = async (orderId, event, admin) => {
 const cancelOrder = async (orderId, { reason }, user) => {
   const order = await findVisible(orderId, user);
 
-  if (user.role !== "admin" && !CUSTOMER_CANCELLABLE.includes(order.orderStatus)) {
+  if (!isStaff(user) && !CUSTOMER_CANCELLABLE.includes(order.orderStatus)) {
     throw new AppError(
       `This order is already ${order.orderStatus} and can no longer be cancelled. Please contact support.`,
       400
     );
   }
 
-  const who = user.role === "admin" ? "Cancelled by the store" : "Cancelled by customer";
+  const who = isStaff(user) ? "Cancelled by the store" : "Cancelled by customer";
   const updated = await transition(order, "cancelled", {
     by: user.userId,
     note: reason ? `${who}: ${reason}` : who,
@@ -341,9 +434,66 @@ const cancelOrder = async (orderId, { reason }, user) => {
   return toDetail(updated, user);
 };
 
+const NOT_FOUND_BY_CONTACT = "We could not find an order with that number and email or mobile number";
+
+/** "+91 98765 43210" → "9876543210"; an email is lowercased. */
+const normaliseContact = (contact) => {
+  const text = String(contact).trim();
+  return text.includes("@") ? { email: text.toLowerCase() } : { phone: text.replace(/[\s()-]/g, "").replace(/^(\+91|91|0)(?=\d{10}$)/, "") };
+};
+
+/**
+ * "Track order" (D44): anyone with the order number and the email or
+ * mobile number used for it sees where it is, without signing in. The
+ * answer leaves out the street address and the payment ids, and a wrong
+ * pair gets the same 404 as an unknown number.
+ */
+const trackOrder = async ({ orderNumber, contact }) => {
+  const order = await Order.findOne({ orderNumber: String(orderNumber).trim().toUpperCase() });
+  if (!order) throw new AppError(NOT_FOUND_BY_CONTACT, 404);
+
+  const owner = await User.findById(order.userId).select("email phone").lean();
+  const { email, phone } = normaliseContact(contact);
+  const matches = email
+    ? email === order.guestEmail || email === owner?.email
+    : phone === order.shippingAddress.phone || phone === owner?.phone;
+  if (!matches) throw new AppError(NOT_FOUND_BY_CONTACT, 404);
+
+  const detail = await toDetail(order, { role: "customer" });
+  const { city, state, postalCode } = detail.shippingAddress;
+  return {
+    _id: detail._id,
+    orderNumber: detail.orderNumber,
+    createdAt: detail.createdAt,
+    orderStatus: detail.orderStatus,
+    paymentStatus: detail.paymentStatus,
+    paymentMethod: detail.paymentMethod,
+    items: detail.items,
+    subtotal: detail.subtotal,
+    promotionDiscount: detail.promotionDiscount,
+    promotions: detail.promotions,
+    discount: detail.discount,
+    couponCode: detail.couponCode,
+    shippingFee: detail.shippingFee,
+    tax: detail.tax,
+    total: detail.total,
+    shippingAddress: { city, state, postalCode },
+    shipment: detail.shipment
+      ? { courier: detail.shipment.courier, awb: detail.shipment.awb, trackingUrl: detail.shipment.trackingUrl, lastStatus: detail.shipment.lastStatus }
+      : null,
+    statusHistory: detail.statusHistory.map(({ status, note, at }) => ({ status, note, at })),
+    isGuestOrder: Boolean(order.guestEmail),
+    actions: { canPay: detail.actions.canPay },
+  };
+};
+
 module.exports = {
   listOrders,
   getOrder,
+  trackOrder,
+  setShipment,
+  bookCourier,
+  applyCourierStatus,
   changeStatus,
   cancelOrder,
   setWhatsAppUpdates,

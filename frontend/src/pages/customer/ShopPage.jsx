@@ -48,8 +48,8 @@ function useChips(filters) {
   }, [filters, strapTypes, collections, materials, colors])
 }
 
-function pageTitle(filters, chips) {
-  if (filters.search) return `Results for “${filters.search}”`
+function pageTitle(filters, chips, didYouMean) {
+  if (filters.search) return `Results for “${didYouMean || filters.search}”`
   if (filters.onSale) return 'Sale'
   if (filters.newArrival) return 'New arrivals'
   if (filters.bestSeller) return 'Best sellers'
@@ -74,7 +74,7 @@ export default function ShopPage() {
   })
 
   const chips = useChips(filters)
-  const title = pageTitle(filters, chips)
+  const title = pageTitle(filters, chips, data?.meta?.didYouMean)
   useDocumentTitle(title)
 
   const products = data?.data || []
@@ -99,6 +99,15 @@ export default function ShopPage() {
         {meta ? (
           <p className="mt-2 text-sm text-muted" aria-live="polite">
             {meta.total} {meta.total === 1 ? 'strap' : 'straps'}
+          </p>
+        ) : null}
+        {meta?.didYouMean ? (
+          // Nothing matched what was typed; these are for the closest words (C39).
+          <p className="mt-2 text-sm text-ink-soft">
+            No straps match “{filters.search}”. Showing results for <strong>{meta.didYouMean}</strong>.{' '}
+            <button type="button" onClick={() => change({ search: meta.didYouMean })} className="font-medium underline underline-offset-2">
+              Search for “{meta.didYouMean}” instead
+            </button>
           </p>
         ) : null}
       </div>

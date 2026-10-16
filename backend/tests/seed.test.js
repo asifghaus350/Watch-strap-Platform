@@ -26,7 +26,7 @@ const slugs = (res) => res.body.data.items.map((item) => item.slug);
 describe("seed data", () => {
   it("creates the demo catalog the spec asks for", async () => {
     expect(summary).toMatchObject({
-      users: 3,
+      users: 5,
       watchBrands: 8,
       products: 24,
       variants: 110,

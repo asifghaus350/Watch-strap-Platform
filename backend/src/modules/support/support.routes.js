@@ -1,9 +1,9 @@
 const express = require("express");
-const { body, query } = require("express-validator");
+const { body, param, query } = require("express-validator");
 
 const supportService = require("./support.service");
 const validate = require("../../middleware/validate");
-const { authenticate, adminOnly, optionalAuth } = require("../../middleware/auth");
+const { authenticate, staffOnly, optionalAuth } = require("../../middleware/auth");
 const { formLimiter } = require("../../middleware/rateLimit");
 const { sendSuccess } = require("../../utils/response");
 const { idParam } = require("../../utils/validators");
@@ -78,8 +78,26 @@ router.post("/mine/:id/replies", authenticate, validate([idParam(), messageRule(
   sendSuccess(res, { status: 201, message: "Message sent", data });
 });
 
+// A guest's request through the private link from the contact form and the emails.
+const keyRules = [
+  param("number").matches(/^SR-\d{6}-\d{4,}$/i).withMessage("Unknown request"),
+  query("key").optional().isString().isLength({ max: 64 }),
+  body("key").optional().isString().isLength({ max: 64 }),
+];
+
+// GET /api/support/requests/:number?key= — the conversation
+router.get("/requests/:number", validate(keyRules), async (req, res) => {
+  sendSuccess(res, { message: "Your request", data: await supportService.getByKey(req.params.number, req.query.key) });
+});
+
+// POST /api/support/requests/:number/replies — { key, message }
+router.post("/requests/:number/replies", formLimiter, validate([...keyRules, messageRule()]), async (req, res) => {
+  const data = await supportService.replyByKey(req.params.number, req.body.key, req.body);
+  sendSuccess(res, { status: 201, message: "Message sent", data });
+});
+
 // GET /api/support?status=&topic=&waiting=&search= — the inbox (admin)
-router.get("/", adminOnly, validate(listRules), async (req, res) => {
+router.get("/", staffOnly("community"), validate(listRules), async (req, res) => {
   const { items, meta } = await supportService.listRequests({
     status: req.query.status,
     topic: req.query.topic,
@@ -92,18 +110,18 @@ router.get("/", adminOnly, validate(listRules), async (req, res) => {
 });
 
 // GET /api/support/:id (admin)
-router.get("/:id", adminOnly, validate([idParam()]), async (req, res) => {
+router.get("/:id", staffOnly("community"), validate([idParam()]), async (req, res) => {
   sendSuccess(res, { message: "Support request", data: await supportService.getRequest(req.params.id) });
 });
 
 // POST /api/support/:id/replies — { message, status? } (admin)
-router.post("/:id/replies", adminOnly, validate([idParam(), messageRule(), statusRule(true)]), async (req, res) => {
+router.post("/:id/replies", staffOnly("community"), validate([idParam(), messageRule(), statusRule(true)]), async (req, res) => {
   const data = await supportService.replyAsStaff(req.params.id, req.user.userId, req.body);
   sendSuccess(res, { status: 201, message: "Reply sent", data });
 });
 
 // PATCH /api/support/:id/status — { status } (admin)
-router.patch("/:id/status", adminOnly, validate([idParam(), statusRule(false)]), async (req, res) => {
+router.patch("/:id/status", staffOnly("community"), validate([idParam(), statusRule(false)]), async (req, res) => {
   const data = await supportService.setStatus(req.params.id, req.body);
   sendSuccess(res, { message: "Status updated", data });
 });

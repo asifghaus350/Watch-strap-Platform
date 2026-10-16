@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 
 import OrderStatusTimeline from '../../../components/account/OrderStatusTimeline'
+import ParcelInfo from '../../../components/account/ParcelInfo'
 import WhatsAppUpdates from '../../../components/account/WhatsAppUpdates'
 import Icon from '../../../components/common/Icon'
 import { Badge, Button, ErrorState, Skeleton } from '../../../components/common/ui'
@@ -41,7 +42,7 @@ function ItemReview({ item, review, onOpen }) {
   )
 }
 
-function PlacedBanner({ order }) {
+function PlacedBanner({ order, guest }) {
   const paid = order.paymentStatus === 'paid'
 
   return (
@@ -58,6 +59,12 @@ function PlacedBanner({ order }) {
               : `Please keep ${formatPrice(order.total)} ready for the courier.`}{' '}
             We will send updates as your strap is packed and shipped.
           </p>
+          {guest ? (
+            <p className="mt-2 text-sm text-white/80">
+              Keep your order number <strong className="text-white">{order.orderNumber}</strong>: with your email or mobile number it
+              finds this order on any device under Track order.
+            </p>
+          ) : null}
         </div>
       </div>
     </div>
@@ -152,7 +159,8 @@ function Totals({ order }) {
   )
 }
 
-export default function OrderDetailPage() {
+/** `guest`: an order from guest checkout (D44), opened with this browser's order link. */
+export default function OrderDetailPage({ guest = false }) {
   const { id } = useParams()
   const [params] = useSearchParams()
   const { data: order, isLoading, isError, error, refetch } = useOrder(id)
@@ -178,12 +186,12 @@ export default function OrderDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Link to="/account/orders" className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
+      <Link to={guest ? '/track-order' : '/account/orders'} className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
         <Icon name="chevronLeft" className="size-4" />
-        All orders
+        {guest ? 'Track an order' : 'All orders'}
       </Link>
 
-      {justPlaced ? <PlacedBanner order={order} /> : null}
+      {justPlaced ? <PlacedBanner order={order} guest={guest} /> : null}
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -234,7 +242,7 @@ export default function OrderDetailPage() {
                     {[item.variantName, `Qty ${item.quantity}`].filter(Boolean).join(' · ')}
                   </p>
                   <p className="text-xs text-muted">SKU {item.sku}</p>
-                  {order.orderStatus === 'delivered' ? (
+                  {order.orderStatus === 'delivered' && !guest ? (
                     <ItemReview item={item} review={myReviews.find(order._id, item.variantId)} onOpen={setReviewing} />
                   ) : null}
                 </div>
@@ -254,6 +262,8 @@ export default function OrderDetailPage() {
           </div>
         </section>
       </div>
+
+      <ParcelInfo shipment={order.shipment} />
 
       <div className="grid gap-6 sm:grid-cols-2">
         <section className="rounded-card border border-line bg-surface p-5 sm:p-6">

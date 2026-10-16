@@ -5,7 +5,7 @@ const productVariantController = require("./productVariant.controller");
 const compatibilityController = require("../compatibility/compatibility.controller");
 const { productVariantRules } = require("./productVariant.validator");
 const validate = require("../../middleware/validate");
-const { adminOnly } = require("../../middleware/auth");
+const { staffOnly } = require("../../middleware/auth");
 const { idParam, statusRules } = require("../../utils/validators");
 
 const router = express.Router();
@@ -33,7 +33,7 @@ router.get(
 // POST /api/product-variants (admin)
 router.post(
   "/",
-  adminOnly,
+  staffOnly("catalog"),
   validate(productVariantRules(false)),
   productVariantController.createProductVariant
 );
@@ -41,7 +41,7 @@ router.post(
 // PUT /api/product-variants/:id (admin, partial body)
 router.put(
   "/:id",
-  adminOnly,
+  staffOnly("catalog"),
   validate([idParam(), ...productVariantRules(true)]),
   productVariantController.updateProductVariant
 );
@@ -49,7 +49,7 @@ router.put(
 // PATCH /api/product-variants/:id/status (admin, { isActive })
 router.patch(
   "/:id/status",
-  adminOnly,
+  staffOnly("catalog"),
   validate(statusRules),
   productVariantController.setProductVariantStatus
 );

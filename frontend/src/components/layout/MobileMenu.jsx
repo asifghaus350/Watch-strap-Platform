@@ -82,6 +82,18 @@ export default function MobileMenu({ open, onClose, sections }) {
               )
             )}
           </ul>
+
+          {/* The header hides these two shortcuts on phones (C40). */}
+          <div className="mt-4 grid grid-cols-2 gap-2 border-t border-line pt-4 text-sm font-medium">
+            <Link to="/track-order" onClick={onClose} className="flex items-center gap-2 rounded-lg bg-sand px-3 py-3">
+              <Icon name="truck" className="size-4" />
+              Track order
+            </Link>
+            <Link to="/account/wishlist" onClick={onClose} className="flex items-center gap-2 rounded-lg bg-sand px-3 py-3">
+              <Icon name="heart" className="size-4" />
+              Wishlist
+            </Link>
+          </div>
         </div>
       </div>
     </div>

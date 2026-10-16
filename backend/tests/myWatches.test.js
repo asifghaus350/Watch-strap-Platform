@@ -166,6 +166,11 @@ describe("GET /api/search/suggest", () => {
     await Product.create({ name: "Heritage Lite", slug: "heritage-lite", description: "x", categoryIds: [(await Category.findOne())._id], images: ["https://example.com/y.jpg"], soldCount: 1 });
     expect((await suggest("heritage")).body.data.products.map((item) => item.name)).toEqual(["Heritage Leather", "Heritage Lite"]);
     expect((await suggest(".*")).body.data.products).toEqual([]);
+    // C39: a misspelt word is corrected.
+    const corrected = (await suggest("heritaje")).body.data;
+    expect(corrected.didYouMean).toBe("heritage");
+    expect(corrected.products.map((item) => item.name)).toEqual(["Heritage Leather", "Heritage Lite"]);
+    expect(corrected.query).toBe("heritaje");
     expect((await suggest("a")).status).toBe(400);
     expect((await suggest("x".repeat(61))).status).toBe(400);
   });

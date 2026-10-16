@@ -77,7 +77,8 @@ export const api = axios.create({
 
 api.interceptors.request.use((config) => {
   const token = tokenStorage.get()
-  if (token) config.headers.Authorization = `Bearer ${token}`
+  // A request may bring its own token (a guest checkout's order link).
+  if (token && !config.headers.Authorization) config.headers.Authorization = `Bearer ${token}`
   return config
 })
 
@@ -102,7 +103,10 @@ api.interceptors.response.use(
       }
     }
     const apiError = toApiError(error)
-    if (apiError.status === 401 && tokenStorage.get()) {
+    // Only the account's own token signs the visitor out (not a guest order link).
+    const stored = tokenStorage.get()
+    const sent = error.config?.headers?.Authorization
+    if (apiError.status === 401 && stored && (!sent || sent === `Bearer ${stored}`)) {
       unauthorizedListeners.forEach((listener) => listener())
     }
     return Promise.reject(apiError)

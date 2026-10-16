@@ -42,13 +42,14 @@ const getLivePromotions = (now) => Promotion.find({ ...liveFilter(now), ...notUs
 
 /**
  * Ids of the offers this customer has already used as often as allowed
- * (orders that were not cancelled).
+ * (orders that were not cancelled). A guest is known by their email (D44).
  */
-const usedUpBy = async (userId, promotions) => {
+const usedUpBy = async ({ userId, guestEmail } = {}, promotions) => {
   const limited = promotions.filter((promotion) => promotion.perCustomerLimit);
-  if (!userId || !limited.length) return new Set();
+  if ((!userId && !guestEmail) || !limited.length) return new Set();
+  const customer = guestEmail ? { guestEmail } : { userId: new mongoose.Types.ObjectId(String(userId)) };
   const rows = await Order.aggregate([
-    { $match: { userId: new mongoose.Types.ObjectId(String(userId)), orderStatus: { $ne: "cancelled" }, "promotions.promotionId": { $in: limited.map((promotion) => promotion._id) } } },
+    { $match: { ...customer, orderStatus: { $ne: "cancelled" }, "promotions.promotionId": { $in: limited.map((promotion) => promotion._id) } } },
     { $unwind: "$promotions" },
     { $group: { _id: "$promotions.promotionId", orders: { $sum: 1 } } },
   ]);

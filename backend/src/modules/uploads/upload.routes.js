@@ -3,7 +3,7 @@ const multer = require("multer");
 
 const uploadController = require("./upload.controller");
 const uploadConfig = require("../../config/uploads");
-const { adminOnly, authenticate } = require("../../middleware/auth");
+const { staffOnly, authenticate } = require("../../middleware/auth");
 const AppError = require("../../errors/AppError");
 const { maxReviewImages } = require("../../config/commerce");
 
@@ -46,7 +46,7 @@ const router = express.Router();
 
 // POST /api/uploads (admin) — multipart/form-data, field "images" (1–10 files,
 // jpg / png / webp, 5 MB each). Returns the URLs to store on products/variants.
-router.post("/", adminOnly, receiveImages, uploadController.uploadImages("photo"));
+router.post("/", staffOnly("catalog"), receiveImages, uploadController.uploadImages("photo"));
 
 // POST /api/uploads/reviews (customer) — up to 3 photos for a review.
 router.post("/reviews", authenticate, receiveReviewImages, uploadController.uploadImages("photo"));

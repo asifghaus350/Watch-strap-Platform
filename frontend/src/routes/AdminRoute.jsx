@@ -27,12 +27,12 @@ function AccessDenied() {
 }
 
 /**
- * Lets only admins into /admin. Visitors are sent to sign in; customers see
+ * Lets only staff (admin, operations, support) into /admin. Visitors are sent to sign in; customers see
  * a 403 page. This guards the UI only: every admin API call is checked by
  * the server as well.
  */
 export default function AdminRoute() {
-  const { status, isAdmin } = useAuth()
+  const { status, isStaff } = useAuth()
   const location = useLocation()
 
   if (status === 'loading') {
@@ -47,7 +47,7 @@ export default function AdminRoute() {
     return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />
   }
 
-  if (!isAdmin) return <AccessDenied />
+  if (!isStaff) return <AccessDenied />
 
   return <Outlet />
 }

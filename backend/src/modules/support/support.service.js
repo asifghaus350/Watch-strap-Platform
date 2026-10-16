@@ -1,3 +1,5 @@
+const crypto = require("crypto");
+
 const Counter = require("../../models/Counter");
 const Order = require("../../models/Order");
 const SupportRequest = require("../../models/SupportRequest");
@@ -5,6 +7,37 @@ const User = require("../../models/User");
 const AppError = require("../../errors/AppError");
 const { escapeRegex } = require("../../utils/regex");
 const { datePart } = require("../orders/orderNumber");
+const { appUrl, sendEmail } = require("../email/mailer");
+const { supportReceivedEmail, supportReplyEmail } = require("../email/templates");
+const { getSettings } = require("../settings/settings.service");
+
+/**
+ * A guest's key to their request: derived from the request id and the
+ * server secret, so nothing is stored and it never changes (a new
+ * JWT_SECRET makes old links stop working, like it ends every session).
+ */
+const accessKey = (requestId) => crypto.createHmac("sha256", process.env.JWT_SECRET).update(`support:${requestId}`).digest("hex").slice(0, 32);
+
+const sameKey = (given, requestId) => {
+  const expected = Buffer.from(accessKey(requestId));
+  const sent = Buffer.from(String(given || ""));
+  return sent.length === expected.length && crypto.timingSafeEqual(sent, expected);
+};
+
+/** Where the customer follows a request: My requests, or a guest's private link. */
+const followPath = (request) =>
+  request.userId ? `/account/support/${request._id}` : `/support/requests/${request.requestNumber}?key=${accessKey(request._id)}`;
+
+/** Emails without ever failing the request that sends them. */
+const emailQuietly = async (to, build) => {
+  if (!to) return;
+  try {
+    const { storeName } = await getSettings();
+    await sendEmail({ to, ...build(storeName) });
+  } catch (error) {
+    console.error(`[support] Could not email ${to}: ${error.message}`);
+  }
+};
 
 const increment = (key) =>
   Counter.findOneAndUpdate({ _id: key }, { $inc: { seq: 1 }, $set: { lastUsedAt: new Date() } }, { upsert: true, returnDocument: "after" }).lean();
@@ -71,6 +104,36 @@ const createRequest = async (userId, { name, email, phone, topic = "other", orde
     lastMessageFrom: "customer",
   });
   await request.populate({ path: "orderId", select: "orderNumber" });
+
+  const path = followPath(request);
+  await emailQuietly(contact.email, (storeName) =>
+    supportReceivedEmail({ storeName, name: contact.name.split(" ")[0], requestNumber: request.requestNumber, subject, url: appUrl(path) })
+  );
+  // A guest follows the request with this private link (no account to sign in to).
+  return { ...forCustomer(request.toObject()), ...(user ? {} : { followPath: path }) };
+};
+
+/** A guest's request by its number and key; a wrong key is the same 404 as a wrong number. */
+const findByKey = async (requestNumber, key) => {
+  const request = await SupportRequest.findOne({ requestNumber: String(requestNumber).toUpperCase(), userId: null }).populate({
+    path: "orderId",
+    select: "orderNumber",
+  });
+  if (!request || !sameKey(key, request._id)) throw new AppError("Request not found", 404);
+  return request;
+};
+
+const getByKey = async (requestNumber, key) => forCustomer((await findByKey(requestNumber, key)).toObject());
+
+/** A guest writes again through their link; a resolved request opens again. */
+const replyByKey = async (requestNumber, key, { message }) => {
+  const request = await findByKey(requestNumber, key);
+  const now = new Date();
+  request.messages.push({ from: "customer", authorId: null, body: message, createdAt: now });
+  request.lastMessageAt = now;
+  request.lastMessageFrom = "customer";
+  if (request.status === "resolved") request.status = "open";
+  await request.save();
   return forCustomer(request.toObject());
 };
 
@@ -158,6 +221,11 @@ const replyAsStaff = async (requestId, adminId, { message, status }) => {
   request.lastMessageFrom = "staff";
   request.status = status || (request.status === "open" ? "in_progress" : request.status);
   await request.save();
+
+  // The customer hears about it by email, with the link to answer.
+  await emailQuietly(request.email, (storeName) =>
+    supportReplyEmail({ storeName, name: request.name.split(" ")[0], requestNumber: request.requestNumber, reply: message, url: appUrl(followPath(request)) })
+  );
   return getRequest(request._id);
 };
 
@@ -169,7 +237,10 @@ const setStatus = async (requestId, { status }) => {
 
 module.exports = {
   nextRequestNumber,
+  accessKey,
   createRequest,
+  getByKey,
+  replyByKey,
   listMine,
   getMine,
   replyAsCustomer,

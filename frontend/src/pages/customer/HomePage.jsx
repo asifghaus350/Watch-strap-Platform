@@ -271,7 +271,7 @@ function CustomerReviews({ title, eyebrow }) {
               <p className="mt-2 line-clamp-4 flex-1 text-sm leading-relaxed text-ink-soft">{review.content}</p>
               <p className="mt-4 text-xs text-muted">
                 {review.author} · Verified buyer ·{' '}
-                <Link to={`/products/${review.product.slug}`} className="text-ink underline-offset-2 hover:underline">
+                <Link to={`/products/${review.product.slug}`} className="text-ink underline underline-offset-2">
                   {review.product.name}
                 </Link>
               </p>

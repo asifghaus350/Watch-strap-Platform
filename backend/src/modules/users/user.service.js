@@ -2,6 +2,7 @@ const User = require("../../models/User");
 const Order = require("../../models/Order");
 const AppError = require("../../errors/AppError");
 const { COUNTED_ORDERS } = require("../admin/salesFilter");
+const { STAFF_ROLES } = require("../../constants/permissions");
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -52,20 +53,32 @@ const withStats = (user, stats) => {
   const row = stats.get(String(user._id));
   return {
     ...user,
+    // A guest checkout (D44) has no account email; show the one typed at checkout.
+    email: user.email ?? user.guestEmail,
+    isGuest: Boolean(user.isGuest),
     orderCount: row?.orderCount ?? 0,
     totalSpent: row?.totalSpent ?? 0,
     lastOrderAt: row?.lastOrderAt ?? null,
   };
 };
 
-/** The admin list's filters, shared with the customers CSV. */
+/**
+ * The admin list's filters, shared with the customers CSV. role "guest"
+ * lists guest checkouts (D44, one per order); other lists leave them out
+ * unless a search is given, so a guest is found by name or email.
+ */
 const userFilter = ({ search, role, isActive }) => {
   const filter = {};
-  if (role) filter.role = role;
+  if (role === "guest") filter.isGuest = true;
+  else {
+    // "staff": every staff role (D45).
+    if (role) filter.role = role === "staff" ? { $in: STAFF_ROLES } : role;
+    if (!search) filter.isGuest = { $ne: true };
+  }
   if (isActive !== undefined) filter.isActive = isActive;
   if (search) {
     const pattern = new RegExp(escapeRegex(search.trim()), "i");
-    filter.$or = [{ name: pattern }, { email: pattern }, { phone: pattern }];
+    filter.$or = [{ name: pattern }, { email: pattern }, { phone: pattern }, { guestEmail: pattern }];
   }
   return filter;
 };
@@ -79,7 +92,7 @@ const listUsers = async ({ search, role, isActive, page = 1, limit = 20 }) => {
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
-      .select("name email phone role isActive lastLoginAt createdAt")
+      .select("name email phone role isActive lastLoginAt createdAt isGuest guestEmail")
       .lean(),
     User.countDocuments(filter),
   ]);

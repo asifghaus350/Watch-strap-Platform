@@ -4,7 +4,8 @@ import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../api/client'
-import { authApi, orderApi } from '../api/endpoints'
+import { authApi, orderApi, settingsApi } from '../api/endpoints'
+import { DEFAULT_SETTINGS } from '../config/site'
 import AdminRoute from '../routes/AdminRoute'
 import { envelope, renderWithProviders } from '../test/render'
 import OrderDetailPage from './pages/OrderDetailPage'
@@ -13,7 +14,8 @@ import OrdersPage from './pages/OrdersPage'
 vi.mock('../api/endpoints', () => ({
   authApi: { profile: vi.fn(), logout: vi.fn() },
   cartApi: { get: vi.fn(), preview: vi.fn(), merge: vi.fn() },
-  orderApi: { list: vi.fn(), get: vi.fn(), setStatus: vi.fn() },
+  orderApi: { list: vi.fn(), get: vi.fn(), setStatus: vi.fn(), setShipment: vi.fn(), bookCourier: vi.fn() },
+  settingsApi: { get: vi.fn() },
 }))
 
 const ADMIN = { _id: 'admin1', name: 'Store Admin', email: 'admin@watchstrap.local', role: 'admin' }
@@ -244,5 +246,47 @@ describe('admin order detail', () => {
 
     expect(await screen.findByRole('button', { name: 'Mark as returned' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument()
+  })
+
+  it('ships with the courier and tracking number (D43)', async () => {
+    const user = userEvent.setup()
+    orderApi.get.mockReturnValue(envelope(detail({ orderStatus: 'processing', actions: { nextStatuses: ['shipped', 'cancelled'], canCancel: true } })))
+    orderApi.setStatus.mockResolvedValue({
+      message: 'Order WS-260930-0007 is now shipped',
+      data: detail({ orderStatus: 'shipped', shipment: { provider: 'manual', courier: 'Delhivery', awb: 'DL12345678', trackingUrl: null }, actions: { nextStatuses: ['delivered'] } }),
+    })
+    renderAdmin('/admin/orders/o1')
+
+    await user.type(await screen.findByLabelText('Courier'), 'Delhivery')
+    await user.type(screen.getByLabelText('Tracking number (AWB)'), 'DL12345678')
+    await user.click(screen.getByRole('button', { name: 'Mark as shipped' }))
+
+    await waitFor(() =>
+      expect(orderApi.setStatus).toHaveBeenCalledWith('o1', 'shipped', undefined, { courier: 'Delhivery', awb: 'DL12345678', trackingUrl: '' })
+    )
+    const parcel = await screen.findByRole('heading', { name: 'Parcel' })
+    expect(parcel.parentElement.parentElement).toHaveTextContent('DL12345678')
+  })
+
+  it('books the parcel with Shiprocket when the store has it', async () => {
+    const user = userEvent.setup()
+    settingsApi.get.mockReturnValue(envelope({ ...DEFAULT_SETTINGS, features: { whatsappUpdates: true, courierBooking: true } }))
+    orderApi.get.mockReturnValue(envelope(detail({ orderStatus: 'confirmed', actions: { nextStatuses: ['processing', 'cancelled'], canCancel: true } })))
+    orderApi.bookCourier.mockResolvedValue({
+      message: 'Booked with Delhivery Surface, tracking number 141123221084922',
+      data: detail({
+        orderStatus: 'confirmed',
+        shipment: { provider: 'shiprocket', courier: 'Delhivery Surface', awb: '141123221084922', trackingUrl: 'https://shiprocket.co/tracking/141123221084922' },
+        actions: { nextStatuses: ['processing', 'cancelled'], canCancel: true },
+      }),
+    })
+    renderAdmin('/admin/orders/o1')
+
+    await user.click(await screen.findByRole('button', { name: 'Book with Shiprocket' }))
+
+    expect(orderApi.bookCourier).toHaveBeenCalledWith('o1')
+    expect(await screen.findByText('Booked with Delhivery Surface, tracking number 141123221084922')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Open tracking/ })).toHaveAttribute('href', 'https://shiprocket.co/tracking/141123221084922')
+    expect(screen.queryByRole('button', { name: 'Book with Shiprocket' })).not.toBeInTheDocument()
   })
 })

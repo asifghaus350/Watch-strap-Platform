@@ -157,8 +157,11 @@ export function CartProvider({ children }) {
       addItems,
       updateQuantity,
       removeItem,
+      // Guest checkout (D44) sends the browser cart and empties it once the order is placed.
+      guestItems,
+      clearGuestCart: () => saveGuest([]),
     }),
-    [cart, active.isLoading, active.isError, active.error, active.refetch, addItem, addItems, updateQuantity, removeItem]
+    [cart, active.isLoading, active.isError, active.error, active.refetch, addItem, addItems, updateQuantity, removeItem, guestItems, saveGuest]
   )
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>

@@ -12,7 +12,8 @@
     "test": "jest --runInBand",
     "seed": "node seed/seed.js",
     "db:sync-indexes": "node seed/syncIndexes.js",
-    "db:migrate": "node seed/migrate.js"
+    "db:migrate": "node seed/migrate.js",
+    "check:services": "node scripts/checkServices.js"
   },
   "keywords": [],
   "author": "",
@@ -30,6 +31,7 @@
     "mongoose": "^9.9.4",
     "multer": "^2.4.0",
     "nodemailer": "^10.1.0",
+    "redis": "^5.12.1",
     "sharp": "^0.35.5"
   },
   "devDependencies": {

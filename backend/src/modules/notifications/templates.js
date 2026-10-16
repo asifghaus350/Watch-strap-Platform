@@ -27,6 +27,17 @@ const noteFor = (order, status) => {
   return oneLine(entry?.note);
 };
 
+/** "Delhivery, tracking number 1234567890." when the parcel is booked (D43). */
+const shipmentLine = (order) => {
+  const { courier, awb } = order.shipment || {};
+  if (!awb) return "";
+  return oneLine(`${courier || "Courier"}, tracking number ${awb}.`);
+};
+
+/** The customer's order page: the account's, or Track order for a guest (D44). */
+const orderPath = (order) =>
+  order.guestEmail ? `/track-order?order=${encodeURIComponent(order.orderNumber)}` : `/account/orders/${order._id}`;
+
 const refundLine = (order) =>
   order.paymentStatus === "refunded" ? `Your refund of ${formatRupees(order.total)} is on its way to your original payment method.` : "No payment was taken.";
 
@@ -37,12 +48,17 @@ const refundLine = (order) =>
  * @param {(path: string) => string} link builds a storefront address
  */
 const paramsFor = (order, event, link) => {
-  const orderLink = link(`/account/orders/${order._id}`);
+  const orderLink = link(orderPath(order));
   switch (event) {
     case "placed":
       return [firstName(order), order.orderNumber, formatRupees(order.total), orderLink];
     case "shipped":
-      return [firstName(order), order.orderNumber, noteFor(order, "shipped") || "It is on its way to you.", orderLink];
+      return [
+        firstName(order),
+        order.orderNumber,
+        shipmentLine(order) || noteFor(order, "shipped") || "It is on its way to you.",
+        order.shipment?.trackingUrl || orderLink,
+      ];
     case "delivered":
       return [firstName(order), order.orderNumber, orderLink];
     case "cancelled":
@@ -58,4 +74,4 @@ const templateName = (event) => `${process.env.WHATSAPP_TEMPLATE_PREFIX || "orde
 /** The body with its values filled in, as the customer reads it. */
 const render = (event, params) => BODIES[event].replace(/\{\{(\d+)\}\}/g, (match, index) => params[Number(index) - 1] ?? "");
 
-module.exports = { BODIES, paramsFor, templateName, render };
+module.exports = { BODIES, paramsFor, templateName, render, shipmentLine, orderPath, refundLine, firstName, noteFor };

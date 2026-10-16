@@ -14,34 +14,54 @@ const { nextOrderNumber } = require("./orderNumber");
 const { runAtomic } = require("../../utils/atomic");
 const User = require("../../models/User");
 const { notifyOrder } = require("../notifications/orderUpdates.service");
+const { generateToken } = require("../../utils/jwt");
+const commerce = require("../../config/commerce");
 
 /**
- * Prices the customer's cart, with a coupon when one is given. The quote
+ * Prices items for checkout, with a coupon when one is given. The quote
  * shown at checkout and the amount charged come from this same function.
+ * `customer` is { userId } for an account, { guestEmail } for a guest.
  */
-const priceCheckout = async (userId, couponCode) => {
-  const cart = await Cart.findOne({ userId }).lean();
-  const items = cart?.items ?? [];
-
+const priceLines = async (items, customer, couponCode) => {
   if (items.length === 0) {
     throw new AppError("Your cart is empty", 400);
   }
 
-  const priced = await priceItems(items, { userId });
+  const priced = await priceItems(items, customer);
 
-  if (!couponCode) return { cart, priced, coupon: null };
+  if (!couponCode) return { priced, coupon: null };
 
   // The coupon works on what is left after automatic promotions.
   const { coupon, discount, applied } = await couponService.evaluateCoupon(couponCode, {
-    userId,
+    ...customer,
     subtotal: priced.summary.subtotal - priced.summary.promotionDiscount,
   });
 
-  return { cart, priced: withDiscount(priced, { discount, coupon: applied }), coupon };
+  return { priced: withDiscount(priced, { discount, coupon: applied }), coupon };
+};
+
+/** The customer's cart, priced. */
+const priceCheckout = async (userId, couponCode) => {
+  const cart = await Cart.findOne({ userId }).lean();
+  return { cart, ...(await priceLines(cart?.items ?? [], { userId }, couponCode)) };
 };
 
 /** The priced cart as the checkout page shows it. */
 const quote = async (userId, { couponCode } = {}) => (await priceCheckout(userId, couponCode)).priced;
+
+/** A guest's browser cart, one line per strap (quantities added, capped like a cart's). */
+const guestLines = (items = []) => {
+  const byVariant = new Map();
+  for (const { variantId, quantity } of items) {
+    const id = String(variantId);
+    byVariant.set(id, Math.min(commerce.maxQuantityPerItem, (byVariant.get(id) || 0) + quantity));
+  }
+  return [...byVariant].map(([variantId, quantity]) => ({ variantId, quantity }));
+};
+
+/** Guest checkout (D44): the browser cart priced; the email, once typed, checks per-customer limits. */
+const guestQuote = async ({ items, couponCode, email }) =>
+  (await priceLines(guestLines(items), email ? { guestEmail: email.trim().toLowerCase() } : {}, couponCode)).priced;
 
 const toOrderItem = (line) => ({
   productId: line.product._id,
@@ -81,9 +101,118 @@ const findReplay = (userId, idempotencyKey) =>
 
 const isIdempotencyClash = (error) => error?.code === 11000 && Boolean(error.keyPattern?.idempotencyKey);
 
+const assertBuyable = (priced) => {
+  if (priced.summary.hasIssues) {
+    throw new AppError(
+      "Some items in your cart are no longer available in that quantity. Please review your cart.",
+      409
+    );
+  }
+};
+
 /**
- * Places an order from the customer's cart, all or nothing: stock taken,
- * ledger rows, coupon use, order, payment record and emptied cart.
+ * Creates the order, all or nothing: stock taken, ledger rows, offer and
+ * coupon uses, order, payment record and sold counts; `afterCreate` adds
+ * the caller's own step (emptying the account cart) to the same unit.
+ */
+const createOrder = async ({ userId, guestEmail = null, priced, coupon, address, paymentMethod, notes, whatsappUpdates, idempotencyKey, afterCreate }) => {
+  const { summary } = priced;
+
+  // Taken outside the transaction on purpose: a checkout that fails leaves a
+  // gap in the numbers instead of rolling the counter back, which would hand
+  // the same number to the next order. It also keeps parallel checkouts from
+  // clashing on the counter inside their transactions.
+  const orderNumber = await nextOrderNumber();
+
+  return runAtomic(async ({ onRollback }) => {
+    const orderId = new mongoose.Types.ObjectId();
+
+    for (const line of priced.items) {
+      await inventoryService.takeForOrder(
+        { variantId: line.variantId, quantity: line.quantity, name: line.product.name, orderId },
+        onRollback
+      );
+    }
+
+    // A free gift ships with the order and takes stock like any other line;
+    // if the last one went while the customer was checking out, the order
+    // goes ahead without it instead of failing.
+    let gift = priced.gift;
+    if (gift) {
+      try {
+        await inventoryService.takeForOrder({ variantId: gift.variantId, quantity: gift.quantity, name: gift.product.name, orderId }, onRollback);
+      } catch (error) {
+        if (error.statusCode !== 409) throw error;
+        gift = null;
+      }
+    }
+    const lines = gift ? [...priced.items, gift] : priced.items;
+    const promotions = summary.promotions.filter((promotion) => gift || promotion.type !== "free_gift");
+
+    // Each offer the order got takes one use (sets are not promotions).
+    for (const promotion of promotions.filter((item) => item.type !== "set")) {
+      await promotionService.redeem(promotion);
+      onRollback(() => promotionService.release(promotion.promotionId));
+    }
+
+    if (coupon) {
+      await couponService.redeem(coupon._id);
+      onRollback(() => couponService.release(coupon.code));
+    }
+
+    const [created] = await Order.create([
+      {
+        _id: orderId,
+        orderNumber,
+        userId,
+        guestEmail,
+        items: lines.map(toOrderItem),
+        shippingAddress: toShippingAddress(address),
+        subtotal: summary.subtotal,
+        promotionDiscount: summary.promotionDiscount,
+        promotions: promotions.map(({ promotionId, title, type, discount }) => ({ promotionId, title, type, discount })),
+        discount: summary.discount,
+        shippingFee: summary.shipping,
+        tax: summary.tax,
+        total: summary.total,
+        couponCode: coupon ? coupon.code : null,
+        paymentMethod,
+        notes,
+        idempotencyKey: idempotencyKey || undefined,
+        // Updates go to the delivery phone, only when the customer asked.
+        whatsapp: whatsappUpdates ? { phone: address.phone, optedInAt: new Date() } : { phone: null, optedInAt: null },
+        statusHistory: [{ status: "pending", by: userId, note: "Order placed" }],
+      },
+    ]);
+    onRollback(() => Order.deleteOne({ _id: orderId }));
+
+    const [payment] = await Payment.create([
+      { orderId, userId, method: paymentMethod, provider: PROVIDERS[paymentMethod], amount: summary.total },
+    ]);
+    onRollback(() => Payment.deleteOne({ _id: payment._id }));
+
+    const soldByProduct = new Map();
+    for (const line of priced.items) {
+      const id = String(line.product._id);
+      soldByProduct.set(id, (soldByProduct.get(id) || 0) + line.quantity);
+    }
+    const soldCount = (sign) =>
+      Product.bulkWrite(
+        [...soldByProduct].map(([id, quantity]) => ({
+          updateOne: { filter: { _id: id }, update: { $inc: { soldCount: sign * quantity } } },
+        }))
+      );
+    await soldCount(1);
+    onRollback(() => soldCount(-1));
+
+    if (afterCreate) await afterCreate(onRollback);
+
+    return created;
+  });
+};
+
+/**
+ * Places an order from the customer's cart and empties the cart.
  *
  * A retry with the same Idempotency-Key returns the first order
  * (created: false) instead of charging twice.
@@ -98,108 +227,23 @@ const placeOrder = async (userId, { addressId, paymentMethod, couponCode, notes,
   if (!address) throw new AppError("Address not found", 404);
 
   const { cart, priced, coupon } = await priceCheckout(userId, couponCode);
-
-  if (priced.summary.hasIssues) {
-    throw new AppError(
-      "Some items in your cart are no longer available in that quantity. Please review your cart.",
-      409
-    );
-  }
-
-  const { summary } = priced;
-
-  // Taken outside the transaction on purpose: a checkout that fails leaves a
-  // gap in the numbers instead of rolling the counter back, which would hand
-  // the same number to the next order. It also keeps parallel checkouts from
-  // clashing on the counter inside their transactions.
-  const orderNumber = await nextOrderNumber();
+  assertBuyable(priced);
 
   try {
-    const order = await runAtomic(async ({ onRollback }) => {
-      const orderId = new mongoose.Types.ObjectId();
-
-      for (const line of priced.items) {
-        await inventoryService.takeForOrder(
-          { variantId: line.variantId, quantity: line.quantity, name: line.product.name, orderId },
-          onRollback
-        );
-      }
-
-      // A free gift ships with the order and takes stock like any other line;
-      // if the last one went while the customer was checking out, the order
-      // goes ahead without it instead of failing.
-      let gift = priced.gift;
-      if (gift) {
-        try {
-          await inventoryService.takeForOrder({ variantId: gift.variantId, quantity: gift.quantity, name: gift.product.name, orderId }, onRollback);
-        } catch (error) {
-          if (error.statusCode !== 409) throw error;
-          gift = null;
-        }
-      }
-      const lines = gift ? [...priced.items, gift] : priced.items;
-      const promotions = summary.promotions.filter((promotion) => gift || promotion.type !== "free_gift");
-
-      // Each offer the order got takes one use (sets are not promotions).
-      for (const promotion of promotions.filter((item) => item.type !== "set")) {
-        await promotionService.redeem(promotion);
-        onRollback(() => promotionService.release(promotion.promotionId));
-      }
-
-      if (coupon) {
-        await couponService.redeem(coupon._id);
-        onRollback(() => couponService.release(coupon.code));
-      }
-
-      const [created] = await Order.create([
-        {
-          _id: orderId,
-          orderNumber,
-          userId,
-          items: lines.map(toOrderItem),
-          shippingAddress: toShippingAddress(address),
-          subtotal: summary.subtotal,
-          promotionDiscount: summary.promotionDiscount,
-          promotions: promotions.map(({ promotionId, title, type, discount }) => ({ promotionId, title, type, discount })),
-          discount: summary.discount,
-          shippingFee: summary.shipping,
-          tax: summary.tax,
-          total: summary.total,
-          couponCode: coupon ? coupon.code : null,
-          paymentMethod,
-          notes,
-          idempotencyKey: idempotencyKey || undefined,
-          // Updates go to the delivery phone, only when the customer asked.
-          whatsapp: whatsappUpdates ? { phone: address.phone, optedInAt: new Date() } : { phone: null, optedInAt: null },
-          statusHistory: [{ status: "pending", by: userId, note: "Order placed" }],
-        },
-      ]);
-      onRollback(() => Order.deleteOne({ _id: orderId }));
-
-      const [payment] = await Payment.create([
-        { orderId, userId, method: paymentMethod, provider: PROVIDERS[paymentMethod], amount: summary.total },
-      ]);
-      onRollback(() => Payment.deleteOne({ _id: payment._id }));
-
-      const soldByProduct = new Map();
-      for (const line of priced.items) {
-        const id = String(line.product._id);
-        soldByProduct.set(id, (soldByProduct.get(id) || 0) + line.quantity);
-      }
-      const soldCount = (sign) =>
-        Product.bulkWrite(
-          [...soldByProduct].map(([id, quantity]) => ({
-            updateOne: { filter: { _id: id }, update: { $inc: { soldCount: sign * quantity } } },
-          }))
-        );
-      await soldCount(1);
-      onRollback(() => soldCount(-1));
-
+    const order = await createOrder({
+      userId,
+      priced,
+      coupon,
+      address,
+      paymentMethod,
+      notes,
+      whatsappUpdates,
+      idempotencyKey,
       // A change like any other (see cart.service mutateCart), so an add racing the checkout retries.
-      await Cart.updateOne({ userId }, { $set: { items: [] }, $inc: { revision: 1 } });
-      onRollback(() => Cart.updateOne({ userId }, { $set: { items: cart.items }, $inc: { revision: 1 } }));
-
-      return created;
+      afterCreate: async (onRollback) => {
+        await Cart.updateOne({ userId }, { $set: { items: [] }, $inc: { revision: 1 } });
+        onRollback(() => Cart.updateOne({ userId }, { $set: { items: cart.items }, $inc: { revision: 1 } }));
+      },
     });
 
     // Remember the choice for the next checkout.
@@ -217,7 +261,62 @@ const placeOrder = async (userId, { addressId, paymentMethod, couponCode, notes,
   }
 };
 
+// A guest keeps this link to their order (paying online, the confirmation
+// page) for 30 days; after that they look it up with "Track order".
+const GUEST_TOKEN_LIFE = "30d";
+
+const guestTokenFor = async (order) =>
+  generateToken(await User.findById(order.userId), { expiresIn: GUEST_TOKEN_LIFE });
+
+/**
+ * Guest checkout (D44): an order without an account. The browser sends its
+ * cart, an email and the delivery address. The order belongs to a guest
+ * user made for it (no email, phone or password, so nobody can sign in to
+ * it), and the answer carries a token that opens only that order and its
+ * payment.
+ *
+ * @returns {{ order, created: boolean, guestToken: string }}
+ */
+const placeGuestOrder = async ({ items, email, paymentMethod, couponCode, notes, whatsappUpdates, ...address }, idempotencyKey) => {
+  const guestEmail = email.trim().toLowerCase();
+
+  if (idempotencyKey) {
+    const replay = await Order.findOne({ guestEmail, idempotencyKey });
+    if (replay) return { order: replay, created: false, guestToken: await guestTokenFor(replay) };
+  }
+
+  const { priced, coupon } = await priceLines(guestLines(items), { guestEmail }, couponCode);
+  assertBuyable(priced);
+
+  const guest = await User.create({ name: address.fullName, isGuest: true, guestEmail, whatsappUpdates: Boolean(whatsappUpdates) });
+  try {
+    const order = await createOrder({
+      userId: guest._id,
+      guestEmail,
+      priced,
+      coupon,
+      address: { ...address, country: "India" },
+      paymentMethod,
+      notes,
+      whatsappUpdates,
+      idempotencyKey,
+    });
+    if (paymentMethod === "cod") notifyOrder(order._id, "placed");
+    return { order, created: true, guestToken: generateToken(guest, { expiresIn: GUEST_TOKEN_LIFE }) };
+  } catch (error) {
+    await User.deleteOne({ _id: guest._id });
+    // The same checkout arrived twice at once; the other request won.
+    if (isIdempotencyClash(error)) {
+      const replay = await Order.findOne({ guestEmail, idempotencyKey });
+      return { order: replay, created: false, guestToken: await guestTokenFor(replay) };
+    }
+    throw error;
+  }
+};
+
 module.exports = {
   quote,
   placeOrder,
+  guestQuote,
+  placeGuestOrder,
 };

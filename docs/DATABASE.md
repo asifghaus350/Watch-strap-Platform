@@ -110,11 +110,13 @@ A customer or admin account.
 | `googleId` | String | The Google account (`sub`) linked by Google sign-in. Unique when present. With it, no password is required. |
 | `emailVerifiedAt` | Date | Default `null`. Set by the emailed verification link or a password reset; cleared when the email changes. Seeded accounts start verified. |
 | `password` | String | Required unless the account has a `phone`. At least 8 characters, `select: false`. Stored as a bcrypt hash. |
-| `role` | String | Enum `customer`, `admin` (`USER_ROLES`). Default `customer`. |
+| `role` | String | Enum `customer`, `admin`, `operations`, `support` (`USER_ROLES`). Default `customer`. The last three are staff (D45, `constants/permissions.js`): admin may do everything, operations runs orders, catalogue and stock, support runs orders, customers, reviews and the inbox. |
 | `isActive` | Boolean | Default `true`. |
 | `avatar` | String | Trimmed. Default `null`. |
 | `lastLoginAt` | Date | Default `null`. Set on login. |
 | `tokenVersion` | Number | Default `0`. Embedded in every JWT as `tv`. |
+| `isGuest` | Boolean | Default `false`. `true` for the user made by guest checkout (D44) for one order. It has no email, phone or password, so nobody can sign in to it; its token opens only its order and payment (`middleware/auth.js`). |
+| `guestEmail` | String | Lowercase. A guest's checkout email. Not unique: a guest may order many times, and the email may belong to an account too. |
 
 **Indexes**
 
@@ -582,7 +584,8 @@ A placed order. It holds snapshots of items and address, the money breakdown, th
 | Field | Type | Notes |
 |---|---|---|
 | `orderNumber` | String | Required, unique. Format `WS-YYMMDD-NNNN`. |
-| `userId` | ObjectId → `User` | Required. |
+| `userId` | ObjectId → `User` | Required. For a guest checkout, the guest user made for the order. |
+| `guestEmail` | String | Default `null`. Guest checkout (D44): the buyer's email, lowercase. Used by Track order, the admin search and per-customer coupon and offer limits for guests. |
 | `items[]` | Subdocument array (`_id: false`) | Must contain at least one item. Snapshot taken at checkout. |
 | `items[].productId` | ObjectId → `Product` | Required. |
 | `items[].variantId` | ObjectId → `ProductVariant` | Required. |
@@ -606,6 +609,7 @@ A placed order. It holds snapshots of items and address, the money breakdown, th
 | `total` | Number (paise) | Required, at least 0. |
 | `couponCode` | String | Default `null`. |
 | `whatsapp` | `{ phone, optedInAt }` | Where WhatsApp order updates go: the delivery phone, or `null` when the customer did not ask or turned them off. |
+| `shipment` | Subdocument (`_id: false`) or `null` | The parcel (D43): `provider` (`manual`, `shiprocket`), `courier`, `awb` (tracking number), `trackingUrl`, `shiprocketOrderId`, `shiprocketShipmentId`, `lastStatus` and `lastEventAt` (from the courier webhook), `bookedAt`. Partial index on `shipment.awb` for the webhook. |
 | `paymentMethod` | String | Required, enum `cod`, `mock` (`PAYMENT_METHODS`). |
 | `paymentStatus` | String | Enum `pending`, `paid`, `failed`, `refunded`. Default `pending`. |
 | `orderStatus` | String | Enum `pending`, `confirmed`, `processing`, `shipped`, `delivered`, `cancelled`, `returned`. Default `pending`. |
@@ -627,6 +631,7 @@ A placed order. It holds snapshots of items and address, the money breakdown, th
   - the report's cancelled and returned totals.
 - `{ createdAt: -1 }`. Serves the dashboard and sales reports, which use date ranges in Indian days (`createdAt: { $gte, $lt }` built with `utils/indiaTime`), the recent orders list and the CSV export.
 - `{ userId: 1, idempotencyKey: 1 }` unique, with partial filter `{ idempotencyKey: { $type: "string" } }`. A retried checkout with the same key cannot create a second order. Orders without a key are excluded from the index. Checkout looks up `findOne({ userId, idempotencyKey })` first. If two identical requests race, the one that loses with error 11000 returns the winner's order with `created: false`.
+- `{ guestEmail: 1, idempotencyKey: 1 }` unique, partial (both are strings). The same for guest checkout, where each order has its own guest user so the index above cannot see a retry. A database made before D44 gets it from `npm run db:sync-indexes` (until then a racing guest retry could place two orders; the replay lookup still catches an ordinary retry).
 
 **Rules**
 
@@ -788,9 +793,9 @@ One WhatsApp order update (`modules/notifications`).
 | Field | Type | Notes |
 |---|---|---|
 | `orderId` | ObjectId → Order | Required. |
-| `channel` | String | `whatsapp`. |
+| `channel` | String | `whatsapp`, `email` or `sms` (D43). One document per order, channel and event (unique index). |
 | `event` | String | `placed`, `shipped`, `delivered`, `cancelled`, `returned` (`ORDER_UPDATE_EVENTS`). |
-| `to` | String | The 10-digit mobile number it went to. |
+| `to` | String | The 10-digit mobile number, or the email address, it went to. |
 | `text` | String | The message as the customer reads it. |
 | `status` | String | `sending`, `sent`, `failed`, `logged` (development), `skipped` (not set up in production). |
 | `providerMessageId` | String | WhatsApp's message id (`wamid…`). |
@@ -891,6 +896,25 @@ A message from the contact form and its conversation (`modules/support`).
 | `status` | String | `open` (default), `in_progress`, `resolved`. |
 | `messages` | Array | `{ from: "customer" \| "staff", authorId, body (up to 3,000), createdAt }`. |
 | `lastMessageAt`, `lastMessageFrom` | Date, String | For sorting the inbox and "Needs a reply". |
+
+A guest follows their request with a private link whose key is an HMAC of the request id with `JWT_SECRET` (nothing stored).
+
+## Newsletter
+
+A newsletter email (`models/Newsletter.js`).
+
+| Field | Type | Notes |
+|---|---|---|
+| `subject` | String | Required, 3 to 120. |
+| `body` | String | Required, up to 20,000, light text format. |
+| `status` | String | `draft` (default), `sending`, `sent`. |
+| `recipientCount`, `sentCount`, `failedCount` | Number | Subscribers when sending started, and the outcome. |
+| `lastError` | String | The last failure, for the admin. |
+| `resumeAfter` | ObjectId → Subscriber | The last subscriber handled, saved after every email; a restart carries on after it. |
+| `sendingAt`, `sentAt` | Date | |
+| `createdBy`, `sentBy` | ObjectId → User | |
+
+**Index:** `{ createdAt: -1 }`.
 
 **Indexes:** `{ requestNumber: 1 }` unique; `{ status: 1, lastMessageAt: -1 }` (inbox); `{ userId: 1, lastMessageAt: -1 }` (My requests).
 

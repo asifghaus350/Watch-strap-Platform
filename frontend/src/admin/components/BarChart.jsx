@@ -38,7 +38,7 @@ export default function BarChart({ data, formatValue, label, height = 'h-48' }) 
               const percent = max ? Math.max((point.value / max) * 100, point.value ? 2 : 0) : 0
               const text = `${formatDay(point.date)}: ${formatValue(point.value)}${point.detail ? ` · ${point.detail}` : ''}`
               return (
-                <div key={point.date} className="group relative flex h-full min-w-0 flex-1 items-end" tabIndex={0} aria-label={text}>
+                <div key={point.date} className="group relative flex h-full min-w-0 flex-1 items-end" tabIndex={0} role="img" aria-label={text}>
                   <div
                     className="w-full rounded-t-sm bg-cognac/80 transition group-hover:bg-cognac group-focus:bg-cognac"
                     style={{ height: `${percent}%` }}
