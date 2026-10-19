@@ -181,7 +181,8 @@ describe("straps and watches stay apart", () => {
 
     const sitemap = await api().get("/sitemap.xml");
     expect(sitemap.text).toContain("/products/classic-tan<");
-    expect(sitemap.text).not.toContain(watch.slug);
+    // A watch's address is its Watch Reborn page, never a strap page.
+    expect(sitemap.text).not.toContain(`/products/${watch.slug}`);
   });
 
   it("refuses to edit a watch through the strap screens, and a strap through Watch Reborn", async () => {

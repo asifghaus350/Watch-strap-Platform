@@ -36,6 +36,8 @@ const STOREFRONT = [
   '/reborn/new',
   '/reborn/vintage',
   '/reborn/brand/titan',
+  '/reborn/watch/titan-neo-splash-blue',
+  '/reborn/watch/1970s-hmt-janata-hand-wound',
   '/faq',
   '/blog',
   '/cart',

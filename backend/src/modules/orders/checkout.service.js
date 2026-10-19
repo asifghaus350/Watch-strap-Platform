@@ -68,6 +68,7 @@ const toOrderItem = (line) => ({
   variantId: line.variantId,
   productName: line.product.name,
   productSlug: line.product.slug,
+  kind: line.kind || "strap",
   variantName: [line.color?.name, line.size].filter(Boolean).join(" · ") || null,
   sku: line.sku,
   image: line.image,

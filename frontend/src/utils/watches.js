@@ -124,3 +124,7 @@ export const PROMO_TILE_PLACEMENTS = options([
 
 /** "Men's watch", "Women's watch", "Unisex watch" */
 export const genderLabel = (gender) => ({ men: "Men's watch", women: "Women's watch", unisex: 'Unisex watch' })[gender] || 'Watch'
+
+/** "Mon 19 Oct" from "2026-10-19" (the date itself, whatever the viewer's time zone). */
+export const shortDay = (day) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', '')

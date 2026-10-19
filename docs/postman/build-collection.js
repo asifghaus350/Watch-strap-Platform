@@ -812,7 +812,12 @@ const collection = {
         }),
         request("One watch", "GET", "/api/reborn/watches/titan-neo-splash-blue", {
           auth: "none",
-          description: "The watch with its brand, lug width and active dial colours. Part 3 adds straps that fit.",
+          description: "The watch page: brand, specifications, active dial colours, straps that fit (straps.items, straps.link), recommended, alsoBought { watches, straps } from real orders, boughtThisWeek (5 or more, else null).",
+        }),
+        request("Delivery estimate by PIN", "GET", "/api/delivery/estimate", {
+          auth: "none",
+          query: [["pin", "560001"]],
+          description: "Dispatch day and delivery window from the store's rules: before 2 pm India time it leaves the same working day; metro 2-3, rest of India 3-5, remote 5-8 working days.",
         }),
         request("Watch brands (storefront)", "GET", "/api/reborn/brands", { auth: "none", description: "Brands with watches on sale and their new and vintage counts." }),
         request("One brand", "GET", "/api/reborn/brands/casio", { auth: "none" }),

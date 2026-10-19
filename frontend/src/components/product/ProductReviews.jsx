@@ -92,7 +92,8 @@ function ReviewItem({ review }) {
  * The product's approved reviews: the rating summary, a breakdown that
  * filters by stars, and the reviews themselves, a page at a time.
  */
-export default function ProductReviews({ productId }) {
+/** `noun` names what was bought: strap, or watch on Watch Reborn pages. */
+export default function ProductReviews({ productId, noun = 'strap' }) {
   const [sort, setSort] = useState('newest')
   const [rating, setRating] = useState(null)
   const [page, setPage] = useState(1)
@@ -138,7 +139,7 @@ export default function ProductReviews({ productId }) {
 
       {summary.count === 0 ? (
         <p className="mt-4 max-w-xl text-sm text-muted">
-          No reviews yet. Bought this strap? Once your order is delivered you can review it from{' '}
+          No reviews yet. Bought this {noun}? Once your order is delivered you can review it from{' '}
           <span className="font-medium text-ink">My orders</span>.
         </p>
       ) : (

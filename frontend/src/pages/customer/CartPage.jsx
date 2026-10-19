@@ -35,7 +35,8 @@ function CartLine({ line }) {
   }
 
   const issue = line.issue ? ISSUE_TEXT[line.issue] : null
-  const productHref = line.product ? `/products/${line.product.slug}?variant=${line.variantId}` : null
+  // Watches (M11) have their own page.
+  const productHref = line.product ? `${line.kind === 'watch' ? '/reborn/watch' : '/products'}/${line.product.slug}?variant=${line.variantId}` : null
 
   return (
     <li className={`flex gap-4 py-6 ${busy ? 'opacity-60' : ''}`}>

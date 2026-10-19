@@ -190,7 +190,7 @@ const seedOrders = async (users) => {
   }
 
   // A stable pick list: in-stock standard variants, by SKU.
-  const variants = await ProductVariant.find({ fitting: "standard", stock: { $gte: 3 }, isActive: true })
+  const variants = await ProductVariant.find({ fitting: "standard", stock: { $gte: 3 }, isActive: true, productKind: { $ne: "watch" } })
     .sort({ sku: 1 })
     .select("_id")
     .lean();
@@ -345,7 +345,7 @@ const seedCommunity = async (users) => {
   ]);
 
   // Asha waits for a sold-out strap (back-in-stock alert).
-  const soldOut = await ProductVariant.findOne({ stock: 0, isActive: true }).sort({ sku: 1 }).lean();
+  const soldOut = await ProductVariant.findOne({ stock: 0, isActive: true, productKind: { $ne: "watch" } }).sort({ sku: 1 }).lean();
   const alerts = soldOut ? await StockAlert.create([{ variantId: soldOut._id, productId: soldOut.productId, userId: asha._id, email: asha.email }]) : [];
 
   return { galleryPhotos: photos.length, supportRequests: [answered, guest].length, subscribers: subscribers.length, stockAlerts: alerts.length };

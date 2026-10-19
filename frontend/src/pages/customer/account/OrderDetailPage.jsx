@@ -232,7 +232,7 @@ export default function OrderDetailPage({ guest = false }) {
                     </span>
                   ) : null}
                   {item.productSlug ? (
-                    <Link to={`/products/${item.productSlug}`} className="font-medium hover:underline">
+                    <Link to={`${item.kind === 'watch' ? '/reborn/watch' : '/products'}/${item.productSlug}`} className="font-medium hover:underline">
                       {item.productName}
                     </Link>
                   ) : (

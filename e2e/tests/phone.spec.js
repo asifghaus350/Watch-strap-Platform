@@ -15,6 +15,7 @@ const PAGES = [
   '/reborn',
   '/reborn/new',
   '/reborn/vintage',
+  '/reborn/watch/titan-neo-splash-blue',
   '/faq',
   '/blog',
   '/cart',

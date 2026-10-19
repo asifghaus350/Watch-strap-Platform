@@ -249,11 +249,13 @@ describe("Watch Reborn listings (M11 Part 2)", () => {
     expect((await api().get("/api/reborn/brands/rolex")).status).toBe(404);
     expect((await api().get("/api/reborn/brands")).body.data.map((maker) => maker.slug)).toEqual(["titan", "casio", "hmt"]);
 
-    // Watch Reborn pages are in the sitemap; watch pages wait for Part 3.
+    // Watch Reborn pages are in the sitemap, never at a strap address.
     const sitemap = (await api().get("/sitemap.xml")).text;
     expect(sitemap).toContain("/reborn/new</loc>");
     expect(sitemap).toContain("/reborn/brand/hmt</loc>");
-    expect(sitemap).not.toContain("titan-neo-splash");
+    expect(sitemap).not.toContain("/products/titan-neo-splash");
+    expect(sitemap).toContain("/reborn/watch/titan-neo-splash</loc>");
+    expect(sitemap).not.toContain("/reborn/watch/titan-hidden<");
   });
 });
 

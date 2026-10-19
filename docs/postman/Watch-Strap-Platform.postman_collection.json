@@ -11737,7 +11737,46 @@
               "type": "noauth"
             },
             "header": [],
-            "description": "The watch with its brand, lug width and active dial colours. Part 3 adds straps that fit."
+            "description": "The watch page: brand, specifications, active dial colours, straps that fit (straps.items, straps.link), recommended, alsoBought { watches, straps } from real orders, boughtThisWeek (5 or more, else null)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delivery estimate by PIN",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/delivery/estimate?pin=560001",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "delivery",
+                "estimate"
+              ],
+              "query": [
+                {
+                  "key": "pin",
+                  "value": "560001"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "description": "Dispatch day and delivery window from the store's rules: before 2 pm India time it leaves the same working day; metro 2-3, rest of India 3-5, remote 5-8 working days."
           },
           "event": [
             {

@@ -19,6 +19,10 @@ export const useRebornHome = () => useQuery({ queryKey: ['reborn', 'home'], quer
 export const useRebornBrands = () =>
   useQuery({ queryKey: ['reborn', 'brands'], queryFn: () => rebornApi.brands().then(dataOf), staleTime: 10 * 60 * 1000 })
 
+/** One watch with straps that fit, recommendations and what was bought with it (Part 3). */
+export const useRebornWatch = (slug) =>
+  useQuery({ queryKey: ['reborn', 'watch', slug], queryFn: () => rebornApi.watch(slug).then(dataOf), enabled: Boolean(slug), retry: false })
+
 export const useRebornBrand = (slug) =>
   useQuery({ queryKey: ['reborn', 'brand', slug], queryFn: () => rebornApi.brand(slug).then(dataOf), enabled: Boolean(slug), retry: false })
 

@@ -11,6 +11,8 @@ const { COUNTED_ORDERS } = require("../admin/salesFilter");
 const { getNewArrivalDays } = require("../settings/settings.service");
 const { BEST_SELLER_MIN_SOLD } = require("../catalog/productSearch.service");
 const { liveTiles } = require("./promoTile.service");
+const { strapsForWatch } = require("../compatibility/finder.service");
+const { searchProducts } = require("../catalog/productSearch.service");
 
 /**
  * Watch Reborn storefront (M11 Part 2): listings with filters and counts,
@@ -409,14 +411,62 @@ const getBrand = async (slug) => {
 };
 
 /**
+ * "Recommended for you": other watches you can buy now, closest first:
+ * same type (new or vintage), same brand, similar price, same gender.
+ */
+const recommendationsFor = (watch, entries, size = 8) => {
+  const price = Math.min(...watch.variants.map((variant) => variant.price));
+  const score = (entry) => {
+    const own = Math.min(...entry.variants.map((variant) => variant.price));
+    return (
+      (entry.condition === watch.condition ? 3 : 0) +
+      (String(entry.maker._id) === String(watch.maker._id) ? 2 : 0) +
+      (Math.abs(own - price) <= price * 0.4 ? 1 : 0) +
+      (entry.watch.gender === watch.watch.gender || entry.watch.gender === "unisex" ? 1 : 0)
+    );
+  };
+  return entries
+    .filter((entry) => String(entry._id) !== String(watch._id) && entry.stock > 0)
+    .map((entry) => ({ entry, score: score(entry) }))
+    .sort((a, b) => b.score - a.score || (b.entry.soldCount || 0) - (a.entry.soldCount || 0) || b.entry.createdAt - a.entry.createdAt)
+    .slice(0, size)
+    .map(({ entry }) => cardOf(entry));
+};
+
+/**
+ * "Customers also bought": what else was in the counted orders that had
+ * this watch (gifts left out), most often first. Real orders only, so a
+ * new watch has none.
+ */
+const alsoBoughtWith = async (productId, entries) => {
+  const rows = await Order.aggregate([
+    { $match: { ...COUNTED_ORDERS, "items.productId": productId } },
+    { $unwind: "$items" },
+    { $match: { "items.productId": { $ne: productId }, "items.isGift": { $ne: true } } },
+    { $group: { _id: "$items.productId", orders: { $sum: 1 } } },
+    { $sort: { orders: -1, _id: 1 } },
+    { $limit: 16 },
+  ]);
+  const ids = rows.map((row) => String(row._id));
+  const byId = new Map(entries.map((entry) => [String(entry._id), entry]));
+  const watches = ids.filter((id) => byId.has(id) && byId.get(id).stock > 0).slice(0, 8).map((id) => cardOf(byId.get(id)));
+  const strapIds = ids.filter((id) => !byId.has(id));
+  const straps = strapIds.length ? (await searchProducts({ ids: strapIds, limit: 8, inStock: true })).items : [];
+  const order = new Map(strapIds.map((id, index) => [id, index]));
+  straps.sort((a, b) => order.get(String(a._id)) - order.get(String(b._id)));
+  return { watches, straps };
+};
+
+/**
  * GET /api/reborn/watches/:slug: one watch with its brand, lug width and
- * active dial colours (Part 3 adds straps that fit and recommendations).
+ * active dial colours, the straps that fit it, recommendations, what was
+ * bought with it, and how many sold this week (shown only from 5).
  * A sold vintage piece still opens, marked sold.
  */
 const getWatchBySlug = async (slug) => {
   const product = await Product.findOne({ ...WATCHES, slug, isActive: true })
     .populate([
-      { path: "watch.makerId", select: "name slug isAuthorised countryOfOrigin isActive logo" },
+      { path: "watch.makerId", select: "name slug description isAuthorised countryOfOrigin isActive logo" },
       { path: "watch.lugWidthId", select: "value unit label" },
     ])
     .lean();
@@ -432,6 +482,15 @@ const getWatchBySlug = async (slug) => {
   const soldAt = product.condition === "vintage" && stock === 0 ? (await soldDates([variants[0]._id])).get(String(variants[0]._id)) || null : null;
 
   const { makerId: maker, ...watch } = product.watch;
+  const { entries } = await loadCatalogue();
+  const self = { ...product, maker, watch, variants };
+  const [straps, alsoBought, units] = await Promise.all([
+    strapsForWatch({ watchModelId: watch.watchModelId, lugWidthId: watch.lugWidthId?._id }),
+    alsoBoughtWith(product._id, entries),
+    recentUnits([product._id]),
+  ]);
+  const weekUnits = units.get(String(product._id)) || 0;
+
   return {
     _id: product._id,
     kind: "watch",
@@ -449,6 +508,10 @@ const getWatchBySlug = async (slug) => {
     inStock: stock > 0,
     sold: Boolean(soldAt),
     soldAt,
+    boughtThisWeek: weekUnits >= TRENDING_MIN_UNITS ? weekUnits : null,
+    straps,
+    recommended: recommendationsFor(self, entries),
+    alsoBought,
   };
 };
 

@@ -215,6 +215,11 @@ export const rebornApi = {
   tiles: (placement) => request({ url: '/promo-tiles', params: { placement } }),
 }
 
+/** Dispatch day and delivery window for a PIN code (M11 Part 3). */
+export const deliveryApi = {
+  estimate: (pin) => request({ url: '/delivery/estimate', params: { pin } }),
+}
+
 export const adminPromoTileApi = {
   list: (params) => request({ url: '/promo-tiles/admin', params: cleanParams(params) }),
   create: (body) => request({ method: 'post', url: '/promo-tiles/admin', data: body }),

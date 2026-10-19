@@ -455,12 +455,13 @@ function ProductDetail({ product }) {
 
 export default function ProductPage() {
   const { slug } = useParams()
+  const { search } = useLocation()
   const { data: product, isLoading, isError, error, refetch } = useProduct(slug)
 
   if (isLoading) return <ProductSkeleton />
   if (isError && error.status === 404) return <NotFoundPage title="Strap not found" />
   // A watch has its own page in Watch Reborn (M11).
-  if (product?.kind === 'watch') return <Navigate to={`/reborn/watch/${product.slug}`} replace />
+  if (product?.kind === 'watch') return <Navigate to={`/reborn/watch/${product.slug}${search}`} replace />
   if (isError) {
     return (
       <div className="container-page py-16">

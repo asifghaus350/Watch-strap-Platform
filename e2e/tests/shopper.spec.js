@@ -40,6 +40,35 @@ test.describe('shopping journeys', () => {
     expect(errors).toEqual([])
   })
 
+  test('a guest buys a new watch and a strap that fits it in one order (M11)', async ({ page }) => {
+    const errors = watchErrors(page)
+
+    // Watch Reborn: a Titan from the New listing.
+    await page.goto('/reborn/new?brand=titan')
+    await page.getByRole('link', { name: 'Titan Neo Splash Blue' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Titan Neo Splash Blue' })).toBeVisible()
+    await page.getByRole('button', { name: 'Add to cart' }).click()
+    await expect(page.getByRole('link', { name: /^Cart, 1 item$/ })).toBeVisible()
+
+    // A strap that fits it (22mm), with the fitting width already chosen.
+    const straps = page.getByRole('region', { name: 'Straps that fit this watch' })
+    await straps.locator('article h3 a').first().click()
+    await expect(page).toHaveURL(/\/products\/.+\?variant=/)
+    await expect(page.getByRole('button', { name: '22mm', pressed: true })).toBeVisible()
+    await page.getByRole('button', { name: /Add to cart/ }).first().click()
+    await expect(page.getByRole('link', { name: /^Cart, 2 items$/ })).toBeVisible()
+
+    await page.goto('/cart')
+    await expect(page.getByText('Blue dial')).toBeVisible()
+    await page.getByRole('link', { name: 'Check out as a guest' }).click()
+    await fillGuestDetails(page, { email: 'watch.buyer@example.com' })
+    await page.getByRole('button', { name: /^Place order/ }).click()
+
+    await expect(page.getByText('Thank you, your order is placed')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Titan Neo Splash Blue' })).toHaveAttribute('href', '/reborn/watch/titan-neo-splash-blue')
+    expect(errors).toEqual([])
+  })
+
   test('a customer pays online and sees the order confirmed', async ({ page }) => {
     const errors = watchErrors(page)
     await signIn(page, 'asha')

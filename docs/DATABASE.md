@@ -591,6 +591,7 @@ A placed order. It holds snapshots of items and address, the money breakdown, th
 | `items[].variantId` | ObjectId → `ProductVariant` | Required. |
 | `items[].productName` | String | Required. |
 | `items[].productSlug` | String | |
+| `items[].kind` | String | `strap` (default, older orders) or `watch` (M11) |
 | `items[].variantName` | String | For example `Tan · 20mm`. |
 | `items[].sku` | String | Required. |
 | `items[].image` | String | Default `null`. |

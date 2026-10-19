@@ -56,6 +56,7 @@ const RebornNewPage = page(() => import('./pages/customer/RebornPages'), 'Reborn
 const RebornVintagePage = page(() => import('./pages/customer/RebornPages'), 'RebornVintagePage')
 const RebornBrandPage = page(() => import('./pages/customer/RebornPages'), 'RebornBrandPage')
 const RebornComparePage = page(() => import('./pages/customer/RebornPages'), 'RebornComparePage')
+const RebornWatchPage = page(() => import('./pages/customer/RebornWatchPage'))
 
 // The admin panel is a separate bundle, downloaded only by admins.
 const AdminApp = lazy(() => import('./admin/AdminApp'))
@@ -98,6 +99,7 @@ export default function App() {
         <Route path="reborn/vintage" element={<RebornVintagePage />} />
         <Route path="reborn/brand/:brand" element={<RebornBrandPage />} />
         <Route path="reborn/compare" element={<RebornComparePage />} />
+        <Route path="reborn/watch/:slug" element={<RebornWatchPage />} />
         <Route path="pages/:slug" element={<CmsPage />} />
         <Route path="blog" element={<BlogListPage />} />
         <Route path="blog/:slug" element={<BlogPostPage />} />
