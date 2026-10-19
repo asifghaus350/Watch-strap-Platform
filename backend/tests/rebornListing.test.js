@@ -187,6 +187,10 @@ describe("Watch Reborn listings (M11 Part 2)", () => {
     expect(names(search)).toEqual(["Casio Vintage A168"]);
     expect(names(await list("?search=1730km01"))).toEqual(["Titan Neo Splash"]);
     expect((await list("?search=suede")).body.data).toHaveLength(0);
+    // The words people search by: type, movement, display, dial colour.
+    expect(names(await list("?search=digital"))).toEqual(["Casio Vintage A168"]);
+    expect(names(await list("?search=titan%20blue"))).toEqual(["Titan Neo Splash"]);
+    expect(names(await list("?search=vintage%20hmt&sort=price_asc"))).toEqual(["1970s HMT Janata", "1982 HMT Pilot"]);
   });
 
   it("lists vintage pieces: on sale first, a sold one as Sold for 30 days, then gone", async () => {

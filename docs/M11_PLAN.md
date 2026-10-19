@@ -71,7 +71,7 @@ Ideas only (layout and the information shown), built in our own design.
 | `/reborn/brand/:brand` | One brand's watches (a filtered listing with the brand's banner and text) |
 | `/reborn/watch/:slug` | Watch page (new or vintage) |
 
-- The header gets a **Watch Reborn** item next to the strap menu; the mobile menu too.
+- The header has two tabs, **Straps** and **Watches** (one site). Each section has its own menu, search and main button: straps get Strap type, Smartwatch, Straps by watch, Lug width, Material, Colour, Sale and Find my strap; watches get All watches, New, Vintage, Brands, Men, Women, Automatic, Under ₹5,000 and Compare. Shared pages (cart, checkout, account) keep the last section. The mobile menu has the same switch (decided 2026-10-19).
 - The existing `/watches/...` pages (straps that fit a watch model) are unchanged; they are a strap-finding tool, not the watch shop.
 - Cart, checkout, orders, account, wishlist, compare and Track order are shared.
 

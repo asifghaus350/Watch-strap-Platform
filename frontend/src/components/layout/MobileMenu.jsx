@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 
 import Icon from '../common/Icon'
 import { MenuLinks } from './MegaMenu'
 
 /** Slide-in drawer for phones and tablets, with one accordion per section. */
-export default function MobileMenu({ open, onClose, sections }) {
+export default function MobileMenu({ open, onClose, sections, section = 'straps' }) {
   const [expanded, setExpanded] = useState(null)
 
   useEffect(() => {
@@ -23,7 +24,9 @@ export default function MobileMenu({ open, onClose, sections }) {
 
   if (!open) return null
 
-  return (
+  // Rendered in <body>: the sticky header's backdrop blur would otherwise
+  // make this "fixed" drawer only as tall as the header.
+  return createPortal(
     <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
       <button type="button" className="absolute inset-0 bg-black/40" aria-label="Close menu" onClick={onClose} />
 
@@ -36,12 +39,30 @@ export default function MobileMenu({ open, onClose, sections }) {
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 py-4">
+          {/* Straps or Watches (M11): the menu below is the chosen half's. */}
+          <div className="mb-4 grid grid-cols-2 rounded-full bg-sand p-1 text-sm font-medium" role="group" aria-label="Shop">
+            {[
+              ['straps', 'Straps', '/'],
+              ['watches', 'Watches', '/reborn'],
+            ].map(([key, label, to]) => (
+              <Link
+                key={key}
+                to={to}
+                onClick={onClose}
+                aria-current={key === section ? 'true' : undefined}
+                className={`rounded-full py-2 text-center ${key === section ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft'}`}
+              >
+                {label}
+              </Link>
+            ))}
+          </div>
+
           <Link
-            to="/find-my-strap"
+            to={section === 'watches' ? '/reborn/watches' : '/find-my-strap'}
             onClick={onClose}
             className="mb-4 flex items-center justify-between rounded-card bg-brand px-4 py-3 text-sm font-medium text-white"
           >
-            Find my strap
+            {section === 'watches' ? 'Shop all watches' : 'Find my strap'}
             <Icon name="arrowRight" className="size-4" />
           </Link>
 
@@ -96,6 +117,7 @@ export default function MobileMenu({ open, onClose, sections }) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

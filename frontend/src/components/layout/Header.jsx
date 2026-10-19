@@ -5,6 +5,8 @@ import { fillAnnouncement, useSettings } from '../../hooks/useSettings'
 import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
 import { useMenu } from '../../hooks/useMenu'
+import { useWatchCompare } from '../../hooks/useCompare'
+import { SECTIONS, useSection } from '../../hooks/useSection'
 import { accountContact } from '../../utils/format'
 import AuthModal from '../auth/AuthModal'
 import Icon from '../common/Icon'
@@ -43,6 +45,56 @@ function Shortcut({ to, icon, label, className = '' }) {
       <span className={SHORTCUT_LABEL} aria-hidden="true">
         {label}
       </span>
+    </Link>
+  )
+}
+
+/**
+ * Straps or Watches (M11): the two halves of the store, one site. The
+ * header's menu, search and main button follow the one you are in.
+ */
+function SectionTabs({ section }) {
+  return (
+    <nav aria-label="Shop" className="border-b border-line">
+      <ul className="container-page flex h-10 items-stretch gap-6">
+        {Object.entries(SECTIONS).map(([key, { label, home }]) => {
+          const active = key === section
+          return (
+            <li key={key} className="flex">
+              <Link
+                to={home}
+                aria-current={active ? 'true' : undefined}
+                className={`inline-flex items-center border-b-2 text-sm font-semibold tracking-wide ${
+                  active ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink'
+                }`}
+              >
+                {label}
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
+  )
+}
+
+/** The main button: Find my strap in the strap shop, Compare in Watch Reborn. */
+function SectionAction({ section }) {
+  const compare = useWatchCompare()
+  const classes = 'mr-2 hidden items-center gap-2 rounded-full bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand/90 lg:inline-flex'
+
+  if (section === 'watches') {
+    return (
+      <Link to="/reborn/compare" className={classes}>
+        <Icon name="layers" className="size-4" />
+        Compare{compare.items.length ? ` (${compare.items.length})` : ''}
+      </Link>
+    )
+  }
+  return (
+    <Link to="/find-my-strap" className={classes}>
+      <Icon name="watch" className="size-4" />
+      Find my strap
     </Link>
   )
 }
@@ -191,12 +243,14 @@ function CartLink() {
 
 export default function Header() {
   const { storeName } = useSettings()
-  const sections = useMenu()
+  const section = useSection()
+  const sections = useMenu(section)
   const [mobileOpen, setMobileOpen] = useState(false)
 
   return (
     <header className="sticky top-0 z-40 bg-surface/95 backdrop-blur">
       <AnnouncementBar />
+      <SectionTabs section={section} />
 
       <div className="container-page flex h-16 items-center gap-3 lg:h-20 lg:gap-8">
         <button
@@ -208,20 +262,17 @@ export default function Header() {
           <Icon name="menu" />
         </button>
 
-        <Link to="/" className="shrink-0 font-display text-xl font-semibold tracking-tight lg:text-2xl">
-          {storeName}
+        <Link to={SECTIONS[section].home} className="flex shrink-0 flex-col leading-none">
+          <span className="font-display text-xl font-semibold tracking-tight lg:text-2xl">{storeName}</span>
+          {section === 'watches' ? (
+            <span className="mt-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-cognac-dark">Watch Reborn</span>
+          ) : null}
         </Link>
 
-        <SearchBox id="site-search" className="hidden flex-1 md:block lg:max-w-xl" />
+        <SearchBox key={section} id="site-search" section={section} className="hidden flex-1 md:block lg:max-w-xl" />
 
         <div className="ml-auto flex items-center gap-0.5 md:gap-1">
-          <Link
-            to="/find-my-strap"
-            className="mr-2 hidden items-center gap-2 rounded-full bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand/90 lg:inline-flex"
-          >
-            <Icon name="watch" className="size-4" />
-            Find my strap
-          </Link>
+          <SectionAction section={section} />
           <ThemeToggle />
           <Shortcut to="/track-order" icon="truck" label="Track order" className="hidden sm:flex" />
           <Shortcut to="/account/wishlist" icon="heart" label="Wishlist" className="hidden sm:flex" />
@@ -231,11 +282,11 @@ export default function Header() {
       </div>
 
       <div className="container-page pb-3 md:hidden">
-        <SearchBox id="site-search-mobile" />
+        <SearchBox key={section} id="site-search-mobile" section={section} />
       </div>
 
       <MegaMenu sections={sections} />
-      <MobileMenu open={mobileOpen} onClose={() => setMobileOpen(false)} sections={sections} />
+      <MobileMenu open={mobileOpen} onClose={() => setMobileOpen(false)} sections={sections} section={section} />
       <div className="border-b border-line" />
     </header>
   )

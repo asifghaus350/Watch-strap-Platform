@@ -8,16 +8,19 @@ import { useRebornBrands } from './useReborn'
  * Navigation built from live catalog data, so new categories, brands or
  * widths appear in the menu without code changes.
  *
- * Each section: { key, label, to?, links?: [{ label, to, swatch? }], extra?: { title, links } }
+ * Each section: { key, label, to?, highlight?, links?: [{ label, to, swatch? }], extra?: { title, links } }
+ *
+ * The strap shop and Watch Reborn (M11) have their own menus: `section` is
+ * "straps" or "watches" (see useSection).
  */
-export function useMenu() {
+export function useMenu(section = 'straps') {
   const strapTypes = useStrapTypes()
   const brands = useWatchBrands()
   const lugWidths = useLugWidths()
   const materials = useMaterials()
   const colors = useColors()
-  const rebornBrands = useRebornBrands()
-  // Published pages (shared with the footer); "guide" pages list under Watch brands.
+  const rebornBrands = useRebornBrands({ enabled: section === 'watches' })
+  // Published pages (shared with the footer); "guide" pages list under Straps by watch.
   const pages = useQuery({
     queryKey: ['pages'],
     queryFn: () => contentApi.pages().then((envelope) => envelope.data),
@@ -26,6 +29,30 @@ export function useMenu() {
   const guides = (pages.data || [])
     .filter((page) => page.placement === 'guide')
     .map((page) => ({ label: page.title, to: `/pages/${page.slug}` }))
+
+  if (section === 'watches') {
+    const makers = rebornBrands.data || []
+    return [
+      { key: 'w-all', label: 'All watches', to: '/reborn/watches' },
+      { key: 'w-new', label: 'New', to: '/reborn/new' },
+      { key: 'w-vintage', label: 'Vintage', to: '/reborn/vintage' },
+      {
+        key: 'w-brands',
+        label: 'Brands',
+        links: makers.filter((maker) => maker.isAuthorised).map((maker) => ({ label: maker.name, to: `/reborn/brand/${maker.slug}` })),
+        extra: makers.some((maker) => !maker.isAuthorised)
+          ? {
+              title: 'Vintage makers',
+              links: makers.filter((maker) => !maker.isAuthorised).map((maker) => ({ label: maker.name, to: `/reborn/brand/${maker.slug}` })),
+            }
+          : undefined,
+      },
+      { key: 'w-men', label: 'Men', to: '/reborn/watches?gender=men' },
+      { key: 'w-women', label: 'Women', to: '/reborn/watches?gender=women' },
+      { key: 'w-automatic', label: 'Automatic', to: '/reborn/watches?movement=automatic' },
+      { key: 'w-budget', label: 'Under ₹5,000', to: '/reborn/watches?price=under-2000,2000-5000' },
+    ]
+  }
 
   const brandLinks = (type) =>
     (brands.data || [])
@@ -45,24 +72,11 @@ export function useMenu() {
         })),
       ],
     },
-    // Watch Reborn (M11): the watch shop, one menu next to the strap menus.
-    {
-      key: 'all-watches',
-      label: 'All watches',
-      links: [
-        { label: 'Shop all watches', to: '/reborn/watches' },
-        { label: 'New watches', to: '/reborn/new' },
-        { label: 'Vintage watches', to: '/reborn/vintage' },
-        { label: 'Watch Reborn home', to: '/reborn' },
-      ],
-      extra: rebornBrands.data?.length
-        ? { title: 'Brands', links: rebornBrands.data.map((brand) => ({ label: brand.name, to: `/reborn/brand/${brand.slug}` })) }
-        : undefined,
-    },
     { key: 'smartwatch', label: 'Smartwatch', links: brandLinks('smart') },
     {
+      // Straps that fit a watch brand (the strap finder), not the watches we sell.
       key: 'brands',
-      label: 'Watch brands',
+      label: 'Straps by watch',
       links: [...brandLinks('traditional'), { label: 'All watch brands', to: '/watches' }],
       extra: guides.length ? { title: 'Brand guides', links: guides } : undefined,
     },
