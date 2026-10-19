@@ -15,6 +15,21 @@ const saveSettings = async (body) => {
 
 const sections = () => storeDefaults.homepageSections.map(({ type, title, eyebrow, isVisible, limit }) => ({ type, title, eyebrow, isVisible, ...(limit ? { limit } : {}) }));
 
+describe("hero photo", () => {
+  it("keeps a photo on the hero only, and only an uploaded or https one", async () => {
+    const withHero = (image, type = "hero") => sections().map((section) => (section.type === type ? { ...section, image } : section));
+
+    expect((await api().get("/api/settings")).body.data.homepageSections.find((section) => section.type === "hero").image).toBe("");
+    const saved = await saveSettings({ homepageSections: withHero("https://images.example.com/hero.webp") });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.homepageSections.find((section) => section.type === "hero").image).toBe("https://images.example.com/hero.webp");
+
+    expect((await saveSettings({ homepageSections: withHero("javascript:alert(1)") })).status).toBe(400);
+    const other = sections().find((section) => section.type !== "hero").type;
+    expect((await saveSettings({ homepageSections: withHero("https://images.example.com/x.webp", other) })).status).toBe(400);
+  });
+});
+
 describe("store settings", () => {
   it("are public and start from the defaults", async () => {
     const res = await api().get("/api/settings");

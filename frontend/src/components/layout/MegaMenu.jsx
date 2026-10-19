@@ -62,7 +62,7 @@ export default function MegaMenu({ sections }) {
       className="relative hidden border-t border-line lg:block"
       onMouseLeave={() => setOpenKey(null)}
     >
-      <ul className="container-page flex items-center gap-1">
+      <ul className="container-page flex items-center justify-center gap-1 xl:gap-4">
         {sections.map((section) =>
           section.to ? (
             <li key={section.key}>

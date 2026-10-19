@@ -124,7 +124,7 @@ describe('HomepagePage', () => {
     expect(screen.getByRole('button', { name: 'Save homepage' })).toBeDisabled()
 
     await user.click(screen.getByRole('button', { name: 'Move On sale up' }))
-    const rows = within(list).getAllByRole('listitem')
+    const rows = [...list.querySelectorAll(':scope > li')]
     await user.click(within(rows[3]).getByRole('switch', { name: 'Show' }))
     const bestSellers = rows[2]
     await user.selectOptions(within(bestSellers).getByLabelText('Products to show'), '8')
@@ -160,7 +160,7 @@ describe('HomepagePage', () => {
     renderAdmin('/admin/homepage')
 
     const list = await screen.findByRole('list', { name: 'Homepage sections, top to bottom' })
-    await user.clear(within(within(list).getAllByRole('listitem')[1]).getByLabelText('Heading'))
+    await user.clear(within([...list.querySelectorAll(':scope > li')][1]).getByLabelText('Heading'))
     await user.click(screen.getByRole('button', { name: 'Save homepage' }))
 
     expect(screen.getByRole('alert')).toHaveTextContent('Every section needs a heading')
