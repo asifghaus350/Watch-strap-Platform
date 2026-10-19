@@ -40,18 +40,19 @@ export default function MobileMenu({ open, onClose, sections, section = 'straps'
 
         <div className="flex-1 overflow-y-auto px-4 py-4">
           {/* Straps or Watches (M11): the menu below is the chosen half's. */}
-          <div className="mb-4 grid grid-cols-2 rounded-full bg-sand p-1 text-sm font-medium" role="group" aria-label="Shop">
+          <div className="mb-4 grid grid-cols-2 rounded-full border border-line bg-surface p-1 text-sm font-semibold" role="group" aria-label="Shop">
             {[
-              ['straps', 'Straps', '/'],
-              ['watches', 'Watches', '/reborn'],
-            ].map(([key, label, to]) => (
+              ['straps', 'Straps', '/', 'strap'],
+              ['watches', 'Watches', '/reborn', 'watch'],
+            ].map(([key, label, to, icon]) => (
               <Link
                 key={key}
                 to={to}
                 onClick={onClose}
                 aria-current={key === section ? 'true' : undefined}
-                className={`rounded-full py-2 text-center ${key === section ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft'}`}
+                className={`flex items-center justify-center gap-2 rounded-full py-2.5 ${key === section ? 'bg-brand text-white shadow-sm' : 'text-ink-soft'}`}
               >
+                <Icon name={icon} className="size-4" />
                 {label}
               </Link>
             ))}

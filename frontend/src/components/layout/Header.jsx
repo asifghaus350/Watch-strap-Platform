@@ -15,6 +15,16 @@ import MobileMenu from './MobileMenu'
 import SearchBox from './SearchBox'
 import { ThemeToggle } from './ThemeToggle'
 
+/** An icon that fits what a message is about (delivery, cash on delivery, warranty, returns). */
+const announcementIcon = (text) => {
+  const words = text.toLowerCase()
+  if (/cash|cod\b|upi/.test(words)) return 'cash'
+  if (/deliver|shipping|dispatch/.test(words)) return 'truck'
+  if (/warrant|genuine|authori/.test(words)) return 'shield'
+  if (/return|exchange/.test(words)) return 'box'
+  return 'sparkle'
+}
+
 function AnnouncementBar() {
   const settings = useSettings()
   const { isVisible, messages } = settings.announcement
@@ -22,12 +32,19 @@ function AnnouncementBar() {
 
   return (
     <div className="bg-brand text-xs text-forest-soft">
-      <ul className="container-page flex h-9 items-center justify-center gap-8 overflow-hidden">
-        {messages.map((text, index) => (
-          <li key={`${index}-${text}`} className={index > 0 ? 'hidden md:block' : ''}>
-            {fillAnnouncement(text, settings)}
-          </li>
-        ))}
+      <ul className="container-page flex h-9 items-center justify-center overflow-hidden">
+        {messages.map((text, index) => {
+          const filled = fillAnnouncement(text, settings)
+          return (
+            <li
+              key={`${index}-${text}`}
+              className={`items-center gap-2 ${index > 0 ? 'hidden border-l border-white/20 md:flex' : 'flex'} px-5 lg:px-7`}
+            >
+              <Icon name={announcementIcon(filled)} className="size-4 shrink-0 opacity-90" />
+              {filled}
+            </li>
+          )
+        })}
       </ul>
     </div>
   )
@@ -55,25 +72,28 @@ function Shortcut({ to, icon, label, className = '' }) {
  */
 function SectionTabs({ section }) {
   return (
-    <nav aria-label="Shop" className="border-b border-line">
-      <ul className="container-page flex h-10 items-stretch gap-6">
-        {Object.entries(SECTIONS).map(([key, { label, home }]) => {
-          const active = key === section
-          return (
-            <li key={key} className="flex">
-              <Link
-                to={home}
-                aria-current={active ? 'true' : undefined}
-                className={`inline-flex items-center border-b-2 text-sm font-semibold tracking-wide ${
-                  active ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink'
-                }`}
-              >
-                {label}
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
+    <nav aria-label="Shop" className="border-b border-line bg-paper">
+      <div className="container-page flex justify-center py-2.5">
+        <ul className="grid w-full max-w-sm grid-cols-2 rounded-full border border-line bg-surface p-1 shadow-sm">
+          {Object.entries(SECTIONS).map(([key, { label, home, icon }]) => {
+            const active = key === section
+            return (
+              <li key={key}>
+                <Link
+                  to={home}
+                  aria-current={active ? 'true' : undefined}
+                  className={`flex h-10 items-center justify-center gap-2 rounded-full text-sm font-semibold transition-colors ${
+                    active ? 'bg-brand text-white shadow-sm' : 'text-ink-soft hover:bg-sand hover:text-ink'
+                  }`}
+                >
+                  <Icon name={icon} className="size-[18px]" />
+                  {label}
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
     </nav>
   )
 }

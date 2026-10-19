@@ -43,6 +43,6 @@ export function useSection() {
 
 /** Each section's home, name and search wording. */
 export const SECTIONS = {
-  straps: { home: '/', label: 'Straps', searchLabel: 'Search straps', placeholder: 'Search leather, 20mm, Apple Watch…' },
-  watches: { home: '/reborn', label: 'Watches', searchLabel: 'Search watches', placeholder: 'Search Titan, automatic, vintage…' },
+  straps: { home: '/', label: 'Straps', icon: 'strap', searchLabel: 'Search straps', placeholder: 'Search leather, 20mm, Apple Watch…' },
+  watches: { home: '/reborn', label: 'Watches', icon: 'watch', searchLabel: 'Search watches', placeholder: 'Search Titan, automatic, vintage…' },
 }
