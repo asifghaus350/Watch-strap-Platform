@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import { contentApi } from "../../api/endpoints";
 
@@ -105,6 +105,12 @@ export default function Footer() {
   const settings = useSettings();
   const section = useSection();
   const watches = section === "watches";
+  // The strap home page has its own big sign-up; one is enough there.
+  const homeHasSignUp =
+    useLocation().pathname === "/" &&
+    (settings.homepageSections || []).some(
+      (item) => item.type === "newsletter" && item.isVisible,
+    );
   const social = SOCIAL.filter(([key]) => settings.social?.[key]);
   const { data: strapTypes = [] } = useStrapTypes();
   const { data: makers = [] } = useRebornBrands({ enabled: watches });
@@ -318,6 +324,7 @@ export default function Footer() {
           ) : null}
         </div>
 
+        {homeHasSignUp ? null : (
         <div className="border-t border-white/10">
           <div className="container-page grid grid-cols-1 gap-4 py-8 md:grid-cols-[1fr_minmax(0,26rem)] md:items-center">
             <div>
@@ -337,6 +344,7 @@ export default function Footer() {
             />
           </div>
         </div>
+        )}
 
         <div className="border-t border-white/10">
           <div className="container-page flex flex-col gap-3 py-5 text-xs text-sand/60 sm:flex-row sm:items-center sm:justify-between">

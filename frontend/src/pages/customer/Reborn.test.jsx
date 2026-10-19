@@ -216,8 +216,8 @@ describe('Watch Reborn home (M11 Part 2)', () => {
     )
     renderWithProviders(<RebornHomePage />, { url: '/reborn' })
 
-    expect(await screen.findByText('30 watches')).toBeInTheDocument()
-    expect(screen.getByText('7 watches')).toBeInTheDocument()
+    expect(await screen.findByText('30 on sale')).toBeInTheDocument()
+    expect(screen.getByText('7 on sale')).toBeInTheDocument()
     const titan = screen.getByRole('link', { name: /^Titan\s*Authorised/ })
     expect(titan).toHaveAttribute('href', '/reborn/brand/titan')
     expect(titan).toHaveTextContent('Authorised dealer6 new · 1 vintage')

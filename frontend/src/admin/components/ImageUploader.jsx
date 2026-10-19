@@ -164,7 +164,9 @@ export default function ImageUploader({ label, value, onChange, error, hint, max
           {shown}
         </p>
       ) : (
-        <p className="mt-2 text-xs text-muted">JPG, PNG or WebP, up to 5 MB each. The first image is shown on listings.</p>
+        <p className="mt-2 text-xs text-muted">
+          {max > 1 ? 'JPG, PNG or WebP, up to 5 MB each. The first image is shown on listings.' : 'JPG, PNG or WebP, up to 5 MB.'}
+        </p>
       )}
     </div>
   )

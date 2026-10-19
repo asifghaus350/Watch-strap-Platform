@@ -66,7 +66,7 @@ function HelpMenu() {
         />
       </button>
       {open ? (
-        <div className="absolute right-0 top-full z-50 mt-1 w-60 rounded-card border border-line bg-surface p-2 text-sm text-ink shadow-lg">
+        <div className="theme-follow absolute right-0 top-full z-50 mt-1 w-60 rounded-card border border-line bg-surface p-2 text-sm text-ink shadow-lg">
           {links.map(([label, to]) => (
             <Link
               key={to}
@@ -103,9 +103,22 @@ function HelpMenu() {
   );
 }
 
-function AnnouncementBar() {
+function AnnouncementBar({ section }) {
   const settings = useSettings();
-  const { isVisible, messages } = settings.announcement;
+  const { isVisible } = settings.announcement;
+  // A strap promise ("1 year warranty on every strap") reads wrong on watch pages.
+  const messages =
+    section === "watches"
+      ? [
+          ...new Set(
+            settings.announcement.messages.map((text) =>
+              /\bstraps?\b/i.test(text)
+                ? "Official brand warranty on every new watch"
+                : text,
+            ),
+          ),
+        ]
+      : settings.announcement.messages;
   if (!isVisible || !messages.length) return null;
 
   return (
@@ -375,7 +388,7 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-40 bg-surface/95 backdrop-blur">
-      <AnnouncementBar />
+      <AnnouncementBar section={section} />
       <SectionTabs section={section} />
 
       <div className="container-page flex h-16 items-center gap-3 lg:h-20 lg:gap-8">

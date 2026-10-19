@@ -42,11 +42,11 @@ export default function MyReviewsPage() {
             {reviews.map((review) => (
               <li key={review._id} className="rounded-card border border-line bg-surface p-5">
                 <div className="flex gap-4">
-                  <span className="size-16 shrink-0 overflow-hidden rounded-lg bg-sand">
+                  <span className="size-16 shrink-0 overflow-hidden rounded-lg bg-sand ring-1 ring-line">
                     {review.productId?.images?.[0] ? <img src={thumbnail(review.productId.images[0])} alt="" className="size-full object-cover" /> : null}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between">
                       <div>
                         {review.productId?.slug ? (
                           <Link to={`/products/${review.productId.slug}#reviews`} className="font-medium hover:underline">
@@ -59,7 +59,7 @@ export default function MyReviewsPage() {
                       </div>
                       <ReviewStatus review={review} />
                     </div>
-                    <RatingStars value={review.rating} className="mt-2" />
+                    <RatingStars value={review.rating} size="md" className="mt-2" />
                     {review.title ? <p className="mt-1 font-medium">{review.title}</p> : null}
                     <p className="mt-1 whitespace-pre-line text-sm text-ink-soft">{review.content}</p>
                     <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted">

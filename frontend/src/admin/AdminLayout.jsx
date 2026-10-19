@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 
 import Icon from '../components/common/Icon'
 import { useSettings } from '../hooks/useSettings'
@@ -13,8 +13,16 @@ const navFor = (user) =>
 
 function Navigation({ onNavigate }) {
   const { user } = useAuth()
+  const { pathname } = useLocation()
+  const nav = useRef(null)
+
+  // The sidebar scrolls: keep the current screen's link in view.
+  useEffect(() => {
+    nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest' })
+  }, [pathname])
+
   return (
-    <nav aria-label="Admin" className="space-y-6">
+    <nav ref={nav} aria-label="Admin" className="space-y-6">
       {navFor(user).map((group) => (
         <div key={group.title}>
           <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-paper/60">{group.title}</p>

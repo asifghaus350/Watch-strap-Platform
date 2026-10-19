@@ -593,6 +593,16 @@ export function BlogAdminPage() {
 
 /* ---------- FAQ ---------- */
 
+/** An answer as one line of plain text: no image lines, link targets or format marks. */
+const plainPreview = (text = '') =>
+  text
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^\s*(?:#+|[-*]|\d+\.)\s+/gm, '')
+    .replace(/[*_`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+
 function FaqForm({ faq, onSaved, onCancel }) {
   const form = useForm({
     question: faq?.question ?? '',
@@ -656,7 +666,7 @@ export function FaqAdminPage() {
       render: (row) => (
         <button type="button" onClick={() => setEditing(row)} className="text-left">
           <span className="block font-medium hover:underline">{row.question}</span>
-          <span className="block max-w-xl truncate text-xs text-muted">{row.answer}</span>
+          <span className="block max-w-xl truncate text-xs text-muted">{plainPreview(row.answer)}</span>
         </button>
       ),
     },

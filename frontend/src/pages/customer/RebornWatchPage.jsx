@@ -144,10 +144,12 @@ function WatchPurchase({ watch, variant }) {
         </div>
       )}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        {watch.sold ? null : (
         <button type="button" onClick={toggleWishlist} disabled={wishlist.isToggling} aria-pressed={saved} className="inline-flex items-center gap-2 text-sm text-ink-soft underline-offset-2 hover:text-ink hover:underline">
           <Icon name="heart" filled={saved} className="size-4" />
           {saved ? 'Saved to wishlist' : 'Save to wishlist'}
         </button>
+        )}
         <WatchCompareToggle watch={watch} />
       </div>
       {!watch.sold && variant.stock <= 0 && !vintage ? <BackInStock variantId={variant._id} /> : null}
@@ -432,6 +434,7 @@ function WatchDetail({ watch }) {
             <WatchPurchase key={variant._id} watch={watch} variant={variant} />
           </div>
 
+          {watch.sold ? null : (
           <ul className="mt-6 grid gap-2 text-sm sm:grid-cols-2">
             {vintage ? (
               <>
@@ -458,6 +461,7 @@ function WatchDetail({ watch }) {
               </>
             )}
           </ul>
+          )}
 
           {watch.sold ? null : (
             <div className="mt-6">
@@ -483,7 +487,7 @@ function WatchDetail({ watch }) {
 
       <FittingStraps watch={watch} />
 
-      <ProductReviews productId={watch._id} noun="watch" />
+      {vintage ? null : <ProductReviews productId={watch._id} noun="watch" />}
 
       {watch.alsoBought?.watches?.length || watch.alsoBought?.straps?.length ? (
         <div className="mt-16">

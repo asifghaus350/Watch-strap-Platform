@@ -164,7 +164,7 @@ function PurchaseBox({ variant, product }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         {!soldOut ? <QuantityStepper value={quantity} max={max} onChange={setQuantity} /> : null}
-        <Button size="lg" className="min-w-48 flex-1" onClick={add} loading={adding} disabled={soldOut}>
+        <Button size="lg" className="min-w-0 flex-1" onClick={add} loading={adding} disabled={soldOut}>
           <Icon name="bag" className="size-4" />
           {soldOut ? 'Out of stock' : 'Add to cart'}
         </Button>

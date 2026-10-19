@@ -8,6 +8,13 @@ import { formatPrice, pluralize } from '../../../utils/format'
 import { ORDER_STATUS, PAYMENT_STATUS, formatDate } from '../../../utils/orders'
 import { thumbnail } from '../../../utils/images'
 
+/** "Chevron Sailcloth ×2, Brushed Suede": one name per product. */
+const previewNames = (preview) => {
+  const counts = new Map()
+  for (const item of preview) counts.set(item.productName, (counts.get(item.productName) || 0) + 1)
+  return [...counts].map(([name, count]) => (count > 1 ? `${name} ×${count}` : name)).join(', ')
+}
+
 function OrderRow({ order }) {
   const status = ORDER_STATUS[order.orderStatus]
   const awaitingPayment = order.paymentMethod === 'mock' && order.orderStatus === 'pending' && order.paymentStatus !== 'paid'
@@ -18,11 +25,11 @@ function OrderRow({ order }) {
         to={`/account/orders/${order._id}`}
         className="flex flex-col gap-4 rounded-card border border-line bg-surface p-5 transition hover:border-ink sm:flex-row sm:items-center"
       >
-        <div className="flex -space-x-3">
+        <div className="flex shrink-0 -space-x-3 sm:w-[6.25rem]">
           {order.preview.map((item, index) => (
             <span
               key={`${item.productName}-${index}`}
-              className="size-14 overflow-hidden rounded-lg border-2 border-surface bg-sand"
+              className="size-14 overflow-hidden rounded-lg border-2 border-surface bg-sand ring-1 ring-line"
             >
               {item.image ? <img src={thumbnail(item.image)} alt="" className="size-full object-cover" /> : null}
             </span>
@@ -37,7 +44,7 @@ function OrderRow({ order }) {
           </div>
           <p className="mt-1 truncate text-sm text-muted">
             {formatDate(order.createdAt)} · {pluralize(order.itemCount, 'item')} ·{' '}
-            {order.preview.map((item) => item.productName).join(', ')}
+            {previewNames(order.preview)}
           </p>
         </div>
 

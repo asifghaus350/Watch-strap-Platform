@@ -236,7 +236,7 @@ export default function InventoryPage() {
   const columns = [
     {
       key: 'product',
-      header: 'Strap',
+      header: 'Item',
       render: (row) => (
         <>
           <span className="block font-medium">{row.product?.name ?? '—'}</span>

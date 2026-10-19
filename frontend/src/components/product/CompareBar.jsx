@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom'
 
 import { MAX_COMPARE, useCompare, useWatchCompare } from '../../hooks/useCompare'
+import { useSection } from '../../hooks/useSection'
 import Icon from '../common/Icon'
 
 /**
@@ -11,12 +12,15 @@ export default function CompareBar() {
   const straps = useCompare()
   const watches = useWatchCompare()
   const { pathname } = useLocation()
-  const inReborn = pathname.startsWith('/reborn')
+  const inReborn = useSection() === 'watches'
   const { items, clear } = inReborn ? watches : straps
   const [noun, comparePath] = inReborn ? ['watches', '/reborn/compare'] : ['straps', '/compare']
   if (!items.length || pathname === comparePath || pathname.startsWith('/checkout')) return null
 
   return (
+    <>
+    {/* Room under the footer (in its colour), so the last buttons scroll clear of the bar. */}
+    <div className="theme-fixed h-20 bg-ink" aria-hidden="true" />
     <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
       <div
         role="region"
@@ -39,5 +43,6 @@ export default function CompareBar() {
         </button>
       </div>
     </div>
+    </>
   )
 }

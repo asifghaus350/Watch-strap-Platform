@@ -119,4 +119,12 @@ describe("promotion engine", () => {
     ]);
     expect(run([], [pair]).hints).toEqual([]);
   });
+
+  it("says the amount still missing is in straps when a watch is in the cart too", () => {
+    const ship = promo({ type: "free_shipping", minSubtotal: 300000, title: "Free delivery" });
+    const watch = { ...line(900000), kind: "watch" };
+
+    expect(run([line(250000), watch], [ship]).hints[0].message).toBe("Add ₹500 more of straps to get: Free delivery");
+    expect(run([line(250000)], [ship]).hints[0].message).toBe("Add ₹500 more to get: Free delivery");
+  });
 });

@@ -49,7 +49,9 @@
  * Chosen in the header (theme toggle) or from the system setting; the
  * inline script in index.html sets data-theme before the first paint.
  */
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+/* A light pop-up inside an always-dark panel (theme-fixed) follows the theme again. */
+:root[data-theme="dark"] .theme-follow {
   color-scheme: dark;
 
   --color-paper: #141311;
