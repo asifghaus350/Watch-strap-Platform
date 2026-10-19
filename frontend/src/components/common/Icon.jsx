@@ -44,6 +44,8 @@ const PATHS = {
     <path d="M9 3h6l1 4M9 3 8 7m0 10 1 4h6l1-4M12 9v3l2 1M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12Z" />
   ),
   filter: <path d="M4 5h16M7 12h10M10 19h4" />,
+  // A strap with its buckle and holes.
+  strap: <path d="M9.5 2h5v20h-5V2ZM8 6.5h8v4H8v-4ZM12 8.5h2.5M12 14v.01M12 17v.01M12 20v.01" />,
   truck: <path d="M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" />,
   shield: <path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z" />,
   sparkle: <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" />,
