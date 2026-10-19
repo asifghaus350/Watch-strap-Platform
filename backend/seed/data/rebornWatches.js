@@ -61,4 +61,12 @@ const vintageWatches = [
   ["1995 Titan Exacta Silver", "titan", 1995, "good", "quartz", 34, "metal", 18, 3200, "silver", "Everyday wear on the bracelet, clean dial, new battery.", "papers", { functions: ["date"] }],
 ];
 
-module.exports = { makers, newWatches, vintageWatches };
+// Promotional tiles (Part 2): our own words, no brand artwork.
+const promoTiles = [
+  { title: "Authorised dealer", text: "Every new watch comes with the official brand warranty and a GST invoice.", link: "/reborn/new", linkLabel: "Shop new watches", placement: "reborn-home", position: 0, tone: "dark" },
+  { title: "Every flaw photographed", text: "Vintage pieces checked by our watchmaker, graded honestly, one of each.", link: "/reborn/vintage", linkLabel: "See vintage", placement: "reborn-home", position: 1, tone: "light" },
+  { title: "Automatics, wound by your wrist", text: "No battery, ever. Mechanical watches from Titan and more.", link: "/reborn/new?movement=automatic", linkLabel: "Shop automatics", placement: "reborn-new", position: 4, tone: "dark" },
+  { title: "Hand-wound HMT classics", text: "India's own factory watches, serviced and ready to wear.", link: "/reborn/brand/hmt", linkLabel: "See HMT pieces", placement: "reborn-vintage", position: 4, tone: "light" },
+];
+
+module.exports = { makers, newWatches, vintageWatches, promoTiles };

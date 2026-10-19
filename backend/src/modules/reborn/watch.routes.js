@@ -1,16 +1,76 @@
 const express = require("express");
 
 const watchService = require("./watch.service");
+const listingService = require("./listing.service");
 const { watchRules, watchVariantRules, listWatchRules } = require("./watch.validator");
 const validate = require("../../middleware/validate");
 const { staffOnly } = require("../../middleware/auth");
 const { sendSuccess } = require("../../utils/response");
-const { idParam, statusRules } = require("../../utils/validators");
+const { idParam, statusRules, SLUG_PATTERN } = require("../../utils/validators");
+const { param, query } = require("express-validator");
 
 const router = express.Router();
 
-// Watch Reborn back office (M11): the catalogue area (admin and operations).
-// The storefront's routes come with Part 2.
+// ---- Storefront (M11 Part 2): public ----
+
+const slugParam = (name) => param(name).isString().trim().toLowerCase().matches(SLUG_PATTERN).withMessage("Invalid address");
+
+const listRules = [
+  ...listingService.FILTER_KEYS.map((key) =>
+    query(key).optional().isString().withMessage(`${key} must be text`).bail().isLength({ max: 400 }).withMessage(`${key} is too long`)
+  ),
+  query("search").optional().isString().isLength({ max: 80 }).withMessage("search can be up to 80 characters"),
+  query("inStock").optional().isIn(["true", "false"]).withMessage("inStock must be true or false"),
+  query("sort").optional().isIn(listingService.SORTS).withMessage(`sort must be one of: ${listingService.SORTS.join(", ")}`),
+  query("page").optional().isInt({ min: 1, max: 1000 }).withMessage("page must be a positive whole number").toInt(),
+  query("limit").optional().isInt({ min: 1, max: 48 }).withMessage("limit must be between 1 and 48").toInt(),
+];
+
+/** "titan,casio" -> ["titan", "casio"]; filters are lists of values. */
+const readFilters = (reqQuery) =>
+  Object.fromEntries(
+    listingService.FILTER_KEYS.filter((key) => typeof reqQuery[key] === "string" && reqQuery[key].trim()).map((key) => [
+      key,
+      [...new Set(reqQuery[key].split(",").map((value) => value.trim().toLowerCase()).filter(Boolean))].slice(0, 20),
+    ])
+  );
+
+// GET /api/reborn/watches?condition=new&brand=titan,casio&price=2000-5000&dialColour=blue&sort=&page=&limit=
+// Every filter takes a comma list; meta.facets gives each filter's options with counts.
+router.get("/watches", validate(listRules), async (req, res) => {
+  const reqQuery = { ...req.query };
+  const { items, meta } = await listingService.listWatches({
+    filters: readFilters(reqQuery),
+    search: typeof reqQuery.search === "string" && reqQuery.search.trim() ? reqQuery.search.trim() : undefined,
+    inStock: reqQuery.inStock === "true",
+    sort: reqQuery.sort || "featured",
+    page: reqQuery.page || 1,
+    limit: reqQuery.limit || 24,
+  });
+  sendSuccess(res, { message: "Watches", data: items, meta });
+});
+
+// GET /api/reborn/watches/:slug — one watch with its dial colours
+router.get("/watches/:slug", validate([slugParam("slug")]), async (req, res) => {
+  sendSuccess(res, { message: "Watch", data: await listingService.getWatchBySlug(req.params.slug) });
+});
+
+// GET /api/reborn/home — brands, new arrivals, best sellers, vintage picks, tiles
+router.get("/home", async (req, res) => {
+  sendSuccess(res, { message: "Watch Reborn", data: await listingService.getHome() });
+});
+
+// GET /api/reborn/brands — brands with watches on sale, and how many
+router.get("/brands", async (req, res) => {
+  sendSuccess(res, { message: "Watch brands", data: await listingService.listBrands() });
+});
+
+// GET /api/reborn/brands/:slug
+router.get("/brands/:slug", validate([slugParam("slug")]), async (req, res) => {
+  sendSuccess(res, { message: "Watch brand", data: await listingService.getBrand(req.params.slug) });
+});
+
+// ---- Back office (M11 Part 1): the catalogue area (admin and operations) ----
 router.use("/admin", staffOnly("catalog"));
 
 // GET /api/reborn/admin/watches?condition=&makerId=&search=&isActive=&page=&limit=

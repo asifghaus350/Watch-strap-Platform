@@ -40,6 +40,7 @@ const supportService = require("../src/modules/support/support.service");
 const content = require("./data/content");
 const reborn = require("./data/rebornWatches");
 const WatchMaker = require("../src/models/WatchMaker");
+const PromoTile = require("../src/models/PromoTile");
 const { DIAL_COLOURS } = require("../src/constants/watches");
 const { refreshDerivedPricing } = require("../src/modules/catalog/product.service");
 const { rupeesToPaise } = require("../src/utils/money");
@@ -619,7 +620,9 @@ const seedRebornWatches = async (lugWidthByValue) => {
     variants += 1;
   }
 
-  return { makers: makers.size, productIds, variants, newWatches: reborn.newWatches.length, vintageWatches: reborn.vintageWatches.length };
+  const promoTiles = await PromoTile.create(reborn.promoTiles);
+
+  return { makers: makers.size, productIds, variants, newWatches: reborn.newWatches.length, vintageWatches: reborn.vintageWatches.length, promoTiles: promoTiles.length };
 };
 
 const seedDatabase = async () => {
@@ -736,6 +739,13 @@ const seedDatabase = async () => {
     );
   }
 
+  // Watches not flagged as new are older too, a few days apart, so "Newest" has an order.
+  for (const [index, productId] of watches.productIds.entries()) {
+    const watchProduct = await Product.findById(productId).select("isNewArrival").lean();
+    const ageInDays = watchProduct.isNewArrival ? index % 5 : 45 + index * 3;
+    await Product.collection.updateOne({ _id: productId }, { $set: { createdAt: new Date(Date.now() - ageInDays * 24 * 60 * 60 * 1000) } });
+  }
+
   // Opening stock in the ledger, as if each variant had been restocked once.
   const stocked = await ProductVariant.find({ stock: { $gt: 0 } }).select("stock").lean();
   await InventoryTransaction.insertMany(
@@ -749,6 +759,18 @@ const seedDatabase = async () => {
       performedBy: users.find((user) => user.role === "admin")._id,
     }))
   );
+
+  // The sold vintage piece: in stock three weeks ago, sold five days ago, so
+  // the listing shows it as "Sold" (for 30 days after the sale).
+  const soldPiece = await ProductVariant.findOne({ productKind: "watch", stock: 0, sku: /^VIN-/ }).select("_id").lean();
+  if (soldPiece) {
+    const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const admin = users.find((user) => user.role === "admin")._id;
+    await InventoryTransaction.collection.insertMany([
+      { variantId: soldPiece._id, type: "restock", quantity: 1, previousStock: 0, newStock: 1, reason: "Opening stock", performedBy: admin, referenceId: null, createdAt: daysAgo(21), updatedAt: daysAgo(21) },
+      { variantId: soldPiece._id, type: "adjustment", quantity: -1, previousStock: 1, newStock: 0, reason: "Sold in the shop (demo)", performedBy: admin, referenceId: null, createdAt: daysAgo(5), updatedAt: daysAgo(5) },
+    ]);
+  }
 
   const coupons = await seedCoupons();
   const orderCount = await seedOrders(users);
@@ -775,6 +797,7 @@ const seedDatabase = async () => {
     newWatches: watches.newWatches,
     vintageWatches: watches.vintageWatches,
     watchVariants: watches.variants,
+    promoTiles: watches.promoTiles,
     variants: variantCount,
     mappings: mappingCount,
     credentials: catalog.users.map(({ email, password, role }) => ({ email, password, role })),

@@ -6,9 +6,10 @@ const Bundle = require("../../models/Bundle");
 const WatchBrand = require("../../models/WatchBrand");
 const WatchSeries = require("../../models/WatchSeries");
 const WatchModel = require("../../models/WatchModel");
+const WatchMaker = require("../../models/WatchMaker");
 const { appUrl } = require("../email/mailer");
 const { livePosts } = require("../content/content.service");
-const { STRAPS } = require("../../utils/productKind");
+const { STRAPS, WATCHES } = require("../../utils/productKind");
 
 /**
  * sitemap.xml and robots.txt for search engines (C37). Addresses use the
@@ -17,7 +18,7 @@ const { STRAPS } = require("../../utils/productKind");
  */
 
 // The storefront's own pages that are always there.
-const FIXED = ["/", "/shop", "/find-my-strap", "/watches", "/lug-width-guide", "/sets", "/blog", "/faq", "/gallery", "/contact"];
+const FIXED = ["/", "/shop", "/find-my-strap", "/watches", "/lug-width-guide", "/sets", "/reborn", "/reborn/new", "/reborn/vintage", "/blog", "/faq", "/gallery", "/contact"];
 
 const escapeXml = (text) => String(text).replace(/[<>&'"]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[char]);
 
@@ -26,7 +27,7 @@ const day = (date) => (date ? new Date(date).toISOString().slice(0, 10) : null);
 /** Every public address, with the day it last changed when known. */
 const sitemapEntries = async () => {
   const now = new Date();
-  const [products, categories, pages, posts, sets, brands, series, models] = await Promise.all([
+  const [products, categories, pages, posts, sets, brands, series, models, makerIds] = await Promise.all([
     Product.find({ isActive: true, minPrice: { $ne: null }, ...STRAPS }).select("slug updatedAt").lean(),
     Category.find({ isActive: true }).select("slug").lean(),
     CmsPage.find({ status: "published" }).select("slug updatedAt").lean(),
@@ -35,7 +36,10 @@ const sitemapEntries = async () => {
     WatchBrand.find({ isActive: true }).select("slug").lean(),
     WatchSeries.find({ isActive: true }).select("slug brandId").lean(),
     WatchModel.find({ isActive: true }).select("slug seriesId").lean(),
+    // Watch Reborn brand pages (M11): brands with a watch on sale. Watch pages come with Part 3.
+    Product.distinct("watch.makerId", { ...WATCHES, isActive: true }),
   ]);
+  const makers = await WatchMaker.find({ _id: { $in: makerIds }, isActive: true }).select("slug").sort({ sortOrder: 1 }).lean();
 
   const brandSlug = new Map(brands.map((brand) => [String(brand._id), brand.slug]));
   const seriesPath = new Map(
@@ -50,6 +54,7 @@ const sitemapEntries = async () => {
     ...[...seriesPath.values()].map((path) => ({ path: `/watches/${path}` })),
     ...models.filter((model) => seriesPath.has(String(model.seriesId))).map((model) => ({ path: `/watches/${seriesPath.get(String(model.seriesId))}/${model.slug}` })),
     ...sets.map((set) => ({ path: `/sets/${set.slug}`, lastmod: day(set.updatedAt) })),
+    ...makers.map((maker) => ({ path: `/reborn/brand/${maker.slug}` })),
     ...pages.map((page) => ({ path: `/pages/${page.slug}`, lastmod: day(page.updatedAt) })),
     ...posts.map((post) => ({ path: `/blog/${post.slug}`, lastmod: day(post.updatedAt) })),
   ];

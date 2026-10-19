@@ -1,25 +1,32 @@
 import { Link, useLocation } from 'react-router-dom'
 
-import { MAX_COMPARE, useCompare } from '../../hooks/useCompare'
+import { MAX_COMPARE, useCompare, useWatchCompare } from '../../hooks/useCompare'
 import Icon from '../common/Icon'
 
-/** A small bar at the bottom of the shop while straps are picked for comparison. */
+/**
+ * A small bar at the bottom of the shop while straps are picked for
+ * comparison; inside Watch Reborn (M11), the watches picked instead.
+ */
 export default function CompareBar() {
-  const { items, clear } = useCompare()
+  const straps = useCompare()
+  const watches = useWatchCompare()
   const { pathname } = useLocation()
-  if (!items.length || pathname === '/compare' || pathname.startsWith('/checkout')) return null
+  const inReborn = pathname.startsWith('/reborn')
+  const { items, clear } = inReborn ? watches : straps
+  const [noun, comparePath] = inReborn ? ['watches', '/reborn/compare'] : ['straps', '/compare']
+  if (!items.length || pathname === comparePath || pathname.startsWith('/checkout')) return null
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
       <div
         role="region"
-        aria-label="Straps to compare"
+        aria-label={`${noun[0].toUpperCase()}${noun.slice(1)} to compare`}
         className="theme-fixed pointer-events-auto flex max-w-full items-center gap-2 rounded-full bg-ink py-2 pl-5 pr-2 text-sm text-paper shadow-xl"
       >
         <span className="truncate">
-          {items.length} of {MAX_COMPARE} straps picked
+          {items.length} of {MAX_COMPARE} {noun} picked
         </span>
-        <Link to="/compare" className="shrink-0 rounded-full bg-paper px-4 py-2 font-medium text-ink hover:bg-sand">
+        <Link to={comparePath} className="shrink-0 rounded-full bg-paper px-4 py-2 font-medium text-ink hover:bg-sand">
           Compare
         </Link>
         <button

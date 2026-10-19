@@ -51,6 +51,11 @@ const ComparePage = page(() => import('./pages/customer/ComparePage'))
 const BundlesPage = page(() => import('./pages/customer/BundlePages'), 'BundlesPage')
 const BundlePage = page(() => import('./pages/customer/BundlePages'), 'BundlePage')
 const LugWidthGuidePage = page(() => import('./pages/customer/LugWidthGuidePage'))
+const RebornHomePage = page(() => import('./pages/customer/RebornPages'), 'RebornHomePage')
+const RebornNewPage = page(() => import('./pages/customer/RebornPages'), 'RebornNewPage')
+const RebornVintagePage = page(() => import('./pages/customer/RebornPages'), 'RebornVintagePage')
+const RebornBrandPage = page(() => import('./pages/customer/RebornPages'), 'RebornBrandPage')
+const RebornComparePage = page(() => import('./pages/customer/RebornPages'), 'RebornComparePage')
 
 // The admin panel is a separate bundle, downloaded only by admins.
 const AdminApp = lazy(() => import('./admin/AdminApp'))
@@ -87,6 +92,12 @@ export default function App() {
         <Route path="watches/:brand" element={<WatchPage />} />
         <Route path="watches/:brand/:series" element={<WatchPage />} />
         <Route path="watches/:brand/:series/:model" element={<WatchPage />} />
+        {/* Watch Reborn (M11): watches, kept apart from the strap shop. */}
+        <Route path="reborn" element={<RebornHomePage />} />
+        <Route path="reborn/new" element={<RebornNewPage />} />
+        <Route path="reborn/vintage" element={<RebornVintagePage />} />
+        <Route path="reborn/brand/:brand" element={<RebornBrandPage />} />
+        <Route path="reborn/compare" element={<RebornComparePage />} />
         <Route path="pages/:slug" element={<CmsPage />} />
         <Route path="blog" element={<BlogListPage />} />
         <Route path="blog/:slug" element={<BlogPostPage />} />

@@ -35,6 +35,7 @@ const RESOURCES = {
     noun: "watch",
     routes: ["/admin/watches", "/admin/watches/:id", "/admin/watches/:id/status", "/admin/watches/:id/variants", "/admin/variants/:id", "/admin/variants/:id/status"],
   },
+  "/api/promo-tiles": { type: "promoTile", noun: "promo tile", routes: ["/admin", "/admin/:id", "/admin/:id/status"], hardDelete: true },
   "/api/pages": { type: "page", noun: "page" },
   "/api/blog": { type: "blogPost", noun: "blog post" },
   "/api/faqs": { type: "faq", noun: "question" },

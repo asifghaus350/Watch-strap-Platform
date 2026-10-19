@@ -40,6 +40,7 @@ export const ADMIN_NAV = [
     items: [
       { to: '/admin/reborn/watches', area: 'catalog', label: 'Watches', icon: 'watch' },
       { to: '/admin/reborn/brands', area: 'catalog', label: 'Watch brands', icon: 'tag' },
+      { to: '/admin/reborn/tiles', area: 'catalog', label: 'Promo tiles', icon: 'grid' },
     ],
   },
   {

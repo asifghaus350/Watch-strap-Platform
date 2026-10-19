@@ -32,6 +32,7 @@ describe("seed data", () => {
       newWatches: 30,
       vintageWatches: 8,
       watchVariants: 62,
+      promoTiles: 4,
       watchBrands: 8,
       products: 24,
       variants: 110,

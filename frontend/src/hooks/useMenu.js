@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { contentApi } from '../api/endpoints'
 import { useColors, useLugWidths, useMaterials, useStrapTypes, useWatchBrands } from './queries'
+import { useRebornBrands } from './useReborn'
 
 /**
  * Navigation built from live catalog data, so new categories, brands or
@@ -15,6 +16,7 @@ export function useMenu() {
   const lugWidths = useLugWidths()
   const materials = useMaterials()
   const colors = useColors()
+  const rebornBrands = useRebornBrands()
   // Published pages (shared with the footer); "guide" pages list under Watch brands.
   const pages = useQuery({
     queryKey: ['pages'],
@@ -42,6 +44,19 @@ export function useMenu() {
           to: `/shop?category=${category.slug}`,
         })),
       ],
+    },
+    // Watch Reborn (M11): the watch shop, next to the strap menus.
+    {
+      key: 'reborn',
+      label: 'Watch Reborn',
+      links: [
+        { label: 'Watch Reborn home', to: '/reborn' },
+        { label: 'New watches', to: '/reborn/new' },
+        { label: 'Vintage watches', to: '/reborn/vintage' },
+      ],
+      extra: rebornBrands.data?.length
+        ? { title: 'Brands', links: rebornBrands.data.map((brand) => ({ label: brand.name, to: `/reborn/brand/${brand.slug}` })) }
+        : undefined,
     },
     { key: 'smartwatch', label: 'Smartwatch', links: brandLinks('smart') },
     {

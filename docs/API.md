@@ -2638,7 +2638,31 @@ Suggestions for the search box while typing. Every word must appear, in any orde
 
 ## Watch Reborn (M11)
 
-Watches are products with `kind: "watch"`, `condition` (`new` or `vintage`) and their specifications in `watch` (see DATABASE.md). Every strap route leaves them out: `GET /products` (shop and admin strap list), search and suggestions, Find My Strap, compatibility mappings, strap sets and the sitemap. `PUT /products/:id`, `PATCH /products/:id/status` and the `/product-variants` writes refuse a watch (`400 This product is a watch: edit it in Watch Reborn`). Products saved before M11 have no `kind` and count as straps. The storefront's watch pages and routes come in Part 2.
+Watches are products with `kind: "watch"`, `condition` (`new` or `vintage`) and their specifications in `watch` (see DATABASE.md). Every strap route leaves them out: `GET /products` (shop and admin strap list), search and suggestions, Find My Strap, compatibility mappings, strap sets and the sitemap. `PUT /products/:id`, `PATCH /products/:id/status` and the `/product-variants` writes refuse a watch (`400 This product is a watch: edit it in Watch Reborn`). Products saved before M11 have no `kind` and count as straps.
+
+### Storefront (Part 2)
+
+**Access:** Public.
+
+| Route | Notes |
+|---|---|
+| `GET /reborn/watches` | The listing. Filters, each a comma list (any value matches): `condition`, `brand` (maker slug), `price` (`under-2000`, `2000-5000`, `5000-10000`, `10000-20000`, `20000-50000`, `above-50000`), `gender`, `occasion`, `strapMaterial`, `strapColour`, `discount` (one of 10, 20, 30, 40: that much off the MRP or more), `function`, `collection`, `dialColour`, `dialShape`, `dialSize` (`under-32`, `32-38`, `38-42`, `over-42`), `movement`, `displayType`, `decade`, `grade`, `boxAndPapers`. Also `search`, `inStock=true`, `sort` (`featured` default, `newest`, `best_selling`, `top_rated`, `price_asc`, `price_desc`, `discount`), `page`, `limit` (1 to 48, default 24). Price, discount and dial colour are checked per dial colour (one variant must pass them all). Watches you can buy come first. `meta.facets`: `[{ key, label, single, options: [{ value, label, count, selected, hex? }] }]`, each count with every other filter applied |
+| `GET /reborn/watches/:slug` | One watch: `maker`, `watch` specs (lug width populated), active `variants`, `inStock`, `sold`, `soldAt` |
+| `GET /reborn/home` | `counts { new, vintage }`, `makers` (with counts), `newArrivals`, `bestSellers`, `vintagePicks` (8 cards each), `tiles` (home) |
+| `GET /reborn/brands` · `GET /reborn/brands/:slug` | Brands with watches on sale, with `counts`; `404 Brand not found` |
+
+A card: `_id, name, slug, condition, image, maker { name, slug, isAuthorised }, gender, referenceNumber, caseSizeMm, price, compareAtPrice (MRP, only when higher), discountPercent, priceVaries, variantId (the matching dial colour when filtered by one), dialColours, inStock, sold, ratingAvg, ratingCount, badge, vintage { grade, year, decade, boxAndPapers }`. At most one `badge`, always true: `sold`, `out` (out of stock), `few` ("Only N left", new watches with 2 or fewer), `best` (best seller), `trending` (5 or more sold in counted orders in the last 7 days), `new` ("New", or "Just in" for vintage).
+
+Vintage pieces: a piece at stock 0 is listed as sold for 30 days after the ledger recorded its last move to 0, then leaves the listings (its page still opens). Inactive watches, watches of an inactive brand and watches without an active variant are never listed.
+
+### Promo tiles
+
+| Route | Access | Notes |
+|---|---|---|
+| `GET /promo-tiles?placement=` | Public | Live tiles (on, started, not ended) of `reborn-home`, `reborn-new` or `reborn-vintage`, by `position` |
+| `GET /promo-tiles/admin?placement=` | Staff: catalog | Every tile |
+| `POST /promo-tiles/admin` | Staff: catalog | `{ title, text?, image?, link, linkLabel?, placement, position? (0 to 48: shown after that many cards), tone? (dark, light), startAt?, endAt?, isActive? }`. `link` is a path on this site or https (`400` otherwise); the end must be after the start |
+| `PUT /promo-tiles/admin/:id` · `PATCH /promo-tiles/admin/:id/status` · `DELETE /promo-tiles/admin/:id` | Staff: catalog | Partial edit, switch on or off, delete. All three are in the activity log |
 
 ### Brands
 

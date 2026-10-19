@@ -124,8 +124,16 @@ const BOX_AND_PAPERS = options([
   ["both", "Box and papers"],
 ]);
 
+// Where promotional tiles appear (Part 2): the Watch Reborn home and listings.
+const PROMO_TILE_PLACEMENTS = options([
+  ["reborn-home", "Watch Reborn home"],
+  ["reborn-new", "New watches"],
+  ["reborn-vintage", "Vintage"],
+]);
+
 module.exports = {
   PRODUCT_KINDS,
+  PROMO_TILE_PLACEMENTS,
   WATCH_CONDITIONS,
   WATCH_GENDERS,
   WATCH_OCCASIONS,

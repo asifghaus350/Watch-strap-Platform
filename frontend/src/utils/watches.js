@@ -115,3 +115,12 @@ export const BOX_AND_PAPERS = options([
 
 /** The label of a value in one of the lists above. */
 export const labelOf = (list, value) => list.find((item) => item.value === value)?.label ?? value ?? ''
+
+export const PROMO_TILE_PLACEMENTS = options([
+  ['reborn-home', 'Watch Reborn home'],
+  ['reborn-new', 'New watches'],
+  ['reborn-vintage', 'Vintage'],
+])
+
+/** "Men's watch", "Women's watch", "Unisex watch" */
+export const genderLabel = (gender) => ({ men: "Men's watch", women: "Women's watch", unisex: 'Unisex watch' })[gender] || 'Watch'
