@@ -591,6 +591,7 @@ A placed order. It holds snapshots of items and address, the money breakdown, th
 | `items[].variantId` | ObjectId → `ProductVariant` | Required. |
 | `items[].productName` | String | Required. |
 | `items[].productSlug` | String | |
+| `items[].kind` | String | `strap` (default, older orders) or `watch` (M11) |
 | `items[].variantName` | String | For example `Tan · 20mm`. |
 | `items[].sku` | String | Required. |
 | `items[].image` | String | Default `null`. |
@@ -898,6 +899,62 @@ A message from the contact form and its conversation (`modules/support`).
 | `lastMessageAt`, `lastMessageFrom` | Date, String | For sorting the inbox and "Needs a reply". |
 
 A guest follows their request with a private link whose key is an HMAC of the request id with `JWT_SECRET` (nothing stored).
+
+## Watch Reborn (M11)
+
+### PromoTile (Part 2)
+
+| Field | Type | Notes |
+|---|---|---|
+| `title`, `text` | String | Up to 80 and 200 characters |
+| `image` | String | Optional background (uploaded or https) |
+| `link`, `linkLabel` | String | A path on this site or https; button text (default "Shop now") |
+| `placement` | String | `reborn-home`, `reborn-all`, `reborn-new`, `reborn-vintage` |
+| `position` | Number | 0 to 48: shown after that many cards (first page of a listing) |
+| `tone` | String | `dark` (white on brand green) or `light` |
+| `startAt`, `endAt`, `isActive` | | Live when on and inside the dates |
+
+Index: `{ placement, isActive, position }`. The listing itself has no collection of its own: `reborn/listing.service.js` reads the live watches, their variants, the ledger (when a vintage piece sold) and last week's counted orders (Trending), then filters and counts in memory. Fine for a few thousand watches; past that, move the counting into a `$facet` aggregation.
+
+### Product (watch fields)
+
+| Field | Type | Notes |
+|---|---|---|
+| `kind` | String | `strap` (default) or `watch`. Older products have none: strap queries use `kind: { $ne: "watch" }` (`utils/productKind.js`) |
+| `condition` | String | `new` or `vintage`; `null` for straps |
+| `categoryIds` | [ObjectId] | Required (at least one) for straps only; watches have none |
+| `watch.makerId` | ObjectId → `WatchMaker` | Required |
+| `watch.watchModelId`, `watch.lugWidthId` | ObjectId → `WatchModel`, `LugWidth` | Optional; they find the straps that fit (Part 3) |
+| `watch.referenceNumber` | String | Uppercase, up to 40 |
+| `watch.gender` | String | `men`, `women`, `unisex`; required |
+| `watch.occasions`, `watch.functions` | [String] | From `constants/watches.js` |
+| `watch.movement` | String | `quartz`, `automatic`, `hand-wound`, `solar`, `kinetic`, `smart`; required |
+| `watch.displayType`, `watch.dialShape`, `watch.caseMaterial`, `watch.glass`, `watch.strapMaterial` | String | Enums in `constants/watches.js`; `strapMaterial` required |
+| `watch.caseSizeMm` | Number | 10 to 70; required. `caseThicknessMm` optional |
+| `watch.collectionName`, `watch.strapColour`, `watch.countryOfOrigin`, `watch.manufacturer` | String | |
+| `watch.waterResistanceM`, `watch.warrantyMonths` | Number | |
+| `watch.vintage` | Subdocument or `null` | Vintage only: `year` or `decade`, `grade` (`mint`, `excellent`, `very-good`, `good`, `fair`; required), `conditionReport`, `flawPhotos [{ url, caption }]`, `boxAndPapers` (`none`, `box`, `papers`, `both`), `serviceHistory`, `accuracy`, `originalParts`, `authenticatedBy`, `certificateNumber` |
+
+A `pre("validate")` hook clears `condition` and `watch` on straps and requires them on watches. Indexes: `{ kind, condition, isActive }`, `{ "watch.makerId": 1 }` (partial, watches).
+
+### ProductVariant (watch fields)
+
+| Field | Type | Notes |
+|---|---|---|
+| `productKind` | String | Copied from the product (`strap` default, `watch`); variant queries use `productKind: { $ne: "watch" }` for straps |
+| `dialColour` | String | Watches: `DIAL_COLOURS` in `constants/watches.js` (separate from strap colours) |
+| `lugWidthId` | ObjectId | Not required for watch variants (the product carries the lug width) |
+
+A vintage watch has exactly one variant with stock 0 or 1 (enforced by `reborn/watch.service.js`).
+
+### WatchMaker
+
+| Field | Type | Notes |
+|---|---|---|
+| `name`, `slug` | String | Unique (name ignoring case) |
+| `description`, `logo`, `banner`, `countryOfOrigin` | String | Logo only with the brand's permission |
+| `isAuthorised` | Boolean | The store is an authorised dealer: new watches carry the brand warranty |
+| `sortOrder`, `isActive` | | |
 
 ## Newsletter
 

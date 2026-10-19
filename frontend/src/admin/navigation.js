@@ -36,7 +36,15 @@ export const ADMIN_NAV = [
     ],
   },
   {
-    title: 'Watches',
+    title: 'Watch Reborn',
+    items: [
+      { to: '/admin/reborn/watches', area: 'catalog', label: 'Watches', icon: 'watch' },
+      { to: '/admin/reborn/brands', area: 'catalog', label: 'Watch brands', icon: 'tag' },
+      { to: '/admin/reborn/tiles', area: 'catalog', label: 'Promo tiles', icon: 'grid' },
+    ],
+  },
+  {
+    title: 'Strap finder',
     items: [
       { to: '/admin/watches', area: 'catalog', label: 'Watch models', icon: 'watch' },
       { to: '/admin/compatibility', area: 'catalog', label: 'Compatibility', icon: 'link' },

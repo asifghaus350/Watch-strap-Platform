@@ -110,6 +110,26 @@
       "value": ""
     },
     {
+      "key": "watchMakerId",
+      "value": ""
+    },
+    {
+      "key": "rebornWatchId",
+      "value": ""
+    },
+    {
+      "key": "rebornVariantId",
+      "value": ""
+    },
+    {
+      "key": "vintageWatchId",
+      "value": ""
+    },
+    {
+      "key": "promoTileId",
+      "value": ""
+    },
+    {
       "key": "guestRequestNumber",
       "value": ""
     },
@@ -11236,6 +11256,790 @@
                 }
               ],
               "body": "{\n  \"success\": false,\n  \"message\": \"We could not find an order with that number and email or mobile number\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Watch Reborn (admin)",
+      "description": "Watch Reborn back office (M11 Part 1): brands, watches and their variants. Catalogue staff (admin, operations).",
+      "item": [
+        {
+          "name": "Watch brands",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/watch-makers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "watch-makers"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Brands of Watch Reborn (M11). isAuthorised: the store is an authorised dealer (new watches); the others are sold as vintage only."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);",
+                  "if (pm.response.code < 300) { pm.collectionVariables.set(\"watchMakerId\", pm.response.json().data.find((maker) => maker.slug === 'casio')._id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Watches (admin list)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/reborn/admin/watches?condition=vintage",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reborn",
+                "admin",
+                "watches"
+              ],
+              "query": [
+                {
+                  "key": "condition",
+                  "value": "vintage"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "condition=new|vintage, makerId, search (name or reference), isActive, page, limit. Each row has fromPrice, stock and variantCount."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);",
+                  "if (pm.response.code < 300) { pm.collectionVariables.set(\"vintageWatchId\", pm.response.json().data[0]._id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add a new watch",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/reborn/admin/watches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reborn",
+                "admin",
+                "watches"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "A product of kind watch with its specifications in watch. It never appears in the strap shop, search or Find My Strap.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Casio Postman Edition {{$timestamp}}\",\n  \"slug\": \"casio-postman-edition-{{$timestamp}}\",\n  \"description\": \"Added from Postman.\",\n  \"images\": [\n    \"https://placehold.co/800x800/png?text=Casio\"\n  ],\n  \"condition\": \"new\",\n  \"watch\": {\n    \"makerId\": \"{{watchMakerId}}\",\n    \"gender\": \"unisex\",\n    \"movement\": \"quartz\",\n    \"displayType\": \"digital\",\n    \"caseSizeMm\": 38,\n    \"strapMaterial\": \"resin\",\n    \"functions\": [\n      \"alarm\"\n    ],\n    \"warrantyMonths\": 24\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);",
+                  "if (pm.response.code < 300) { pm.collectionVariables.set(\"rebornWatchId\", pm.response.json().data._id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add a dial colour",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/reborn/admin/watches/{{rebornWatchId}}/variants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reborn",
+                "admin",
+                "watches",
+                "{{rebornWatchId}}",
+                "variants"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Paise. compareAtPrice is the MRP. Opening stock goes through the inventory ledger.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"PM-{{$timestamp}}\",\n  \"dialColour\": \"black\",\n  \"price\": 249500,\n  \"compareAtPrice\": 279500,\n  \"stock\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);",
+                  "if (pm.response.code < 300) { pm.collectionVariables.set(\"rebornVariantId\", pm.response.json().data.variants[0]._id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Restock a dial colour",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/reborn/admin/variants/{{rebornVariantId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reborn",
+                "admin",
+                "variants",
+                "{{rebornVariantId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "The difference goes into the ledger as an adjustment.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"stock\": 8\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vintage: one piece only",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/reborn/admin/watches/{{vintageWatchId}}/variants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reborn",
+                "admin",
+                "watches",
+                "{{vintageWatchId}}",
+                "variants"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "A vintage watch has exactly one variant with stock 0 or 1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"PM-VIN-{{$timestamp}}\",\n  \"price\": 1000000,\n  \"stock\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.expect([400]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Watch Reborn (storefront)",
+      "description": "Watch Reborn storefront (M11 Part 2): listings with filter counts, home, brand pages; and promo tiles.",
+      "item": [
+        {
+          "name": "Watch Reborn home",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/reborn/home",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reborn",
+                "home"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "description": "Counts of new and vintage watches, brands with watches on sale, new arrivals, best sellers, vintage picks and the home promo tiles."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "New watches with filters",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/reborn/watches?condition=new&brand=titan,casio&price=2000-5000,5000-10000&sort=price_asc&limit=12",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reborn",
+                "watches"
+              ],
+              "query": [
+                {
+                  "key": "condition",
+                  "value": "new"
+                },
+                {
+                  "key": "brand",
+                  "value": "titan,casio"
+                },
+                {
+                  "key": "price",
+                  "value": "2000-5000,5000-10000"
+                },
+                {
+                  "key": "sort",
+                  "value": "price_asc"
+                },
+                {
+                  "key": "limit",
+                  "value": "12"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "description": "Every filter takes a comma list (any value matches). meta.facets lists each filter's options with how many watches ticking it would give. Filters: condition, brand, price, gender, occasion, strapMaterial, strapColour, discount (one threshold), function, collection, dialColour, dialShape, dialSize, movement, displayType, decade, grade, boxAndPapers; plus search, inStock, sort (featured, newest, best_selling, top_rated, price_asc, price_desc, discount), page, limit (max 48)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vintage watches",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/reborn/watches?condition=vintage&grade=excellent,very-good",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reborn",
+                "watches"
+              ],
+              "query": [
+                {
+                  "key": "condition",
+                  "value": "vintage"
+                },
+                {
+                  "key": "grade",
+                  "value": "excellent,very-good"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "description": "A sold piece is listed as sold (badge Sold) for 30 days after the sale, after the ones on sale."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "One watch",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/reborn/watches/titan-neo-splash-blue",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reborn",
+                "watches",
+                "titan-neo-splash-blue"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "description": "The watch page: brand, specifications, active dial colours, straps that fit (straps.items, straps.link), recommended, alsoBought { watches, straps } from real orders, boughtThisWeek (5 or more, else null)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delivery estimate by PIN",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/delivery/estimate?pin=560001",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "delivery",
+                "estimate"
+              ],
+              "query": [
+                {
+                  "key": "pin",
+                  "value": "560001"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "description": "Dispatch day and delivery window from the store's rules: before 2 pm India time it leaves the same working day; metro 2-3, rest of India 3-5, remote 5-8 working days."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Watch brands (storefront)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/reborn/brands",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reborn",
+                "brands"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "description": "Brands with watches on sale and their new and vintage counts."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "One brand",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/reborn/brands/casio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reborn",
+                "brands",
+                "casio"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Live promo tiles",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/promo-tiles?placement=reborn-new",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "promo-tiles"
+              ],
+              "query": [
+                {
+                  "key": "placement",
+                  "value": "reborn-new"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "description": "Switched on and inside their dates. placement: reborn-home, reborn-new, reborn-vintage."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add a promo tile",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/promo-tiles/admin",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "promo-tiles",
+                "admin"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Catalogue staff. link: a path on this site or https.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Casio week\",\n  \"text\": \"G-Shock and Edifice.\",\n  \"link\": \"/reborn/brand/casio\",\n  \"linkLabel\": \"Shop Casio\",\n  \"placement\": \"reborn-new\",\n  \"position\": 0,\n  \"tone\": \"dark\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);",
+                  "if (pm.response.code < 300) { pm.collectionVariables.set(\"promoTileId\", pm.response.json().data._id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit a promo tile",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/promo-tiles/admin/{{promoTileId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "promo-tiles",
+                "admin",
+                "{{promoTileId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"position\": 4,\n  \"tone\": \"light\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete a promo tile",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/promo-tiles/admin/{{promoTileId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "promo-tiles",
+                "admin",
+                "{{promoTileId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);"
+                ]
+              }
             }
           ]
         }

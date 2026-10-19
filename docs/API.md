@@ -2636,6 +2636,65 @@ Suggestions for the search box while typing. Every word must appear, in any orde
 
 ---
 
+## Watch Reborn (M11)
+
+Watches are products with `kind: "watch"`, `condition` (`new` or `vintage`) and their specifications in `watch` (see DATABASE.md). Every strap route leaves them out: `GET /products` (shop and admin strap list), search and suggestions, Find My Strap, compatibility mappings, strap sets and the sitemap. `PUT /products/:id`, `PATCH /products/:id/status` and the `/product-variants` writes refuse a watch (`400 This product is a watch: edit it in Watch Reborn`). Products saved before M11 have no `kind` and count as straps.
+
+### Storefront (Part 2)
+
+**Access:** Public.
+
+| Route | Notes |
+|---|---|
+| `GET /reborn/watches` | The listing. Filters, each a comma list (any value matches): `condition`, `brand` (maker slug), `price` (`under-2000`, `2000-5000`, `5000-10000`, `10000-20000`, `20000-50000`, `above-50000`), `gender`, `occasion`, `strapMaterial`, `strapColour`, `discount` (one of 10, 20, 30, 40: that much off the MRP or more), `function`, `collection`, `dialColour`, `dialShape`, `dialSize` (`under-32`, `32-38`, `38-42`, `over-42`), `movement`, `displayType`, `decade`, `grade`, `boxAndPapers`. Also `search`, `inStock=true`, `sort` (`featured` default, `newest`, `best_selling`, `top_rated`, `price_asc`, `price_desc`, `discount`), `page`, `limit` (1 to 48, default 24). Price, discount and dial colour are checked per dial colour (one variant must pass them all). Watches you can buy come first. `meta.facets`: `[{ key, label, single, options: [{ value, label, count, selected, hex? }] }]`, each count with every other filter applied |
+| `GET /reborn/watches/:slug` | The watch page (Part 3): `maker`, `watch` specs (lug width populated), active `variants`, `inStock`, `sold`, `soldAt`; `straps` (straps that fit: `{ items (strap cards with matchingVariantIds), total, lugWidth, link }`, or null when the watch has no lug width or finder model; a finder model of a smartwatch brand uses its mapped straps and links to Find My Strap, otherwise standard straps of the lug width, in stock, best sellers first); `recommended` (8 watch cards: same type, brand, similar price, gender); `alsoBought { watches, straps }` from counted orders that had this watch; `boughtThisWeek` (units in the last 7 days when 5 or more, else null) |
+| `GET /reborn/home` | `counts { new, vintage }`, `makers` (with counts), `newArrivals`, `bestSellers`, `vintagePicks` (8 cards each), `tiles` (home) |
+| `GET /reborn/brands` · `GET /reborn/brands/:slug` | Brands with watches on sale, with `counts`; `404 Brand not found` |
+
+A card: `_id, name, slug, condition, image, maker { name, slug, isAuthorised }, gender, referenceNumber, caseSizeMm, price, compareAtPrice (MRP, only when higher), discountPercent, priceVaries, variantId (the matching dial colour when filtered by one), dialColours, inStock, sold, ratingAvg, ratingCount, badge, vintage { grade, year, decade, boxAndPapers }`. At most one `badge`, always true: `sold`, `out` (out of stock), `few` ("Only N left", new watches with 2 or fewer), `best` (best seller), `trending` (5 or more sold in counted orders in the last 7 days), `new` ("New", or "Just in" for vintage).
+
+Vintage pieces: a piece at stock 0 is listed as sold for 30 days after the ledger recorded its last move to 0, then leaves the listings (its page still opens). Inactive watches, watches of an inactive brand and watches without an active variant are never listed.
+
+### Delivery estimate
+
+`GET /delivery/estimate?pin=560001` (public): `{ pin, zone (metro, standard, remote), zoneLabel, dispatchOn, deliveryDays { min, max }, deliverFrom, deliverBy }`, dates as `YYYY-MM-DD` in India time. Rules (`shipping/delivery.service.js`) until a courier serviceability API is used: before 2 pm the order leaves the same working day, else the next; nothing leaves or arrives on a Sunday; metro PIN areas 2 to 3 working days, most of India 3 to 5, Jammu and Kashmir, Ladakh, the north-east and the islands 5 to 8. `400` for anything but a 6-digit PIN starting 1 to 8.
+
+### Cart and orders with watches
+
+Cart lines carry `kind` (`strap` or `watch`); a watch's `color` is its dial (`{ name: "Blue dial", hexCode }`), so cart, checkout and order names read "Blue dial". Order items keep `kind`. Watches and straps share one cart, one checkout and one order. (Strap promotions still apply to watches until Part 4 adds "applies to".)
+
+### Promo tiles
+
+| Route | Access | Notes |
+|---|---|---|
+| `GET /promo-tiles?placement=` | Public | Live tiles (on, started, not ended) of `reborn-home`, `reborn-all` (All watches page), `reborn-new` or `reborn-vintage`, by `position` |
+| `GET /promo-tiles/admin?placement=` | Staff: catalog | Every tile |
+| `POST /promo-tiles/admin` | Staff: catalog | `{ title, text?, image?, link, linkLabel?, placement, position? (0 to 48: shown after that many cards), tone? (dark, light), startAt?, endAt?, isActive? }`. `link` is a path on this site or https (`400` otherwise); the end must be after the start |
+| `PUT /promo-tiles/admin/:id` · `PATCH /promo-tiles/admin/:id/status` · `DELETE /promo-tiles/admin/:id` | Staff: catalog | Partial edit, switch on or off, delete. All three are in the activity log |
+
+### Brands
+
+`/api/watch-makers` works like the other catalogue lists (`GET /`, `GET /:id`; staff with the catalogue area: `POST /`, `PUT /:id`, `PATCH /:id/status`). Fields: `name`, `slug`, `description`, `logo`, `banner`, `countryOfOrigin`, `isAuthorised` (authorised dealer: new watches carry the brand warranty), `sortOrder`, `isActive`. Filter `?isAuthorised=true`.
+
+### Back office
+
+**Access:** Staff: catalog (admin, operations).
+
+| Route | Notes |
+|---|---|
+| `GET /reborn/admin/watches` | `?condition=&makerId=&search=&isActive=&page=&limit=`. Rows: `_id, name, slug, image, condition, isActive, maker, referenceNumber, gender, grade, fromPrice, stock, variantCount` |
+| `POST /reborn/admin/watches` | `{ name, slug, description, shortDescription?, images (1 to 12), condition, watch, isActive?, isFeatured?, isNewArrival? }`. `watch` needs `makerId`, `gender`, `movement`, `caseSizeMm`, `strapMaterial`; a vintage watch needs `watch.vintage.grade`. `400 Choose a valid brand`, `409` for a name or slug in use |
+| `GET /reborn/admin/watches/:id` | The watch with maker, lug width and every variant |
+| `PUT /reborn/admin/watches/:id` | Partial; `watch` and `watch.vintage` are merged field by field. `condition` cannot change |
+| `PATCH /reborn/admin/watches/:id/status` | `{ isActive }` |
+| `POST /reborn/admin/watches/:id/variants` | `{ sku, dialColour?, price, compareAtPrice? (MRP), stock?, lowStockThreshold?, images? }` in paise; opening stock through the ledger. Vintage: one variant only, stock 0 or 1 (`400 A vintage watch is a single piece: stock can only be 0 or 1`) |
+| `PUT /reborn/admin/variants/:id` | Partial; a new `stock` is applied as a ledger adjustment |
+| `PATCH /reborn/admin/variants/:id/status` | `{ isActive }` |
+
+Each answers with the whole watch (variants included).
+
+---
+
 ## Guest support conversations
 
 `POST /support` from a guest (no token) also returns `followPath`: `/support/requests/<number>?key=<key>`, the guest's private page for the request. The key is made from the request id and the server secret (nothing stored; a new `JWT_SECRET` makes old links stop working). Everyone who left an email gets a "We have your message" email with their link (accounts: `/account/support/:id`), and an email with the reply whenever staff answer.

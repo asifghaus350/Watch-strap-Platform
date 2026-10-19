@@ -7,6 +7,7 @@ const WatchSeries = require("../../models/WatchSeries");
 const { fold, watchLabel } = require("../../utils/watchLabel");
 const { searchWords, stem, wordPattern, vocabularyOf, correctQuery } = require("../../utils/searchTerms");
 const { searchVocabulary } = require("../catalog/productSearch.service");
+const { STRAPS } = require("../../utils/productKind");
 
 const LIMITS = { products: 5, watches: 5, categories: 3 };
 
@@ -33,7 +34,7 @@ const suggest = async (rawQuery, { corrected = false } = {}) => {
   const widthMatch = /^(\d{2}(?:\.\d)?)\s*(mm)?$/i.exec(query);
 
   const [products, categories, lugWidths, brands, series, models] = await Promise.all([
-    Product.find({ isActive: true, ...allWords("name") })
+    Product.find({ isActive: true, ...STRAPS, ...allWords("name") })
       .sort({ soldCount: -1, ratingAvg: -1, name: 1 })
       .limit(LIMITS.products)
       .select("name slug images minPrice")

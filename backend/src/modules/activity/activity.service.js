@@ -28,6 +28,14 @@ const RESOURCES = {
   "/api/coupons": { type: "coupon", noun: "coupon", skip: ["/validate"] },
   "/api/promotions": { type: "promotion", noun: "promotion" },
   "/api/bundles": { type: "bundle", noun: "set", hardDelete: true },
+  // Watch Reborn (M11).
+  "/api/watch-makers": { type: "watchMaker", noun: "watch brand" },
+  "/api/reborn": {
+    type: "watch",
+    noun: "watch",
+    routes: ["/admin/watches", "/admin/watches/:id", "/admin/watches/:id/status", "/admin/watches/:id/variants", "/admin/variants/:id", "/admin/variants/:id/status"],
+  },
+  "/api/promo-tiles": { type: "promoTile", noun: "promo tile", routes: ["/admin", "/admin/:id", "/admin/:id/status"], hardDelete: true },
   "/api/pages": { type: "page", noun: "page" },
   "/api/blog": { type: "blogPost", noun: "blog post" },
   "/api/faqs": { type: "faq", noun: "question" },
@@ -113,6 +121,11 @@ const describe = async (seen) => {
     action = `subscriber.${sent.status}`;
     summary = `${sent.status === "unsubscribed" ? "Unsubscribed" : "Subscribed again"} ${seen.data?.email ?? "a subscriber"}`;
     details = { status: sent.status };
+  } else if (type === "watch" && /variant/.test(seen.routePath)) {
+    // Variant routes answer with the whole watch.
+    action = seen.routePath === "/admin/watches/:id/variants" ? "watch.variant_create" : "watch.variant_update";
+    summary = `${action === "watch.variant_create" ? "Added a variant to" : "Updated a variant of"} ${name}`;
+    details = sent.isActive !== undefined ? { isActive: sent.isActive } : { fields: Object.keys(sent) };
   } else if (type === "newsletter" && seen.routePath === "/:id/send") {
     action = "newsletter.send";
     summary = `Sent newsletter "${label}" to ${seen.data?.recipientCount ?? 0} subscribers`;

@@ -31,6 +31,14 @@ const STOREFRONT = [
   '/find-my-strap?brand=seiko&series=presage&model=cocktail-time&size=40.5mm',
   '/sets',
   '/lug-width-guide',
+  // Watch Reborn (M11).
+  '/reborn',
+  '/reborn/watches',
+  '/reborn/new',
+  '/reborn/vintage',
+  '/reborn/brand/titan',
+  '/reborn/watch/titan-neo-splash-blue',
+  '/reborn/watch/1970s-hmt-janata-hand-wound',
   '/faq',
   '/blog',
   '/cart',
@@ -52,7 +60,7 @@ test.describe('accessibility (axe)', () => {
 
   test('dark mode home and product page', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' })
-    for (const path of ['/', PRODUCT]) {
+    for (const path of ['/', PRODUCT, '/reborn/new']) {
       await page.goto(path)
       await page.waitForLoadState('networkidle')
       expect(await audit(page), path).toEqual([])

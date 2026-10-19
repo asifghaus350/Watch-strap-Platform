@@ -38,6 +38,10 @@ const Subscriber = require("../src/models/Subscriber");
 const StockAlert = require("../src/models/StockAlert");
 const supportService = require("../src/modules/support/support.service");
 const content = require("./data/content");
+const reborn = require("./data/rebornWatches");
+const WatchMaker = require("../src/models/WatchMaker");
+const PromoTile = require("../src/models/PromoTile");
+const { DIAL_COLOURS } = require("../src/constants/watches");
 const { refreshDerivedPricing } = require("../src/modules/catalog/product.service");
 const { rupeesToPaise } = require("../src/utils/money");
 
@@ -186,7 +190,7 @@ const seedOrders = async (users) => {
   }
 
   // A stable pick list: in-stock standard variants, by SKU.
-  const variants = await ProductVariant.find({ fitting: "standard", stock: { $gte: 3 }, isActive: true })
+  const variants = await ProductVariant.find({ fitting: "standard", stock: { $gte: 3 }, isActive: true, productKind: { $ne: "watch" } })
     .sort({ sku: 1 })
     .select("_id")
     .lean();
@@ -341,7 +345,7 @@ const seedCommunity = async (users) => {
   ]);
 
   // Asha waits for a sold-out strap (back-in-stock alert).
-  const soldOut = await ProductVariant.findOne({ stock: 0, isActive: true }).sort({ sku: 1 }).lean();
+  const soldOut = await ProductVariant.findOne({ stock: 0, isActive: true, productKind: { $ne: "watch" } }).sort({ sku: 1 }).lean();
   const alerts = soldOut ? await StockAlert.create([{ variantId: soldOut._id, productId: soldOut.productId, userId: asha._id, email: asha.email }]) : [];
 
   return { galleryPhotos: photos.length, supportRequests: [answered, guest].length, subscribers: subscribers.length, stockAlerts: alerts.length };
@@ -501,6 +505,126 @@ const seedContent = async (users) => {
   return { pages: content.pages.length, posts: content.posts.length, faqs: content.faqs.length };
 };
 
+const dialHex = new Map(DIAL_COLOURS.map((colour) => [colour.value, colour.hex]));
+const dialLabel = new Map(DIAL_COLOURS.map((colour) => [colour.value, colour.label]));
+
+const rupees = (amount) => (amount ? Math.round(amount * 100) : null);
+
+/**
+ * Watch Reborn (M11): makers, new watches with a variant per dial colour,
+ * and single-piece vintage watches. Returns the product ids, so their
+ * prices are worked out and their opening stock goes in the ledger with
+ * everything else.
+ */
+const seedRebornWatches = async (lugWidthByValue) => {
+  const makers = bySlug(await WatchMaker.create(reborn.makers));
+  const productIds = [];
+  let variants = 0;
+
+  for (const [index, [name, makerSlug, reference, gender, movement, displayType, caseSizeMm, strapMaterial, lug, price, mrp, dials, extra]] of reborn.newWatches.entries()) {
+    const maker = makers.get(makerSlug);
+    const { flags = {}, ...specs } = extra;
+    const product = await Product.create({
+      kind: "watch",
+      condition: "new",
+      name,
+      slug: slugify(name),
+      description: `${name}: a ${caseSizeMm} mm ${movement.replace("-", " ")} watch from ${maker.name}. Demo product created by the seed script for local development.`,
+      shortDescription: `${maker.name} | ${gender === "unisex" ? "Unisex" : gender === "men" ? "Men's" : "Women's"} watch`,
+      categoryIds: [],
+      images: dials.map((dial) => placeholderImage(`${name} ${dialLabel.get(dial)} dial`, dialHex.get(dial))),
+      soldCount: flags.bestSellerOverride ? 24 + index : index % 5,
+      ...flags,
+      watch: {
+        makerId: maker._id,
+        referenceNumber: reference,
+        gender,
+        movement,
+        displayType,
+        caseSizeMm,
+        strapMaterial,
+        lugWidthId: lugWidthByValue.get(lug)?._id ?? null,
+        warrantyMonths: 24,
+        countryOfOrigin: maker.countryOfOrigin,
+        manufacturer: `${maker.name} (demo manufacturer address)`,
+        strapColour: strapMaterial === "metal" ? "Silver" : "Black",
+        ...specs,
+      },
+    });
+    productIds.push(product._id);
+
+    for (const [dialIndex, dial] of dials.entries()) {
+      await ProductVariant.create({
+        productId: product._id,
+        productKind: "watch",
+        sku: `${reference.replace(/[^A-Z0-9]/gi, "")}-${dial.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4)}`,
+        dialColour: dial,
+        price: rupees(price) + dialIndex * 10000,
+        compareAtPrice: mrp ? rupees(mrp) + dialIndex * 10000 : null,
+        stock: (index + dialIndex) % 9 === 4 ? 0 : (index % 3 === 0 && dialIndex === 0 ? 1 : 2 + ((index * 3 + dialIndex) % 9)),
+        lowStockThreshold: 2,
+        images: [placeholderImage(`${name} ${dialLabel.get(dial)} dial`, dialHex.get(dial))],
+      });
+      variants += 1;
+    }
+  }
+
+  for (const [index, [name, makerSlug, year, grade, movement, caseSizeMm, strapMaterial, lug, price, dial, report, boxAndPapers, extra]] of reborn.vintageWatches.entries()) {
+    const maker = makers.get(makerSlug);
+    const { decade = null, functions = [], ...vintage } = extra;
+    const product = await Product.create({
+      kind: "watch",
+      condition: "vintage",
+      name,
+      slug: slugify(name),
+      description: `${name}. A pre-owned piece checked by our watchmaker; every flaw is described and photographed. Demo product created by the seed script.`,
+      shortDescription: `Vintage ${maker.name} | ${year || decade}`,
+      categoryIds: [],
+      images: [placeholderImage(`${name}`, dialHex.get(dial)), placeholderImage(`${name} case back`, "#55504A")],
+      isNewArrival: index < 3,
+      watch: {
+        makerId: maker._id,
+        gender: "men",
+        movement,
+        displayType: "analog",
+        functions,
+        caseSizeMm,
+        strapMaterial,
+        lugWidthId: lugWidthByValue.get(lug)?._id ?? null,
+        warrantyMonths: 6,
+        countryOfOrigin: maker.countryOfOrigin,
+        vintage: {
+          year,
+          decade,
+          grade,
+          conditionReport: report,
+          boxAndPapers,
+          flawPhotos: grade === "good" || grade === "fair" ? [{ url: placeholderImage(`${name} flaw close-up`, "#8A8178"), caption: "The mark described in the report" }] : [],
+          authenticatedBy: "Watch Strap Co. watchmaker (demo)",
+          certificateNumber: `WR-V${String(index + 1).padStart(4, "0")}`,
+          ...vintage,
+        },
+      },
+    });
+    productIds.push(product._id);
+    // One piece: sold out for the last one, to show "Sold".
+    await ProductVariant.create({
+      productId: product._id,
+      productKind: "watch",
+      sku: `VIN-${String(index + 1).padStart(3, "0")}-${makerSlug.toUpperCase()}`,
+      dialColour: dial,
+      price: rupees(price),
+      stock: index === reborn.vintageWatches.length - 1 ? 0 : 1,
+      lowStockThreshold: 0,
+    });
+    variants += 1;
+  }
+
+  const promoTiles = await PromoTile.create(reborn.promoTiles);
+
+  return { makers: makers.size, productIds, variants, newWatches: reborn.newWatches.length, vintageWatches: reborn.vintageWatches.length, promoTiles: promoTiles.length };
+};
+
 const seedDatabase = async () => {
   await clearDatabase();
   await Promise.all(Object.values(mongoose.models).map((model) => model.syncIndexes()));
@@ -595,7 +719,9 @@ const seedDatabase = async () => {
     }
   }
 
-  for (const productId of productIds) {
+  const watches = await seedRebornWatches(lugWidthByValue);
+
+  for (const productId of [...productIds, ...watches.productIds]) {
     await refreshDerivedPricing(productId);
   }
 
@@ -613,6 +739,13 @@ const seedDatabase = async () => {
     );
   }
 
+  // Watches not flagged as new are older too, a few days apart, so "Newest" has an order.
+  for (const [index, productId] of watches.productIds.entries()) {
+    const watchProduct = await Product.findById(productId).select("isNewArrival").lean();
+    const ageInDays = watchProduct.isNewArrival ? index % 5 : 45 + index * 3;
+    await Product.collection.updateOne({ _id: productId }, { $set: { createdAt: new Date(Date.now() - ageInDays * 24 * 60 * 60 * 1000) } });
+  }
+
   // Opening stock in the ledger, as if each variant had been restocked once.
   const stocked = await ProductVariant.find({ stock: { $gt: 0 } }).select("stock").lean();
   await InventoryTransaction.insertMany(
@@ -626,6 +759,18 @@ const seedDatabase = async () => {
       performedBy: users.find((user) => user.role === "admin")._id,
     }))
   );
+
+  // The sold vintage piece: in stock three weeks ago, sold five days ago, so
+  // the listing shows it as "Sold" (for 30 days after the sale).
+  const soldPiece = await ProductVariant.findOne({ productKind: "watch", stock: 0, sku: /^VIN-/ }).select("_id").lean();
+  if (soldPiece) {
+    const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const admin = users.find((user) => user.role === "admin")._id;
+    await InventoryTransaction.collection.insertMany([
+      { variantId: soldPiece._id, type: "restock", quantity: 1, previousStock: 0, newStock: 1, reason: "Opening stock", performedBy: admin, referenceId: null, createdAt: daysAgo(21), updatedAt: daysAgo(21) },
+      { variantId: soldPiece._id, type: "adjustment", quantity: -1, previousStock: 1, newStock: 0, reason: "Sold in the shop (demo)", performedBy: admin, referenceId: null, createdAt: daysAgo(5), updatedAt: daysAgo(5) },
+    ]);
+  }
 
   const coupons = await seedCoupons();
   const orderCount = await seedOrders(users);
@@ -648,6 +793,11 @@ const seedDatabase = async () => {
     watchBrands: watch.brands.size,
     watchSizes: watch.sizes,
     products: productIds.length,
+    watchMakers: watches.makers,
+    newWatches: watches.newWatches,
+    vintageWatches: watches.vintageWatches,
+    watchVariants: watches.variants,
+    promoTiles: watches.promoTiles,
     variants: variantCount,
     mappings: mappingCount,
     credentials: catalog.users.map(({ email, password, role }) => ({ email, password, role })),

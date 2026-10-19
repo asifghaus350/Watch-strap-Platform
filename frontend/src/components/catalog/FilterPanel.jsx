@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { useColors, useLugWidths, useMaterials, useStrapTypes } from '../../hooks/queries'
 import Icon from '../common/Icon'
 
-function Group({ title, children, defaultOpen = true }) {
+/** A collapsible filter group (also used by the Watch Reborn filters). */
+export function Group({ title, children, defaultOpen = true }) {
   const [open, setOpen] = useState(defaultOpen)
 
   return (

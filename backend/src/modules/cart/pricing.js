@@ -15,6 +15,19 @@ const ISSUES = {
   LIMITED_STOCK: "limited_stock", // quantity is more than the stock left
 };
 
+const { DIAL_COLOURS } = require("../../constants/watches");
+
+const DIAL = new Map(DIAL_COLOURS.map((colour) => [colour.value, colour]));
+
+/** A watch's dial colour reads like a strap colour in the cart: "Blue dial". */
+const colourOf = (variant) => {
+  if (variant?.productKind === "watch") {
+    const dial = DIAL.get(variant.dialColour);
+    return dial ? { name: `${dial.label} dial`, hexCode: dial.hex } : null;
+  }
+  return variant?.colorId ? { name: variant.colorId.name, hexCode: variant.colorId.hexCode } : null;
+};
+
 const VARIANT_POPULATE = [
   { path: "productId", select: "name slug images isActive categoryIds collectionIds" },
   { path: "colorId", select: "name hexCode" },
@@ -50,9 +63,11 @@ const toLine = (item, variant) => {
     quantity: item.quantity,
     issue,
     product: product ? { _id: product._id, name: product.name, slug: product.slug } : null,
+    // Watch Reborn (M11): watches link to their own page.
+    kind: variant?.productKind === "watch" ? "watch" : "strap",
     sku: variant?.sku ?? null,
     image: variant?.images?.[0] || product?.images?.[0] || null,
-    color: variant?.colorId ? { name: variant.colorId.name, hexCode: variant.colorId.hexCode } : null,
+    color: colourOf(variant),
     material: variant?.materialId?.name ?? null,
     lugWidth: variant?.lugWidthId?.label ?? null,
     strapLength: variant?.strapLength ?? null,

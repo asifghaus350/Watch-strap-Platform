@@ -204,6 +204,45 @@ export const adminCatalogApi = {
   },
 }
 
+/** Watch Reborn back office (M11): watches, their dial-colour variants and brands. */
+/** Watch Reborn storefront (M11 Part 2). Filters are comma lists: { brand: 'titan,casio' }. */
+export const rebornApi = {
+  home: () => request({ url: '/reborn/home' }),
+  watches: (params) => request({ url: '/reborn/watches', params: cleanParams(params) }),
+  watch: (slug) => request({ url: `/reborn/watches/${encodeURIComponent(slug)}` }),
+  brands: () => request({ url: '/reborn/brands' }),
+  brand: (slug) => request({ url: `/reborn/brands/${encodeURIComponent(slug)}` }),
+  tiles: (placement) => request({ url: '/promo-tiles', params: { placement } }),
+}
+
+/** Dispatch day and delivery window for a PIN code (M11 Part 3). */
+export const deliveryApi = {
+  estimate: (pin) => request({ url: '/delivery/estimate', params: { pin } }),
+}
+
+export const adminPromoTileApi = {
+  list: (params) => request({ url: '/promo-tiles/admin', params: cleanParams(params) }),
+  create: (body) => request({ method: 'post', url: '/promo-tiles/admin', data: body }),
+  update: (id, body) => request({ method: 'put', url: `/promo-tiles/admin/${id}`, data: body }),
+  setStatus: (id, isActive) => request({ method: 'patch', url: `/promo-tiles/admin/${id}/status`, data: { isActive } }),
+  remove: (id) => request({ method: 'delete', url: `/promo-tiles/admin/${id}` }),
+}
+
+export const adminRebornApi = {
+  watches: (params) => request({ url: '/reborn/admin/watches', params: cleanParams(params) }),
+  watch: (id) => request({ url: `/reborn/admin/watches/${id}` }),
+  createWatch: (body) => request({ method: 'post', url: '/reborn/admin/watches', data: body }),
+  updateWatch: (id, body) => request({ method: 'put', url: `/reborn/admin/watches/${id}`, data: body }),
+  setWatchStatus: (id, isActive) => request({ method: 'patch', url: `/reborn/admin/watches/${id}/status`, data: { isActive } }),
+  addVariant: (watchId, body) => request({ method: 'post', url: `/reborn/admin/watches/${watchId}/variants`, data: body }),
+  updateVariant: (id, body) => request({ method: 'put', url: `/reborn/admin/variants/${id}`, data: body }),
+  setVariantStatus: (id, isActive) => request({ method: 'patch', url: `/reborn/admin/variants/${id}/status`, data: { isActive } }),
+  makers: () => request({ url: '/watch-makers' }),
+  createMaker: (body) => request({ method: 'post', url: '/watch-makers', data: body }),
+  updateMaker: (id, body) => request({ method: 'put', url: `/watch-makers/${id}`, data: body }),
+  setMakerStatus: (id, isActive) => request({ method: 'patch', url: `/watch-makers/${id}/status`, data: { isActive } }),
+}
+
 const ALL = { includeInactive: true }
 
 /** The watch hierarchy (brand → series → model → size), inactive records included. */

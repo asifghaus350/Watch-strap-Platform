@@ -45,6 +45,11 @@ const VARIABLES = [
   ["guestOrderNumber", ""],
   ["guestToken", ""],
   ["supportToken", ""],
+  ["watchMakerId", ""],
+  ["rebornWatchId", ""],
+  ["rebornVariantId", ""],
+  ["vintageWatchId", ""],
+  ["promoTileId", ""],
   ["guestRequestNumber", ""],
   ["guestRequestKey", ""],
   ["newsletterId", ""],
@@ -744,6 +749,88 @@ const collection = {
         }),
       ],
       "Checking out without an account (D44), and finding an order by its number."
+    ),
+
+    folder(
+      "Watch Reborn (admin)",
+      [
+        request("Watch brands", "GET", "/api/watch-makers", {
+          tests: [save("watchMakerId", "pm.response.json().data.find((maker) => maker.slug === 'casio')._id")],
+          description: "Brands of Watch Reborn (M11). isAuthorised: the store is an authorised dealer (new watches); the others are sold as vintage only.",
+        }),
+        request("Watches (admin list)", "GET", "/api/reborn/admin/watches", {
+          query: [["condition", "vintage"]],
+          tests: [save("vintageWatchId", "pm.response.json().data[0]._id")],
+          description: "condition=new|vintage, makerId, search (name or reference), isActive, page, limit. Each row has fromPrice, stock and variantCount.",
+        }),
+        request("Add a new watch", "POST", "/api/reborn/admin/watches", {
+          body: {
+            name: "Casio Postman Edition {{$timestamp}}",
+            slug: "casio-postman-edition-{{$timestamp}}",
+            description: "Added from Postman.",
+            images: ["https://placehold.co/800x800/png?text=Casio"],
+            condition: "new",
+            watch: { makerId: "{{watchMakerId}}", gender: "unisex", movement: "quartz", displayType: "digital", caseSizeMm: 38, strapMaterial: "resin", functions: ["alarm"], warrantyMonths: 24 },
+          },
+          tests: [save("rebornWatchId", "pm.response.json().data._id")],
+          description: "A product of kind watch with its specifications in watch. It never appears in the strap shop, search or Find My Strap.",
+        }),
+        request("Add a dial colour", "POST", "/api/reborn/admin/watches/{{rebornWatchId}}/variants", {
+          body: { sku: "PM-{{$timestamp}}", dialColour: "black", price: 249500, compareAtPrice: 279500, stock: 5 },
+          tests: [save("rebornVariantId", "pm.response.json().data.variants[0]._id")],
+          description: "Paise. compareAtPrice is the MRP. Opening stock goes through the inventory ledger.",
+        }),
+        request("Restock a dial colour", "PUT", "/api/reborn/admin/variants/{{rebornVariantId}}", {
+          body: { stock: 8 },
+          description: "The difference goes into the ledger as an adjustment.",
+        }),
+        request("Vintage: one piece only", "POST", "/api/reborn/admin/watches/{{vintageWatchId}}/variants", {
+          body: { sku: "PM-VIN-{{$timestamp}}", price: 1000000, stock: 1 },
+          statusTest: statusIs(400),
+          description: "A vintage watch has exactly one variant with stock 0 or 1.",
+        }),
+      ],
+      "Watch Reborn back office (M11 Part 1): brands, watches and their variants. Catalogue staff (admin, operations)."
+    ),
+
+    folder(
+      "Watch Reborn (storefront)",
+      [
+        request("Watch Reborn home", "GET", "/api/reborn/home", {
+          auth: "none",
+          description: "Counts of new and vintage watches, brands with watches on sale, new arrivals, best sellers, vintage picks and the home promo tiles.",
+        }),
+        request("New watches with filters", "GET", "/api/reborn/watches", {
+          auth: "none",
+          query: [["condition", "new"], ["brand", "titan,casio"], ["price", "2000-5000,5000-10000"], ["sort", "price_asc"], ["limit", "12"]],
+          description: "Every filter takes a comma list (any value matches). meta.facets lists each filter's options with how many watches ticking it would give. Filters: condition, brand, price, gender, occasion, strapMaterial, strapColour, discount (one threshold), function, collection, dialColour, dialShape, dialSize, movement, displayType, decade, grade, boxAndPapers; plus search, inStock, sort (featured, newest, best_selling, top_rated, price_asc, price_desc, discount), page, limit (max 48).",
+        }),
+        request("Vintage watches", "GET", "/api/reborn/watches", {
+          auth: "none",
+          query: [["condition", "vintage"], ["grade", "excellent,very-good"]],
+          description: "A sold piece is listed as sold (badge Sold) for 30 days after the sale, after the ones on sale.",
+        }),
+        request("One watch", "GET", "/api/reborn/watches/titan-neo-splash-blue", {
+          auth: "none",
+          description: "The watch page: brand, specifications, active dial colours, straps that fit (straps.items, straps.link), recommended, alsoBought { watches, straps } from real orders, boughtThisWeek (5 or more, else null).",
+        }),
+        request("Delivery estimate by PIN", "GET", "/api/delivery/estimate", {
+          auth: "none",
+          query: [["pin", "560001"]],
+          description: "Dispatch day and delivery window from the store's rules: before 2 pm India time it leaves the same working day; metro 2-3, rest of India 3-5, remote 5-8 working days.",
+        }),
+        request("Watch brands (storefront)", "GET", "/api/reborn/brands", { auth: "none", description: "Brands with watches on sale and their new and vintage counts." }),
+        request("One brand", "GET", "/api/reborn/brands/casio", { auth: "none" }),
+        request("Live promo tiles", "GET", "/api/promo-tiles", { auth: "none", query: [["placement", "reborn-new"]], description: "Switched on and inside their dates. placement: reborn-home, reborn-new, reborn-vintage." }),
+        request("Add a promo tile", "POST", "/api/promo-tiles/admin", {
+          body: { title: "Casio week", text: "G-Shock and Edifice.", link: "/reborn/brand/casio", linkLabel: "Shop Casio", placement: "reborn-new", position: 0, tone: "dark" },
+          tests: [save("promoTileId", "pm.response.json().data._id")],
+          description: "Catalogue staff. link: a path on this site or https.",
+        }),
+        request("Edit a promo tile", "PUT", "/api/promo-tiles/admin/{{promoTileId}}", { body: { position: 4, tone: "light" } }),
+        request("Delete a promo tile", "DELETE", "/api/promo-tiles/admin/{{promoTileId}}"),
+      ],
+      "Watch Reborn storefront (M11 Part 2): listings with filter counts, home, brand pages; and promo tiles."
     ),
 
     folder(

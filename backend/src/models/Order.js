@@ -12,6 +12,8 @@ const orderItemSchema = new mongoose.Schema(
     variantId: { type: mongoose.Schema.Types.ObjectId, ref: "ProductVariant", required: true },
     productName: { type: String, required: true },
     productSlug: { type: String },
+    // Watch Reborn (M11): a strap or a watch (older orders: strap).
+    kind: { type: String, enum: ["strap", "watch"], default: "strap" },
     // e.g. "Tan · 20mm"
     variantName: { type: String },
     sku: { type: String, required: true },

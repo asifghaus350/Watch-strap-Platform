@@ -25,6 +25,8 @@ import ReportsPage from './pages/ReportsPage'
 import ReviewsPage from './pages/ReviewsPage'
 import StoreSettingsPage from './pages/StoreSettingsPage'
 import WatchesPage from './pages/WatchesPage'
+import { WatchEditorPage, WatchesAdminPage, WatchMakersPage } from './pages/RebornAdminPages'
+import PromoTilesPage from './pages/PromoTilesPage'
 
 function AdminNotFound() {
   return (
@@ -80,6 +82,10 @@ export default function AdminApp() {
         <Route path="inventory" element={<Allowed area="inventory"><InventoryPage /></Allowed>} />
         <Route path="catalog" element={<Allowed area="catalog"><CatalogSettingsPage /></Allowed>} />
         <Route path="watches" element={<Allowed area="catalog"><WatchesPage /></Allowed>} />
+        <Route path="reborn/watches" element={<Allowed area="catalog"><WatchesAdminPage /></Allowed>} />
+        <Route path="reborn/watches/:id" element={<Allowed area="catalog"><WatchEditorPage /></Allowed>} />
+        <Route path="reborn/brands" element={<Allowed area="catalog"><WatchMakersPage /></Allowed>} />
+        <Route path="reborn/tiles" element={<Allowed area="catalog"><PromoTilesPage /></Allowed>} />
         <Route path="compatibility" element={<Allowed area="catalog"><CompatibilityPage /></Allowed>} />
         <Route path="pages" element={<Allowed area="admin"><PagesAdminPage /></Allowed>} />
         <Route path="blog" element={<Allowed area="admin"><BlogAdminPage /></Allowed>} />

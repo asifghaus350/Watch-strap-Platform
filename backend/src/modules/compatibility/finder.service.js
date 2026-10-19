@@ -9,6 +9,7 @@ const Category = require("../../models/Category");
 const ProductVariant = require("../../models/ProductVariant");
 const CompatibilityMapping = require("../../models/CompatibilityMapping");
 const AppError = require("../../errors/AppError");
+const { STRAP_VARIANTS } = require("../../utils/productKind");
 
 /** Nearby widths offered when nothing matches: ±2 mm. */
 const SUGGESTION_RANGE_MM = 2;
@@ -17,6 +18,8 @@ const SORTS = {
   newest: { "product.createdAt": -1, _id: 1 },
   price_asc: { fromPrice: 1, _id: 1 },
   price_desc: { fromPrice: -1, _id: 1 },
+  // Straps that fit a Watch Reborn watch (M11).
+  best_selling: { "product.bestSellerOverride": -1, "product.soldCount": -1, _id: 1 },
 };
 
 const findActive = async (Model, query, label) => {
@@ -161,7 +164,7 @@ const buildPreferenceFilters = async ({ material, color, strapType, minPrice, ma
  */
 const aggregateProducts = async ({ variantMatch, productMatch, sort, page, limit }) => {
   const [result] = await ProductVariant.aggregate([
-    { $match: { ...variantMatch, isActive: true } },
+    { $match: { ...variantMatch, ...STRAP_VARIANTS, isActive: true } },
     {
       $group: {
         _id: "$productId",
@@ -180,7 +183,7 @@ const aggregateProducts = async ({ variantMatch, productMatch, sort, page, limit
       },
     },
     { $unwind: "$product" },
-    { $match: { "product.isActive": true, ...productMatch } },
+    { $match: { "product.isActive": true, "product.kind": { $ne: "watch" }, ...productMatch } },
     { $sort: SORTS[sort] },
     {
       $facet: {
@@ -246,7 +249,7 @@ const suggestNearbyLugWidths = async (lugWidth) => {
       },
     },
     { $lookup: { from: "products", localField: "productId", foreignField: "_id", as: "product" } },
-    { $match: { "product.isActive": true } },
+    { $match: { "product.isActive": true, "product.kind": { $ne: "watch" } } },
     { $group: { _id: "$lugWidthId", products: { $addToSet: "$productId" } } },
   ]);
 
@@ -333,6 +336,46 @@ const findStraps = async (params) => {
 };
 
 /**
+ * Straps that fit a Watch Reborn watch (M11 Part 3). A watch linked to a
+ * finder model of a brand matched by mappings (smartwatches) gets the mapped
+ * straps; any other watch gets standard straps of its lug width. In-stock
+ * variants only, best sellers first. Returns null when the watch has
+ * neither (nothing to match on).
+ *
+ * `link` is where "See every strap that fits" goes: Find My Strap for a
+ * finder model, else the shop filtered by lug width.
+ */
+const strapsForWatch = async ({ watchModelId, lugWidthId }, limit = 8) => {
+  const model = watchModelId ? await WatchModel.findOne({ _id: watchModelId, isActive: true }).lean() : null;
+  const series = model ? await WatchSeries.findOne({ _id: model.seriesId, isActive: true }).lean() : null;
+  const brand = series ? await WatchBrand.findOne({ _id: series.brandId, isActive: true }).lean() : null;
+
+  const variantMatch = { stock: { $gt: 0 } };
+  let lugWidth = null;
+
+  if (brand && brand.compatibilityMode === "explicit") {
+    variantMatch._id = { $in: await findMappedVariantIds({ brand, series, model }) };
+  } else {
+    lugWidth = lugWidthId ? await LugWidth.findOne({ _id: lugWidthId, isActive: true }).lean() : null;
+    if (!lugWidth) return null;
+    variantMatch.lugWidthId = lugWidth._id;
+    variantMatch.fitting = "standard";
+  }
+
+  const { items, meta } = await aggregateProducts({ variantMatch, productMatch: {}, sort: "best_selling", page: 1, limit });
+
+  const params = brand ? new URLSearchParams({ brand: brand.slug, series: series.slug, model: model.slug }) : null;
+  if (params && lugWidth) params.set("lugWidth", lugWidth.label);
+
+  return {
+    items,
+    total: meta.total,
+    lugWidth: summarize(lugWidth, ["value", "unit", "label"]),
+    link: params ? `/find-my-strap?${params}` : `/shop?lugWidth=${encodeURIComponent(lugWidth.label)}`,
+  };
+};
+
+/**
  * Product page "Fits" list for one variant: the explicit watches it is
  * mapped to, plus the lug width it fits on any traditional watch.
  */
@@ -412,6 +455,7 @@ const variantFitsWatch = async (variant, watch, lugWidthInput) => {
 module.exports = {
   SORTS,
   findStraps,
+  strapsForWatch,
   getVariantCompatibility,
   resolveWatch,
   findLugWidth,

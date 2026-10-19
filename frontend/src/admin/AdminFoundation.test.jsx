@@ -82,7 +82,7 @@ describe('admin access', () => {
     const links = within(screen.getByRole('navigation', { name: 'Admin' }))
       .getAllByRole('link')
       .map((link) => link.textContent)
-    expect(links).toEqual(['Dashboard', 'Orders', 'Sets', 'Products', 'Inventory', 'Catalog settings', 'Watch models', 'Compatibility'])
+    expect(links).toEqual(['Dashboard', 'Orders', 'Sets', 'Products', 'Inventory', 'Catalog settings', 'Watches', 'Watch brands', 'Promo tiles', 'Watch models', 'Compatibility'])
   })
 
   it('lets admins in and moves between screens with the sidebar', async () => {
