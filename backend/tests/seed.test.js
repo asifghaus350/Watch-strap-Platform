@@ -27,14 +27,30 @@ describe("seed data", () => {
   it("creates the demo catalog the spec asks for", async () => {
     expect(summary).toMatchObject({
       users: 5,
+      // Watch Reborn (M11).
+      watchMakers: 8,
+      newWatches: 30,
+      vintageWatches: 8,
+      watchVariants: 62,
       watchBrands: 8,
       products: 24,
       variants: 110,
     });
     expect(summary.mappings).toBeGreaterThan(0);
 
-    const perProduct = await ProductVariant.aggregate([{ $group: { _id: "$productId", count: { $sum: 1 } } }]);
+    const perProduct = await ProductVariant.aggregate([{ $match: { productKind: { $ne: "watch" } } }, { $group: { _id: "$productId", count: { $sum: 1 } } }]);
     expect(perProduct).toHaveLength(24);
+
+    // Watch Reborn: every vintage watch is one piece; each watch has a maker and its specs.
+    const vintage = await Product.find({ kind: "watch", condition: "vintage" }).lean();
+    expect(vintage).toHaveLength(8);
+    for (const watch of vintage) {
+      expect(watch.watch.vintage.grade).toBeTruthy();
+      const pieces = await ProductVariant.find({ productId: watch._id }).lean();
+      expect(pieces).toHaveLength(1);
+      expect(pieces[0].stock).toBeLessThanOrEqual(1);
+    }
+    expect(await Product.countDocuments({ kind: "watch", "watch.makerId": null })).toBe(0);
     for (const { count } of perProduct) {
       expect(count).toBeGreaterThanOrEqual(2);
       expect(count).toBeLessThanOrEqual(6);

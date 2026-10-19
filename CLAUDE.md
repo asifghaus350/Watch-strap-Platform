@@ -27,7 +27,7 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
     - `admin/components/` DataTable, fields, PageHeader and StatusPill.
     - `admin/hooks/useListParams` (filters kept in the URL).
   - Watch phone width (390px): content inside a `sr-only` element must not widen the page.
-- Tests: `cd backend && npm test` (568 tests) · `cd frontend && npm test && npm run lint` (298 tests) · `cd e2e && npm test` (Playwright, 38 tests: journeys, 390px widths, axe) and `npm run lighthouse`; they use ports 5055/5180 and the `watch_strap_e2e` database (seeded and dropped by global setup/teardown, refuses names not ending in `_e2e`), so stop any check servers first. CI: `.github/workflows/ci.yml`. The Postman collection is built by `docs/postman/build-collection.js` (242 requests, run with newman; refresh its examples with `record-examples.js`).
+- Tests: `cd backend && npm test` (576 tests) · `cd frontend && npm test && npm run lint` (305 tests) · `cd e2e && npm test` (Playwright, 38 tests: journeys, 390px widths, axe) and `npm run lighthouse`; they use ports 5055/5180 and the `watch_strap_e2e` database (seeded and dropped by global setup/teardown, refuses names not ending in `_e2e`), so stop any check servers first. CI: `.github/workflows/ci.yml`. The Postman collection is built by `docs/postman/build-collection.js` (248 requests, run with newman; refresh its examples with `record-examples.js`).
 - Demo logins after seeding: `admin@watchstrap.local / Admin@12345`, `ops@watchstrap.local / Staff@12345` (operations), `support@watchstrap.local / Staff@12345` (support), `asha@example.com / Customer@123`, `rahul@example.com / Customer@123`.
 
 ## Where the project is (2026-10-16)
@@ -56,7 +56,8 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
 | M10 Part 3: WhatsApp order updates | Done |
 | Backlog (2026-10-16): C40 header labels, D44 guest checkout and Track order, D45 staff roles, D43 order emails/SMS and courier (Shiprocket), C39 search, C35 Redis rate limits, C38 e2e tests, axe, Lighthouse and CI | Done |
 | **M10 Part 4: live deployment and launch QA** | **Next** |
-| M11: Watch Reborn (new and vintage watches in their own section, `/reborn`) | Planned, see `docs/M11_PLAN.md` |
+| M11 Part 1: Watch Reborn data and admin (watches, dial-colour variants, vintage report, brands, demo data; watches kept out of every strap list) | Done |
+| M11 Parts 2 to 5: Watch Reborn listings, watch page, selling rules, QA | Next, see `docs/M11_PLAN.md` |
 
 Everything still to build, fix or decide is listed in `docs/BACKLOG.md` (tick items there when done). Tier 1 is complete. Known gaps worth fixing during M7 are listed at the end of `docs/DATABASE.md` and in the README's "Known limitations".
 
@@ -105,6 +106,7 @@ Everything still to build, fix or decide is listed in `docs/BACKLOG.md` (tick it
 - Guest support: `support.service` `accessKey` (HMAC of the id, nothing stored), `GET/POST /support/requests/:number`, page `/support/requests/:number?key=` (`GuestRequestPage`, shares `Conversation` with My requests). Received and staff-reply emails go to whoever left an email.
 - Newsletters: `models/Newsletter.js`, `modules/newsletter/campaign.service.js` (+ routes at `/api/newsletters`, admin only), `utils/lightFormat.js` (safe email HTML/text from the page format), background send with `settleNewsletters()` in tests; progress saved per email (`resumeAfter`) and `resumeNewsletters()` (called from `server.js`) carries on after a restart.
 - `npm run check:services` (`backend/scripts/checkServices.js`): read-only checks of every service in `.env`. Admin `NewslettersPanel` on the Newsletter page reuses `BodyEditor` from ContentAdminPages.
+- Watch Reborn (M11): watches are `Product` with `kind: "watch"`, `condition` and `watch` specs (`constants/watches.js`, frontend `utils/watches.js`); variants carry `productKind` and `dialColour`. Strap queries must use `STRAPS` / `STRAP_VARIANTS` from `utils/productKind.js` (`$ne: "watch"`, because older documents have no kind). Back office `modules/reborn` (`/api/reborn/admin/...`, catalog area) and `/api/watch-makers` (`WatchMaker`); admin `admin/pages/RebornAdminPages.jsx`. The variant service takes `{ kind }` so strap routes cannot touch watch variants. Seed data in `seed/data/rebornWatches.js` (not `watches.js`, which is the strap finder's watch hierarchy).
 - Header shortcuts (C40): `Shortcut` in `Header.jsx`, labels from `md`, Track order and Wishlist hidden below `sm` (they are in `MobileMenu`).
 - Activity-log tests wait and clear the log first, because entries are written after the response.
 - In bash heredocs, avoid apostrophes in the text (the tool breaks on them); write a small Python script with the Write tool instead.

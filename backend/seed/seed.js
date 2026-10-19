@@ -33,6 +33,7 @@ const run = async () => {
       `Created ${summary.users} users, ${summary.watchBrands} watch brands, ` +
         `${summary.watchSizes} watch sizes, ${summary.products} products, ` +
         `${summary.variants} variants, ${summary.mappings} compatibility mappings, ` +
+        `${summary.watchMakers} Watch Reborn brands with ${summary.newWatches} new and ${summary.vintageWatches} vintage watches, ` +
         `${summary.coupons} coupons, ${summary.promotions} promotions, ${summary.bundles} sets, ${summary.orders} orders, ${summary.reviews} reviews, ` +
         `${summary.pages} pages, ${summary.posts} blog posts, ${summary.faqs} FAQs, ` +
         `${summary.galleryPhotos} gallery photos, ${summary.supportRequests} support requests and ${summary.subscribers} subscribers.`

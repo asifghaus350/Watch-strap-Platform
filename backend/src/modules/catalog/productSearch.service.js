@@ -10,6 +10,7 @@ const LugWidth = require("../../models/LugWidth");
 const AppError = require("../../errors/AppError");
 const { searchWords, wordPattern, startPattern, phrasePattern, vocabularyOf, correctQuery } = require("../../utils/searchTerms");
 const { getNewArrivalDays } = require("../settings/settings.service");
+const { STRAPS } = require("../../utils/productKind");
 
 /** Units sold before a product counts as a best seller (or set bestSellerOverride). */
 const BEST_SELLER_MIN_SOLD = 10;
@@ -56,6 +57,7 @@ const findRelatedProductIds = async (pattern) => {
   });
 
   const referencedProductIds = await Product.distinct("_id", {
+    ...STRAPS,
     $or: [{ categoryIds: { $in: categories } }, { collectionIds: { $in: collections } }],
   });
 
@@ -66,7 +68,8 @@ const findRelatedProductIds = async (pattern) => {
  * Product-level conditions: status, categories, collections, flags, search.
  */
 const buildProductMatch = async (params) => {
-  const match = {};
+  // The strap shop and the admin product list: never watches (M11).
+  const match = { ...STRAPS };
 
   if (!params.includeInactive) match.isActive = true;
 
@@ -209,7 +212,7 @@ const searchProducts = async (params) => {
 const searchVocabulary = async () => {
   const active = { isActive: true };
   const lists = await Promise.all([
-    Product.distinct("name", active),
+    Product.distinct("name", { ...active, ...STRAPS }),
     Category.distinct("name", active),
     Collection.distinct("name", active),
     Material.distinct("name", active),

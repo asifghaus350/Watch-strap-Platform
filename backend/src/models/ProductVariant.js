@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 
 const { STRAP_FITTINGS } = require("../constants/enums");
+const { PRODUCT_KINDS, DIAL_COLOURS, values } = require("../constants/watches");
 
 const paiseField = (required) => ({
   type: Number,
@@ -22,6 +23,13 @@ const productVariantSchema = new mongoose.Schema(
       ref: "Product",
       required: true,
     },
+
+    // Copied from the product (M11), so variant queries can keep straps and
+    // watches apart without a lookup. Variants saved before M11 have none.
+    productKind: { type: String, enum: PRODUCT_KINDS, default: "strap" },
+
+    // Watches: the dial colour of this variant (the swatch on the watch page).
+    dialColour: { type: String, enum: [...values(DIAL_COLOURS), null], default: null },
 
     sku: {
       type: String,
@@ -64,7 +72,8 @@ const productVariantSchema = new mongoose.Schema(
       ref: "LugWidth",
       required: [
         function () {
-          return this.fitting !== "proprietary";
+          // A watch's lug width lives on the product (watch.lugWidthId).
+          return this.fitting !== "proprietary" && this.productKind !== "watch";
         },
         "Lug width is required for standard straps",
       ],

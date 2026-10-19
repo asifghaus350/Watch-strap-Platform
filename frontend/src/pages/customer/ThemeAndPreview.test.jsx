@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -167,5 +167,13 @@ describe('strap on a watch', () => {
     const gallery = screen.getByRole('img', { name: /^Black Full-Grain Leather strap, 20mm/ })
     expect(gallery).toBeInTheDocument()
     expect(within(gallery.closest('div.aspect-square')).queryByRole('img', { name: 'Heritage Leather' })).not.toBeInTheDocument()
+  })
+})
+
+describe('a watch opened at a strap address (M11)', () => {
+  it('goes to its Watch Reborn page', async () => {
+    productApi.bySlug.mockReturnValue(envelope({ _id: 'w1', kind: 'watch', name: 'Titan Neo', slug: 'titan-neo', images: [], variants: [] }))
+    renderWithProviders(<ProductPage />, { url: '/products/titan-neo', path: '/products/:slug' })
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/reborn/watch/titan-neo'))
   })
 })

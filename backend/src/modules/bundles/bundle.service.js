@@ -5,6 +5,7 @@ const AppError = require("../../errors/AppError");
 const { getProductById } = require("../catalog/product.service");
 const { formatRupees } = require("../../utils/money");
 const { escapeRegex } = require("../../utils/regex");
+const { STRAPS } = require("../../utils/productKind");
 
 /**
  * Sets: a few straps sold together for one price. The storefront lists the
@@ -155,7 +156,7 @@ const checkBundle = async (data, excludeId) => {
   if (new Set(ids).size !== ids.length) throw new AppError("A strap can be in the set only once", 400);
   if (ids.length < 2 || ids.length > 4) throw new AppError("A set needs 2 to 4 straps", 400);
 
-  const products = await Product.find({ _id: { $in: ids } }).select("name minPrice").lean();
+  const products = await Product.find({ _id: { $in: ids }, ...STRAPS }).select("name minPrice").lean();
   if (products.length !== ids.length) throw new AppError("A strap in the set was not found", 400);
   const unpriced = products.find((product) => product.minPrice === null || product.minPrice === undefined);
   if (unpriced) throw new AppError(`${unpriced.name} has no sizes on sale yet`, 400);

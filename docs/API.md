@@ -2636,6 +2636,33 @@ Suggestions for the search box while typing. Every word must appear, in any orde
 
 ---
 
+## Watch Reborn (M11)
+
+Watches are products with `kind: "watch"`, `condition` (`new` or `vintage`) and their specifications in `watch` (see DATABASE.md). Every strap route leaves them out: `GET /products` (shop and admin strap list), search and suggestions, Find My Strap, compatibility mappings, strap sets and the sitemap. `PUT /products/:id`, `PATCH /products/:id/status` and the `/product-variants` writes refuse a watch (`400 This product is a watch: edit it in Watch Reborn`). Products saved before M11 have no `kind` and count as straps. The storefront's watch pages and routes come in Part 2.
+
+### Brands
+
+`/api/watch-makers` works like the other catalogue lists (`GET /`, `GET /:id`; staff with the catalogue area: `POST /`, `PUT /:id`, `PATCH /:id/status`). Fields: `name`, `slug`, `description`, `logo`, `banner`, `countryOfOrigin`, `isAuthorised` (authorised dealer: new watches carry the brand warranty), `sortOrder`, `isActive`. Filter `?isAuthorised=true`.
+
+### Back office
+
+**Access:** Staff: catalog (admin, operations).
+
+| Route | Notes |
+|---|---|
+| `GET /reborn/admin/watches` | `?condition=&makerId=&search=&isActive=&page=&limit=`. Rows: `_id, name, slug, image, condition, isActive, maker, referenceNumber, gender, grade, fromPrice, stock, variantCount` |
+| `POST /reborn/admin/watches` | `{ name, slug, description, shortDescription?, images (1 to 12), condition, watch, isActive?, isFeatured?, isNewArrival? }`. `watch` needs `makerId`, `gender`, `movement`, `caseSizeMm`, `strapMaterial`; a vintage watch needs `watch.vintage.grade`. `400 Choose a valid brand`, `409` for a name or slug in use |
+| `GET /reborn/admin/watches/:id` | The watch with maker, lug width and every variant |
+| `PUT /reborn/admin/watches/:id` | Partial; `watch` and `watch.vintage` are merged field by field. `condition` cannot change |
+| `PATCH /reborn/admin/watches/:id/status` | `{ isActive }` |
+| `POST /reborn/admin/watches/:id/variants` | `{ sku, dialColour?, price, compareAtPrice? (MRP), stock?, lowStockThreshold?, images? }` in paise; opening stock through the ledger. Vintage: one variant only, stock 0 or 1 (`400 A vintage watch is a single piece: stock can only be 0 or 1`) |
+| `PUT /reborn/admin/variants/:id` | Partial; a new `stock` is applied as a ledger adjustment |
+| `PATCH /reborn/admin/variants/:id/status` | `{ isActive }` |
+
+Each answers with the whole watch (variants included).
+
+---
+
 ## Guest support conversations
 
 `POST /support` from a guest (no token) also returns `followPath`: `/support/requests/<number>?key=<key>`, the guest's private page for the request. The key is made from the request id and the server secret (nothing stored; a new `JWT_SECRET` makes old links stop working). Everyone who left an email gets a "We have your message" email with their link (accounts: `/account/support/:id`), and an email with the reply whenever staff answer.

@@ -98,7 +98,9 @@ const assertNotDuplicate = async (key, excludeMappingId = null) => {
 };
 
 const validateMapping = async (key) => {
-  await getActiveDocument(ProductVariant, key.variantId, "Product variant");
+  const variant = await getActiveDocument(ProductVariant, key.variantId, "Product variant");
+  // Watches are never mapped: their straps come from their lug width (M11).
+  if (variant?.productKind === "watch") throw new AppError("Only straps can be mapped to watches", 400);
   await validateWatchBrand(key.watchBrandId);
   await validateWatchHierarchy(key);
 };

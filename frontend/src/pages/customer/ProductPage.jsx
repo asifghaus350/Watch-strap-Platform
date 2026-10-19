@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import Icon from '../../components/common/Icon'
 import QuantityStepper from '../../components/common/QuantityStepper'
@@ -459,6 +459,8 @@ export default function ProductPage() {
 
   if (isLoading) return <ProductSkeleton />
   if (isError && error.status === 404) return <NotFoundPage title="Strap not found" />
+  // A watch has its own page in Watch Reborn (M11).
+  if (product?.kind === 'watch') return <Navigate to={`/reborn/watch/${product.slug}`} replace />
   if (isError) {
     return (
       <div className="container-page py-16">

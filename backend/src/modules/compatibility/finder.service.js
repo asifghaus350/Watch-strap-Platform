@@ -9,6 +9,7 @@ const Category = require("../../models/Category");
 const ProductVariant = require("../../models/ProductVariant");
 const CompatibilityMapping = require("../../models/CompatibilityMapping");
 const AppError = require("../../errors/AppError");
+const { STRAP_VARIANTS } = require("../../utils/productKind");
 
 /** Nearby widths offered when nothing matches: ±2 mm. */
 const SUGGESTION_RANGE_MM = 2;
@@ -161,7 +162,7 @@ const buildPreferenceFilters = async ({ material, color, strapType, minPrice, ma
  */
 const aggregateProducts = async ({ variantMatch, productMatch, sort, page, limit }) => {
   const [result] = await ProductVariant.aggregate([
-    { $match: { ...variantMatch, isActive: true } },
+    { $match: { ...variantMatch, ...STRAP_VARIANTS, isActive: true } },
     {
       $group: {
         _id: "$productId",
@@ -180,7 +181,7 @@ const aggregateProducts = async ({ variantMatch, productMatch, sort, page, limit
       },
     },
     { $unwind: "$product" },
-    { $match: { "product.isActive": true, ...productMatch } },
+    { $match: { "product.isActive": true, "product.kind": { $ne: "watch" }, ...productMatch } },
     { $sort: SORTS[sort] },
     {
       $facet: {
@@ -246,7 +247,7 @@ const suggestNearbyLugWidths = async (lugWidth) => {
       },
     },
     { $lookup: { from: "products", localField: "productId", foreignField: "_id", as: "product" } },
-    { $match: { "product.isActive": true } },
+    { $match: { "product.isActive": true, "product.kind": { $ne: "watch" } } },
     { $group: { _id: "$lugWidthId", products: { $addToSet: "$productId" } } },
   ]);
 

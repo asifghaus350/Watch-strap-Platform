@@ -140,8 +140,14 @@ const getProductById = (id, options) => getProductDetail({ _id: id }, options);
 
 const getProductBySlug = (slug, options) => getProductDetail({ slug }, options);
 
+/** The strap screens (/api/products) never edit a watch (M11): Watch Reborn does. */
+const assertStrap = (product) => {
+  if (product.kind === "watch") throw new AppError("This product is a watch: edit it in Watch Reborn", 400);
+};
+
 const updateProduct = async (id, data) => {
   const product = await findOrThrow(id);
+  assertStrap(product);
   await assertUnique(data, id);
   await validateReferences(data);
 
@@ -151,6 +157,7 @@ const updateProduct = async (id, data) => {
 
 const setProductStatus = async (id, isActive) => {
   const product = await findOrThrow(id);
+  assertStrap(product);
   product.isActive = isActive;
   return product.save();
 };

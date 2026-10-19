@@ -187,7 +187,7 @@ Watches reuse `Product` and `ProductVariant`, so the cart, checkout, stock ledge
 ## 11. Parts
 
 ### Part 1: Data and admin
-Models and validation of section 6, `kind` separation in every strap query (with tests), `WatchMaker`, watch editor and makers screen in the admin, settings fields, seed data.
+Models and validation of section 6, `kind` separation in every strap query (with tests), `WatchMaker`, watch editor and makers screen in the admin, seed data. (The settings fields of section 8 moved to Part 4, where they are used.)
 **Done when** an admin can add a new and a vintage watch with all fields, and no watch appears anywhere in the strap shop.
 
 ### Part 2: Watch Reborn listings
@@ -226,7 +226,7 @@ Full sweep of Watch Reborn and the strap shop (nothing broke), e2e journeys (fin
 
 ## 14. Checklist
 
-- [ ] Part 1: Data and admin
+- [x] Part 1: Data and admin (2026-10-19). Notes for later parts: `PromoTile`, `Reservation` and `Invoice` come with Parts 2 and 4; a sold vintage piece (stock 0, threshold 0) still shows in the low-stock lists, to exclude in Part 4.
 - [ ] Part 2: Watch Reborn listings
 - [ ] Part 3: Watch page
 - [ ] Part 4: Selling rules

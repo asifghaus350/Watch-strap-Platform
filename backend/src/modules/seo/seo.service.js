@@ -8,6 +8,7 @@ const WatchSeries = require("../../models/WatchSeries");
 const WatchModel = require("../../models/WatchModel");
 const { appUrl } = require("../email/mailer");
 const { livePosts } = require("../content/content.service");
+const { STRAPS } = require("../../utils/productKind");
 
 /**
  * sitemap.xml and robots.txt for search engines (C37). Addresses use the
@@ -26,7 +27,7 @@ const day = (date) => (date ? new Date(date).toISOString().slice(0, 10) : null);
 const sitemapEntries = async () => {
   const now = new Date();
   const [products, categories, pages, posts, sets, brands, series, models] = await Promise.all([
-    Product.find({ isActive: true, minPrice: { $ne: null } }).select("slug updatedAt").lean(),
+    Product.find({ isActive: true, minPrice: { $ne: null }, ...STRAPS }).select("slug updatedAt").lean(),
     Category.find({ isActive: true }).select("slug").lean(),
     CmsPage.find({ status: "published" }).select("slug updatedAt").lean(),
     BlogPost.find(livePosts(now)).select("slug updatedAt").lean(),

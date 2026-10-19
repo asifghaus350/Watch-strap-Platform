@@ -204,6 +204,22 @@ export const adminCatalogApi = {
   },
 }
 
+/** Watch Reborn back office (M11): watches, their dial-colour variants and brands. */
+export const adminRebornApi = {
+  watches: (params) => request({ url: '/reborn/admin/watches', params: cleanParams(params) }),
+  watch: (id) => request({ url: `/reborn/admin/watches/${id}` }),
+  createWatch: (body) => request({ method: 'post', url: '/reborn/admin/watches', data: body }),
+  updateWatch: (id, body) => request({ method: 'put', url: `/reborn/admin/watches/${id}`, data: body }),
+  setWatchStatus: (id, isActive) => request({ method: 'patch', url: `/reborn/admin/watches/${id}/status`, data: { isActive } }),
+  addVariant: (watchId, body) => request({ method: 'post', url: `/reborn/admin/watches/${watchId}/variants`, data: body }),
+  updateVariant: (id, body) => request({ method: 'put', url: `/reborn/admin/variants/${id}`, data: body }),
+  setVariantStatus: (id, isActive) => request({ method: 'patch', url: `/reborn/admin/variants/${id}/status`, data: { isActive } }),
+  makers: () => request({ url: '/watch-makers' }),
+  createMaker: (body) => request({ method: 'post', url: '/watch-makers', data: body }),
+  updateMaker: (id, body) => request({ method: 'put', url: `/watch-makers/${id}`, data: body }),
+  setMakerStatus: (id, isActive) => request({ method: 'patch', url: `/watch-makers/${id}/status`, data: { isActive } }),
+}
+
 const ALL = { includeInactive: true }
 
 /** The watch hierarchy (brand → series → model → size), inactive records included. */

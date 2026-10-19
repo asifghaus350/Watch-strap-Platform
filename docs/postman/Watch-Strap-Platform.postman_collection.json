@@ -110,6 +110,22 @@
       "value": ""
     },
     {
+      "key": "watchMakerId",
+      "value": ""
+    },
+    {
+      "key": "rebornWatchId",
+      "value": ""
+    },
+    {
+      "key": "rebornVariantId",
+      "value": ""
+    },
+    {
+      "key": "vintageWatchId",
+      "value": ""
+    },
+    {
       "key": "guestRequestNumber",
       "value": ""
     },
@@ -11236,6 +11252,327 @@
                 }
               ],
               "body": "{\n  \"success\": false,\n  \"message\": \"We could not find an order with that number and email or mobile number\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Watch Reborn (admin)",
+      "description": "Watch Reborn back office (M11 Part 1): brands, watches and their variants. Catalogue staff (admin, operations).",
+      "item": [
+        {
+          "name": "Watch brands",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/watch-makers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "watch-makers"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Brands of Watch Reborn (M11). isAuthorised: the store is an authorised dealer (new watches); the others are sold as vintage only."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);",
+                  "if (pm.response.code < 300) { pm.collectionVariables.set(\"watchMakerId\", pm.response.json().data.find((maker) => maker.slug === 'casio')._id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Watches (admin list)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/reborn/admin/watches?condition=vintage",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reborn",
+                "admin",
+                "watches"
+              ],
+              "query": [
+                {
+                  "key": "condition",
+                  "value": "vintage"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "condition=new|vintage, makerId, search (name or reference), isActive, page, limit. Each row has fromPrice, stock and variantCount."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);",
+                  "if (pm.response.code < 300) { pm.collectionVariables.set(\"vintageWatchId\", pm.response.json().data[0]._id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add a new watch",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/reborn/admin/watches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reborn",
+                "admin",
+                "watches"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "A product of kind watch with its specifications in watch. It never appears in the strap shop, search or Find My Strap.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Casio Postman Edition {{$timestamp}}\",\n  \"slug\": \"casio-postman-edition-{{$timestamp}}\",\n  \"description\": \"Added from Postman.\",\n  \"images\": [\n    \"https://placehold.co/800x800/png?text=Casio\"\n  ],\n  \"condition\": \"new\",\n  \"watch\": {\n    \"makerId\": \"{{watchMakerId}}\",\n    \"gender\": \"unisex\",\n    \"movement\": \"quartz\",\n    \"displayType\": \"digital\",\n    \"caseSizeMm\": 38,\n    \"strapMaterial\": \"resin\",\n    \"functions\": [\n      \"alarm\"\n    ],\n    \"warrantyMonths\": 24\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);",
+                  "if (pm.response.code < 300) { pm.collectionVariables.set(\"rebornWatchId\", pm.response.json().data._id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add a dial colour",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/reborn/admin/watches/{{rebornWatchId}}/variants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reborn",
+                "admin",
+                "watches",
+                "{{rebornWatchId}}",
+                "variants"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Paise. compareAtPrice is the MRP. Opening stock goes through the inventory ledger.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"PM-{{$timestamp}}\",\n  \"dialColour\": \"black\",\n  \"price\": 249500,\n  \"compareAtPrice\": 279500,\n  \"stock\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);",
+                  "if (pm.response.code < 300) { pm.collectionVariables.set(\"rebornVariantId\", pm.response.json().data.variants[0]._id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Restock a dial colour",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/reborn/admin/variants/{{rebornVariantId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reborn",
+                "admin",
+                "variants",
+                "{{rebornVariantId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "The difference goes into the ledger as an adjustment.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"stock\": 8\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 2xx\", () => pm.response.to.be.success);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vintage: one piece only",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/reborn/admin/watches/{{vintageWatchId}}/variants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reborn",
+                "admin",
+                "watches",
+                "{{vintageWatchId}}",
+                "variants"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "A vintage watch has exactly one variant with stock 0 or 1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"PM-VIN-{{$timestamp}}\",\n  \"price\": 1000000,\n  \"stock\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.expect([400]).to.include(pm.response.code));"
+                ]
+              }
             }
           ]
         }

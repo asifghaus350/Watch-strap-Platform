@@ -45,6 +45,10 @@ const VARIABLES = [
   ["guestOrderNumber", ""],
   ["guestToken", ""],
   ["supportToken", ""],
+  ["watchMakerId", ""],
+  ["rebornWatchId", ""],
+  ["rebornVariantId", ""],
+  ["vintageWatchId", ""],
   ["guestRequestNumber", ""],
   ["guestRequestKey", ""],
   ["newsletterId", ""],
@@ -744,6 +748,48 @@ const collection = {
         }),
       ],
       "Checking out without an account (D44), and finding an order by its number."
+    ),
+
+    folder(
+      "Watch Reborn (admin)",
+      [
+        request("Watch brands", "GET", "/api/watch-makers", {
+          tests: [save("watchMakerId", "pm.response.json().data.find((maker) => maker.slug === 'casio')._id")],
+          description: "Brands of Watch Reborn (M11). isAuthorised: the store is an authorised dealer (new watches); the others are sold as vintage only.",
+        }),
+        request("Watches (admin list)", "GET", "/api/reborn/admin/watches", {
+          query: [["condition", "vintage"]],
+          tests: [save("vintageWatchId", "pm.response.json().data[0]._id")],
+          description: "condition=new|vintage, makerId, search (name or reference), isActive, page, limit. Each row has fromPrice, stock and variantCount.",
+        }),
+        request("Add a new watch", "POST", "/api/reborn/admin/watches", {
+          body: {
+            name: "Casio Postman Edition {{$timestamp}}",
+            slug: "casio-postman-edition-{{$timestamp}}",
+            description: "Added from Postman.",
+            images: ["https://placehold.co/800x800/png?text=Casio"],
+            condition: "new",
+            watch: { makerId: "{{watchMakerId}}", gender: "unisex", movement: "quartz", displayType: "digital", caseSizeMm: 38, strapMaterial: "resin", functions: ["alarm"], warrantyMonths: 24 },
+          },
+          tests: [save("rebornWatchId", "pm.response.json().data._id")],
+          description: "A product of kind watch with its specifications in watch. It never appears in the strap shop, search or Find My Strap.",
+        }),
+        request("Add a dial colour", "POST", "/api/reborn/admin/watches/{{rebornWatchId}}/variants", {
+          body: { sku: "PM-{{$timestamp}}", dialColour: "black", price: 249500, compareAtPrice: 279500, stock: 5 },
+          tests: [save("rebornVariantId", "pm.response.json().data.variants[0]._id")],
+          description: "Paise. compareAtPrice is the MRP. Opening stock goes through the inventory ledger.",
+        }),
+        request("Restock a dial colour", "PUT", "/api/reborn/admin/variants/{{rebornVariantId}}", {
+          body: { stock: 8 },
+          description: "The difference goes into the ledger as an adjustment.",
+        }),
+        request("Vintage: one piece only", "POST", "/api/reborn/admin/watches/{{vintageWatchId}}/variants", {
+          body: { sku: "PM-VIN-{{$timestamp}}", price: 1000000, stock: 1 },
+          statusTest: statusIs(400),
+          description: "A vintage watch has exactly one variant with stock 0 or 1.",
+        }),
+      ],
+      "Watch Reborn back office (M11 Part 1): brands, watches and their variants. Catalogue staff (admin, operations)."
     ),
 
     folder(

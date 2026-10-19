@@ -59,16 +59,31 @@ const findOrThrow = async (id) => {
   return variant;
 };
 
+const kindOf = (doc) => (doc?.kind ?? doc?.productKind) === "watch" ? "watch" : "strap";
+
+/**
+ * Strap screens edit strap variants, Watch Reborn edits watch variants
+ * (M11): a variant is always the same kind as its product.
+ */
+const assertProductKind = async (productId, kind) => {
+  if (!productId) return;
+  const product = await Product.findById(productId).select("kind").lean();
+  if (product && kindOf(product) !== kind) {
+    throw new AppError(kind === "watch" ? "This product is a strap, not a watch" : "This product is a watch: edit it in Watch Reborn", 400);
+  }
+};
+
 /**
  * Opening stock goes through the inventory ledger ("restock"), so every
  * unit ever sold can be traced back to where it came from.
  */
-const createProductVariant = async ({ stock = 0, ...data }, { performedBy = null } = {}) => {
+const createProductVariant = async ({ stock = 0, ...data }, { performedBy = null, kind = "strap" } = {}) => {
   await assertSkuAvailable(data.sku);
   await validateReferences(data);
+  await assertProductKind(data.productId, kind);
   validatePricing(data);
 
-  const variant = await ProductVariant.create({ ...data, stock: 0 });
+  const variant = await ProductVariant.create({ ...data, productKind: kind, stock: 0 });
 
   if (stock > 0) {
     await inventoryService.adjustStock({
@@ -117,8 +132,12 @@ const getProductVariantBySku = async (sku) => {
  * directly would leave no record and could undo a sale that happened while
  * the admin had the form open.
  */
-const updateProductVariant = async (id, { stock, ...data }, { performedBy = null } = {}) => {
+const updateProductVariant = async (id, { stock, ...data }, { performedBy = null, kind = "strap" } = {}) => {
   const variant = await findOrThrow(id);
+  if (kindOf(variant) !== kind) {
+    throw new AppError(kind === "watch" ? "Product variant not found" : "This is a watch: edit it in Watch Reborn", kind === "watch" ? 404 : 400);
+  }
+  await assertProductKind(data.productId, kind);
 
   await assertSkuAvailable(data.sku, id);
   await validateReferences(data);
@@ -153,8 +172,9 @@ const updateProductVariant = async (id, { stock, ...data }, { performedBy = null
   return findOrThrow(id);
 };
 
-const setProductVariantStatus = async (id, isActive) => {
+const setProductVariantStatus = async (id, isActive, { kind = "strap" } = {}) => {
   const variant = await findOrThrow(id);
+  if (kindOf(variant) !== kind) throw new AppError("Product variant not found", 404);
   variant.isActive = isActive;
   await variant.save();
 
