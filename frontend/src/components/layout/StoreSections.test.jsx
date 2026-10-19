@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { rebornApi } from '../../api/endpoints'
 import { sectionOf } from '../../hooks/useSection'
 import { envelope, renderWithProviders } from '../../test/render'
+import Footer from './Footer'
 import Header from './Header'
 
 vi.mock('../../api/endpoints', () => ({
@@ -90,6 +91,26 @@ describe('Straps and Watches, one site (M11)', () => {
     expect(rebornApi.watches).toHaveBeenCalledWith({ search: 'tit', limit: 6 })
     await user.keyboard('{Enter}')
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/reborn/watches?search=tit'))
+  })
+
+  it('gives each section its own footer', async () => {
+    const { unmount } = renderWithProviders(<Footer />, { url: '/shop' })
+    const strapFooter = screen.getByRole('contentinfo')
+    expect(within(strapFooter).getByRole('heading', { name: 'Find your fit' })).toBeInTheDocument()
+    expect(within(strapFooter).getByRole('link', { name: 'All straps' })).toHaveAttribute('href', '/shop')
+    expect(within(strapFooter).getByRole('link', { name: 'Shop watches' })).toHaveAttribute('href', '/reborn')
+    expect(screen.queryByRole('region', { name: 'Why buy your watch here' })).not.toBeInTheDocument()
+    unmount()
+
+    renderWithProviders(<Footer />, { url: '/reborn/new' })
+    const watchFooter = screen.getByRole('contentinfo')
+    expect(within(watchFooter).getByText('Watch Reborn')).toBeInTheDocument()
+    expect(within(watchFooter).getByRole('link', { name: 'Vintage watches' })).toHaveAttribute('href', '/reborn/vintage')
+    expect(await within(watchFooter).findByRole('link', { name: 'Titan' })).toHaveAttribute('href', '/reborn/brand/titan')
+    expect(within(watchFooter).getByRole('link', { name: 'HMT (vintage)' })).toHaveAttribute('href', '/reborn/brand/hmt')
+    expect(within(watchFooter).queryByRole('link', { name: 'All straps' })).not.toBeInTheDocument()
+    expect(within(watchFooter).getByText('New arrivals and vintage finds, once a month')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Why buy your watch here' })).toHaveTextContent('Authorised dealer')
   })
 
   it('keeps the watch menu on the cart after shopping watches', () => {

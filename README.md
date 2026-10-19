@@ -46,7 +46,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Staff roles.** Besides the admin (everything), **Operations** staff run orders and shipping, products, watches, sets and stock, and **Support** staff see every order (and can cancel one), look customers up, moderate reviews and the gallery and answer the support inbox. Each sees only their part of the admin panel, and the API checks every request. Admins add staff from Customers → Add account.
 - **Activity log.** Every change an admin makes is recorded in plain words, for example "Moved order WS-261005-0001 to shipped" or "Changed stock of HFL-20-TAN by +25 (Supplier delivery)". The log stores the names of changed fields, never their values, so passwords cannot end up in it.
 - **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
-- **Tested.** 601 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 332 frontend tests; and a 262-request Postman collection, 51 browser tests (with an accessibility audit) and a Lighthouse check covers the same API.
+- **Tested.** 601 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 333 frontend tests; and a 262-request Postman collection, 51 browser tests (with an accessibility audit) and a Lighthouse check covers the same API.
 
 ## 📸 Screenshots
 
