@@ -907,11 +907,11 @@ A guest follows their request with a private link whose key is an HMAC of the re
 
 ### Reservation (Part 4)
 
-A vintage piece held for one shopper at checkout. `variantId` (unique), `holder` (`user:<id>` or `guest:<key>`), `expiresAt` (TTL index; every check also compares the time). Deleted when the order is placed or the shopper leaves checkout.
+A vintage piece held for one shopper at checkout. `variantId` (unique), `holder` (`user:<id>` or `guest:<key>`), `expiresAt` (TTL index; every check also compares the time), `heldSince` (renewals stop at twice the hold length). Deleted when the order is placed or the shopper leaves checkout.
 
 ### Invoice (Part 4)
 
-One per order (`orderId` unique), `number` unique (`WSC/26-27/00001`, counter `invoice-<fy>` in `Counter` without `lastUsedAt`, so it never expires), `issuedAt`, `seller` and `buyer` copies, `intraState`, `lines [{ description, sku, hsn, quantity, serialNumbers, rate, gross, taxable, cgst, sgst, igst }]`, `totals`. Written once, never updated.
+One per order (`orderId` unique; claimed first, then numbered), `number` unique when set (partial index; `WSC/26-27/00001`, counter `invoice-<fy>` in `Counter` without `lastUsedAt`, so it never expires), `issuedAt`, `seller` and `buyer` copies, `intraState`, `lines [{ description, sku, hsn, quantity, serialNumbers, rate, gross, taxable, cgst, sgst, igst }]`, `totals`. Written once, never updated.
 
 ### PromoTile (Part 2)
 

@@ -26,10 +26,11 @@ const lineSchema = new mongoose.Schema(
 const invoiceSchema = new mongoose.Schema(
   {
     orderId: { type: mongoose.Schema.Types.ObjectId, ref: "Order", required: true, unique: true },
-    orderNumber: { type: String, required: true },
+    orderNumber: { type: String },
     // WSC/26-27/00001: numbered from 1 in each financial year (April to March).
-    number: { type: String, required: true, unique: true },
-    issuedAt: { type: Date, required: true },
+    // Set right after the order is claimed (see invoice.service), so unique only when present.
+    number: { type: String },
+    issuedAt: { type: Date },
     seller: {
       legalName: String,
       gstin: String,
@@ -55,5 +56,7 @@ const invoiceSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+invoiceSchema.index({ number: 1 }, { unique: true, partialFilterExpression: { number: { $type: "string" } } });
 
 module.exports = mongoose.model("Invoice", invoiceSchema);

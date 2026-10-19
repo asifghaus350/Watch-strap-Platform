@@ -167,7 +167,7 @@ describe('order page: invoice and returns (M11 Part 4)', () => {
       </Routes>,
       { url: '/account/orders/o1' }
     )
-    expect(await screen.findByText('Your GST invoice can be downloaded here once the order is confirmed.')).toBeInTheDocument()
+    expect(await screen.findByText('Your GST invoice can be downloaded here once the order is confirmed and packed.')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Returns' })).not.toBeInTheDocument()
   })
 })

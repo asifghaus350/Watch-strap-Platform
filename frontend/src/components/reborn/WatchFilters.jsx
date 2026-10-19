@@ -37,7 +37,7 @@ function FacetOptions({ facet, onToggle }) {
               <span className="min-w-0 flex-1 truncate">{option.label}</span>
               <span className="text-xs tabular-nums text-muted">
                 {option.count}
-                <span className="sr-only"> watches</span>
+                <span className="sr-only">{option.count === 1 ? ' watch' : ' watches'}</span>
               </span>
             </label>
           </li>

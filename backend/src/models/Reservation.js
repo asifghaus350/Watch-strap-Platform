@@ -14,6 +14,8 @@ const reservationSchema = new mongoose.Schema(
     variantId: { type: mongoose.Schema.Types.ObjectId, ref: "ProductVariant", required: true, unique: true },
     holder: { type: String, required: true, maxlength: 80 },
     expiresAt: { type: Date, required: true },
+    // When this shopper first held it: a hold is renewed only up to twice its length.
+    heldSince: { type: Date, default: Date.now },
   },
   { timestamps: true }
 );

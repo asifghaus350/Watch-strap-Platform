@@ -27,7 +27,7 @@ function InvoiceLink({ order, guest }) {
   const [busy, setBusy] = useState(false)
   if (order.orderStatus === 'cancelled') return null
   if (!order.invoice?.ready) {
-    return <p className="mt-3 text-xs text-muted">Your GST invoice can be downloaded here once the order is confirmed.</p>
+    return <p className="mt-3 text-xs text-muted">Your GST invoice can be downloaded here once the order is confirmed and packed.</p>
   }
   const download = async () => {
     setBusy(true)

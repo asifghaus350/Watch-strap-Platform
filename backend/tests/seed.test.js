@@ -85,7 +85,8 @@ describe("seed data", () => {
     expect(new Set(orders.map((order) => order.orderNumber)).size).toBe(9);
 
     // Every sale and cancellation is in the stock ledger.
-    expect(await InventoryTransaction.countDocuments({ type: "sale" })).toBe(13);
+    // 13 from the demo orders, 1 for the sold vintage piece (Watch Reborn).
+    expect(await InventoryTransaction.countDocuments({ type: "sale" })).toBe(14);
     expect(await InventoryTransaction.countDocuments({ type: "cancellation" })).toBe(1);
     // Every variant that started with stock has an opening-stock row.
     expect(await InventoryTransaction.countDocuments({ type: "restock", reason: "Opening stock" })).toBeGreaterThan(70);

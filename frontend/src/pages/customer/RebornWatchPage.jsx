@@ -294,15 +294,28 @@ function FittingStraps({ watch }) {
   )
 }
 
+/** The page's shape while it loads (breadcrumb, photo with thumbnails, details), so nothing jumps. */
 function WatchSkeleton() {
   return (
-    <div className="container-page grid gap-10 py-10 lg:grid-cols-2">
-      <Skeleton className="aspect-square w-full rounded-card" />
-      <div className="space-y-4">
-        <Skeleton className="h-4 w-1/3" />
-        <Skeleton className="h-10 w-3/4" />
-        <Skeleton className="h-8 w-1/3" />
-        <Skeleton className="h-12 w-full" />
+    <div className="container-page min-h-screen py-8">
+      <Skeleton className="mb-6 h-5 w-64 max-w-full" />
+      <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
+        <div className="flex flex-col-reverse gap-3 lg:flex-row">
+          <div className="grid grid-cols-5 gap-2 lg:flex lg:w-20 lg:flex-col">
+            {Array.from({ length: 2 }, (_, index) => (
+              <Skeleton key={index} className="aspect-square w-full rounded-lg" />
+            ))}
+          </div>
+          <Skeleton className="aspect-square w-full flex-1 rounded-card" />
+        </div>
+        <div className="space-y-4">
+          <Skeleton className="h-4 w-1/3" />
+          <Skeleton className="h-10 w-3/4" />
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="h-8 w-1/3" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-28 w-full" />
+        </div>
       </div>
     </div>
   )

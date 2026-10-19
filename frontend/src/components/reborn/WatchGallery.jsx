@@ -40,7 +40,7 @@ export default function WatchGallery({ images, name }) {
         </ul>
       ) : null}
 
-      <div className="relative min-w-0 flex-1 self-start">
+      <div className="relative w-full min-w-0 flex-1 lg:self-start">
         <div
           className="aspect-square overflow-hidden rounded-card bg-sand"
           onMouseMove={onMove}

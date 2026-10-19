@@ -88,10 +88,15 @@ const toDetail = async (order, user) => {
 
   // The GST invoice (M11 Part 4): issued, ready to issue, or not yet.
   const invoice = await Invoice.findOne({ orderId: order._id }).select("number issuedAt").lean();
+  detail.missingSerials = missingSerials(order).length;
+  // A watch order's invoice waits for the serial numbers it prints.
   detail.invoice = invoice
     ? { number: invoice.number, issuedAt: invoice.issuedAt, ready: true }
-    : { number: null, issuedAt: null, ready: order.orderStatus !== "cancelled" && (invoiceService.ISSUABLE.includes(order.orderStatus) || order.paymentStatus === "paid") };
-  detail.missingSerials = missingSerials(order).length;
+    : {
+        number: null,
+        issuedAt: null,
+        ready: order.orderStatus !== "cancelled" && !detail.missingSerials && (invoiceService.ISSUABLE.includes(order.orderStatus) || order.paymentStatus === "paid"),
+      };
 
   return { ...detail, payment, actions: actionsFor(order, user) };
 };
@@ -268,9 +273,11 @@ const transition = async (order, to, { by, note }) => {
         );
       }
 
+      // Gifts were never counted as sold (checkout), so they are not taken off either.
+      const sold = order.items.filter((item) => !item.isGift);
       const soldCount = (sign) =>
         Product.bulkWrite(
-          order.items.map((item) => ({
+          sold.map((item) => ({
             updateOne: { filter: { _id: item.productId }, update: { $inc: { soldCount: sign * item.quantity } } },
           }))
         );
@@ -416,6 +423,10 @@ const setSerials = async (orderId, items, user) => {
 /** The order's GST invoice as a PDF (owner, guest link or staff), issued on first request. */
 const getInvoicePdf = async (orderId, user) => {
   const order = await findVisible(orderId, user);
+  const issuable = invoiceService.ISSUABLE.includes(order.orderStatus) || order.paymentStatus === "paid";
+  if (issuable && order.orderStatus !== "cancelled" && missingSerials(order).length && !(await Invoice.exists({ orderId: order._id, number: { $exists: true } }))) {
+    throw new AppError("The invoice is ready once the order is packed with its watch serial numbers", 400);
+  }
   const invoice = await invoiceService.invoiceFor(order.toObject());
   return { invoice, pdf: await invoiceService.renderInvoicePdf(invoice) };
 };
@@ -442,6 +453,8 @@ const applyCourierStatus = async ({ awb, status, at }) => {
 
   const target = COURIER_DELIVERED.includes(word) ? "delivered" : COURIER_SHIPPED.includes(word) ? "shipped" : null;
   if (!target || !FORWARD.includes(order.orderStatus)) return true;
+  // A watch order waits for its serial numbers before it moves (M11): staff see the courier's word.
+  if (missingSerials(order).length && FORWARD.indexOf(order.orderStatus) < FORWARD.indexOf("shipped")) return true;
 
   let current = order;
   while (FORWARD.indexOf(current.orderStatus) < FORWARD.indexOf(target)) {

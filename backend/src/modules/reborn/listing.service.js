@@ -134,7 +134,8 @@ const SORTS = ["featured", "newest", "price_asc", "price_desc", "best_selling", 
 const soldDates = async (variantIds) => {
   if (!variantIds.length) return new Map();
   const rows = await InventoryTransaction.aggregate([
-    { $match: { variantId: { $in: variantIds }, newStock: 0 } },
+    // Only a sale: a piece taken off sale by hand (repair) is not "Sold".
+    { $match: { variantId: { $in: variantIds }, newStock: 0, type: "sale" } },
     { $group: { _id: "$variantId", at: { $max: "$createdAt" } } },
   ]);
   return new Map(rows.map((row) => [String(row._id), row.at]));

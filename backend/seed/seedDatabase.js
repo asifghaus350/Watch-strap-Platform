@@ -768,7 +768,7 @@ const seedDatabase = async () => {
     const admin = users.find((user) => user.role === "admin")._id;
     await InventoryTransaction.collection.insertMany([
       { variantId: soldPiece._id, type: "restock", quantity: 1, previousStock: 0, newStock: 1, reason: "Opening stock", performedBy: admin, referenceId: null, createdAt: daysAgo(21), updatedAt: daysAgo(21) },
-      { variantId: soldPiece._id, type: "adjustment", quantity: -1, previousStock: 1, newStock: 0, reason: "Sold in the shop (demo)", performedBy: admin, referenceId: null, createdAt: daysAgo(5), updatedAt: daysAgo(5) },
+      { variantId: soldPiece._id, type: "sale", quantity: -1, previousStock: 1, newStock: 0, reason: "Sold in the shop (demo)", performedBy: admin, referenceId: null, createdAt: daysAgo(5), updatedAt: daysAgo(5) },
     ]);
   }
 

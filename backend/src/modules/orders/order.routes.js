@@ -14,7 +14,10 @@ const { ORDER_STATUSES, PAYMENT_STATUSES, PAYMENT_METHODS, ORDER_UPDATE_EVENTS, 
 const { isValidDay } = require("../../utils/indiaTime");
 const { addressRules } = require("../addresses/address.validator");
 const { guestItemsRules } = require("../cart/cart.validator");
-const { orderLookupLimiter } = require("../../middleware/rateLimit");
+const { orderLookupLimiter, limiter } = require("../../middleware/rateLimit");
+
+// Vintage holds: enough for a real checkout, not for keeping pieces reserved (M11).
+const holdLimiter = limiter({ name: "hold", limit: 30, message: "Too many checkout holds. Please wait a few minutes." });
 
 const idempotencyRule = header("idempotency-key")
   .optional()
@@ -178,15 +181,18 @@ router.post("/guest", orderLookupLimiter, validate(guestOrderRules), async (req,
 // its items and holdKey. → { minutes, holds, reserved }
 router.post(
   "/hold",
+  holdLimiter,
   optionalAuth,
   validate([body("items").optional().isArray({ max: 50 }), body("items.*.variantId").isMongoId().withMessage("Invalid variant"), holdKeyRule]),
   async (req, res) => {
     const holder = holdService.holderFor({ userId: req.user?.userId, holdKey: req.body.holdKey });
     if (!holder) throw new AppError("Sign in or send a hold key", 400);
-    let variantIds = (req.body.items || []).map((item) => item.variantId);
-    if (!req.body.items && req.user) {
+    let variantIds = (req.body.items || []).map((item) => String(item.variantId));
+    if (req.user) {
+      // An account holds only what is in its cart.
       const cart = await Cart.findOne({ userId: req.user.userId }).select("items.variantId").lean();
-      variantIds = (cart?.items || []).map((item) => String(item.variantId));
+      const inCart = (cart?.items || []).map((item) => String(item.variantId));
+      variantIds = req.body.items ? variantIds.filter((id) => inCart.includes(id)) : inCart;
     }
     const data = await holdService.holdForCheckout(holder, variantIds);
     sendSuccess(res, { message: data.holds.length ? `Held for ${data.minutes} minutes` : "Nothing to hold", data });
@@ -194,7 +200,7 @@ router.post(
 );
 
 // DELETE /api/orders/hold — { holdKey? }: leaving checkout ends this shopper's holds
-router.delete("/hold", optionalAuth, validate([holdKeyRule]), async (req, res) => {
+router.delete("/hold", holdLimiter, optionalAuth, validate([holdKeyRule]), async (req, res) => {
   const holder = holdService.holderFor({ userId: req.user?.userId, holdKey: req.body?.holdKey || req.query.holdKey });
   if (holder) await holdService.releaseHolds(holder);
   sendSuccess(res, { message: "Holds released", data: null });

@@ -2,6 +2,8 @@ const PDFDocument = require("pdfkit");
 
 const Invoice = require("../../models/Invoice");
 const Counter = require("../../models/Counter");
+const Coupon = require("../../models/Coupon");
+const Promotion = require("../../models/Promotion");
 const AppError = require("../../errors/AppError");
 const { getSettings } = require("../settings/settings.service");
 
@@ -64,12 +66,41 @@ const taxLine = (gross, rate, intraState) => {
 
 const sameState = (a, b) => Boolean(a && b) && a.trim().toLowerCase() === b.trim().toLowerCase();
 
+const forKind = (appliesTo = "straps", item) => appliesTo === "both" || (appliesTo === "watches") === (item.kind === "watch");
+
+/**
+ * Each line's share of the order's discounts: every offer and the coupon is
+ * shared only over the lines it was for (straps, watches or both, M11), in
+ * proportion to their value. `appliesTo` maps "coupon" and offer ids to
+ * what they were for; missing means straps (sets are straps).
+ */
+const discountShares = (order, sold, appliesTo = {}) => {
+  const parts = [
+    ...(order.promotions || []).filter((promotion) => promotion.discount > 0).map((promotion) => [promotion.discount, appliesTo[String(promotion.promotionId)]]),
+    ...(order.discount > 0 ? [[order.discount, appliesTo.coupon]] : []),
+  ];
+  // Older orders without the offer list: one share over everything.
+  const listed = parts.reduce((sum, [amount]) => sum + amount, 0);
+  const rest = (order.promotionDiscount || 0) + (order.discount || 0) - listed;
+  if (rest > 0) parts.push([rest, "both"]);
+
+  const totals = sold.map(() => 0);
+  for (const [amount, kind] of parts) {
+    let eligible = sold.map((item) => (forKind(kind, item) ? item.lineTotal : 0));
+    if (!eligible.some(Boolean)) eligible = sold.map((item) => item.lineTotal);
+    share(amount, eligible).forEach((part, index) => {
+      totals[index] += part;
+    });
+  }
+  return totals;
+};
+
 /** The invoice's content for an order and the current settings. */
-const buildInvoice = (order, settings) => {
+const buildInvoice = (order, settings, appliesTo = {}) => {
   const address = order.shippingAddress || {};
   const intraState = sameState(settings.sellerState, address.state);
   const sold = order.items.filter((item) => !item.isGift && item.lineTotal > 0);
-  const discounts = share((order.promotionDiscount || 0) + (order.discount || 0), sold.map((item) => item.lineTotal));
+  const discounts = discountShares(order, sold, appliesTo);
 
   const lines = sold.map((item, index) => {
     const watch = item.kind === "watch";
@@ -109,22 +140,48 @@ const buildInvoice = (order, settings) => {
   };
 };
 
+/** What each of the order's offers and its coupon were for, as buildInvoice wants it. */
+const appliesToOf = async (order) => {
+  const ids = (order.promotions || []).filter((promotion) => promotion.type !== "set").map((promotion) => promotion.promotionId);
+  const [promotions, coupon] = await Promise.all([
+    ids.length ? Promotion.find({ _id: { $in: ids } }).select("appliesTo").lean() : [],
+    order.couponCode ? Coupon.findOne({ code: order.couponCode }).select("appliesTo").lean() : null,
+  ]);
+  return { ...Object.fromEntries(promotions.map((promotion) => [String(promotion._id), promotion.appliesTo || "straps"])), coupon: coupon?.appliesTo || "straps" };
+};
+
 /** The order's invoice, issued the first time it is asked for. */
 const invoiceFor = async (order) => {
-  const existing = await Invoice.findOne({ orderId: order._id }).lean();
+  const existing = await Invoice.findOne({ orderId: order._id, number: { $exists: true } }).lean();
   if (existing) return existing;
   if (order.orderStatus === "cancelled") throw new AppError("A cancelled order has no invoice", 400);
   if (!ISSUABLE.includes(order.orderStatus) && order.paymentStatus !== "paid") {
     throw new AppError("The invoice is ready once your order is confirmed", 400);
   }
 
-  const content = buildInvoice(order, await getSettings());
+  const content = buildInvoice(order, await getSettings(), await appliesToOf(order));
   if (content.totals.total !== order.total) throw new AppError("The invoice does not add up to the order total", 500);
+
+  // Claim the order first, so two requests at once cannot both take a
+  // number (which would leave a gap in the series): only the winner numbers it.
+  const claim = await Invoice.collection.updateOne({ orderId: order._id }, { $setOnInsert: { orderId: order._id, claimedAt: new Date() } }, { upsert: true });
+  if (!claim.upsertedCount) {
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const issued = await Invoice.findOne({ orderId: order._id, number: { $exists: true } }).lean();
+      if (issued) return issued;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    throw new AppError("The invoice is being issued. Please try again in a moment.", 409);
+  }
   try {
-    return (await Invoice.create({ orderId: order._id, orderNumber: order.orderNumber, number: await nextInvoiceNumber(), issuedAt: new Date(), ...content })).toObject();
+    const number = await nextInvoiceNumber();
+    return await Invoice.findOneAndUpdate(
+      { orderId: order._id },
+      { $set: { orderNumber: order.orderNumber, number, issuedAt: new Date(), ...content } },
+      { returnDocument: "after", runValidators: true }
+    ).lean();
   } catch (error) {
-    // Two requests at once: the other one issued it.
-    if (error.code === 11000 && error.keyPattern?.orderId) return Invoice.findOne({ orderId: order._id }).lean();
+    await Invoice.deleteOne({ orderId: order._id, number: { $exists: false } });
     throw error;
   }
 };
@@ -252,4 +309,4 @@ const renderInvoicePdf = (invoice) =>
     doc.end();
   });
 
-module.exports = { buildInvoice, invoiceFor, renderInvoicePdf, financialYear, nextInvoiceNumber, taxLine, share, ISSUABLE };
+module.exports = { discountShares, buildInvoice, invoiceFor, renderInvoicePdf, financialYear, nextInvoiceNumber, taxLine, share, ISSUABLE };
