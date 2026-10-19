@@ -8,6 +8,8 @@ const Order = require("../src/models/Order");
 const Invoice = require("../src/models/Invoice");
 const Promotion = require("../src/models/Promotion");
 const Coupon = require("../src/models/Coupon");
+const Counter = require("../src/models/Counter");
+const Cart = require("../src/models/Cart");
 const { outbox: emails } = require("../src/modules/email/mailer");
 const { settleOrderUpdates } = require("../src/modules/notifications/orderUpdates.service");
 const { buildInvoice, financialYear, share, taxLine } = require("../src/modules/orders/invoice.service");
@@ -195,18 +197,21 @@ describe("GST invoice (M11 Part 4)", () => {
           { productName: "Classic Tan", sku: "CT", kind: "strap", quantity: 1, lineTotal: 99900 },
           { productName: "Gift", sku: "G", kind: "strap", quantity: 1, lineTotal: 0, isGift: true },
         ],
+        // ₹100 off from a watches-only offer, ₹50 from a straps-only coupon.
+        promotions: [{ promotionId: "p1", type: "second_item_discount", discount: 10000 }],
         promotionDiscount: 10000,
         discount: 5000,
         shippingFee: 9900,
         total: 549500 + 99900 - 15000 + 9900,
         shippingAddress: { fullName: "Asha", state: "Karnataka", addressLine1: "1 MG Road", city: "Bengaluru", postalCode: "560001" },
       },
-      { ...storeDefaults, gstRateWatch: 18, gstRateStrap: 12 }
+      { ...storeDefaults, gstRateWatch: 18, gstRateStrap: 12 },
+      { p1: "watches", coupon: "straps" }
     );
     expect(invoice.intraState).toBe(true);
     expect(invoice.lines.map((line) => [line.description, line.hsn, line.rate, line.gross])).toEqual([
-      ["Titan Neo · Blue dial", "9102", 18, 549500 - 12692],
-      ["Classic Tan", "9113", 12, 99900 - 2308],
+      ["Titan Neo · Blue dial", "9102", 18, 549500 - 10000],
+      ["Classic Tan", "9113", 12, 99900 - 5000],
       ["Gift (free gift)", "9113", 0, 0],
       ["Delivery", "996812", 18, 9900],
     ]);
@@ -222,6 +227,12 @@ describe("GST invoice (M11 Part 4)", () => {
     expect(early.body.message).toBe("The invoice is ready once your order is confirmed");
 
     await api().patch(`/api/orders/${order._id}/status`).set(bearer(staff.token)).send({ status: "confirmed" });
+    // A watch order's invoice prints its serial numbers, so it waits for them.
+    const watchIndex = order.items.findIndex((item) => item.kind === "watch");
+    const noSerials = await api().get(`/api/orders/${order._id}/invoice`).set(bearer(buyer.token));
+    expect(noSerials.body.message).toBe("The invoice is ready once the order is packed with its watch serial numbers");
+    expect((await api().get(`/api/orders/${order._id}`).set(bearer(buyer.token))).body.data.invoice.ready).toBe(false);
+    await api().patch(`/api/orders/${order._id}/serials`).set(bearer(staff.token)).send({ items: [{ index: watchIndex, serialNumbers: ["TN-0001", "TN-0002"] }] });
     const pdf = await api().get(`/api/orders/${order._id}/invoice`).set(bearer(buyer.token)).buffer(true).parse((res, done) => {
       const chunks = [];
       res.on("data", (chunk) => chunks.push(chunk));
@@ -247,7 +258,6 @@ describe("GST invoice (M11 Part 4)", () => {
     expect((await api().get(`/api/orders/${order._id}`).set(bearer(buyer.token))).body.data.invoice).toMatchObject({ number: `WSC/${fy}/00001`, ready: true });
 
     // Serial numbers are fixed once the invoice is out.
-    const watchIndex = order.items.findIndex((item) => item.kind === "watch");
     const late = await api().patch(`/api/orders/${order._id}/serials`).set(bearer(staff.token)).send({ items: [{ index: watchIndex, serialNumbers: ["A123", "B123"] }] });
     expect(late.body.message).toBe("The invoice is already issued with these serial numbers");
   });
@@ -303,5 +313,77 @@ describe("watch orders elsewhere (M11 Part 4)", () => {
     const skus = low.body.data.map((row) => row.sku);
     expect(skus).toContain(fewLeft.sku);
     expect(skus).not.toContain(variant.sku);
+  });
+});
+
+describe("review fixes (M11 Part 5)", () => {
+  it("never lets a vintage piece be in stock twice, by hand or by a return", async () => {
+    const { variant } = await addWatch({ condition: "vintage", stock: 1 });
+    const { token } = await createAdmin();
+    const adjust = (change) => api().post("/api/inventory/adjust").set(bearer(token)).send({ variantId: variant._id, change, reason: "Count" });
+    const twice = await adjust(1);
+    expect(twice.status).toBe(400);
+    expect(twice.body.message).toBe("A vintage watch is a single piece: stock can only be 0 or 1");
+    expect((await adjust(-1)).status).toBe(201);
+    expect((await adjust(1)).status).toBe(201);
+    expect((await ProductVariant.findById(variant._id)).stock).toBe(1);
+  });
+
+  it("holds only what a signed-in shopper has in the cart, at most three pieces, and not for ever", async () => {
+    const pieces = [];
+    for (let index = 0; index < 4; index += 1) pieces.push((await addWatch({ condition: "vintage", stock: 1 })).variant);
+    const asha = await shopper([[pieces[0], 1]]);
+    const held = await api().post("/api/orders/hold").set(bearer(asha.token)).send({ items: pieces.map((piece) => ({ variantId: piece._id })) });
+    expect(held.body.data.holds.map((hold) => hold.variantId)).toEqual([String(pieces[0]._id)]);
+
+    const guest = await api().post("/api/orders/hold").send({ items: pieces.slice(1).map((piece) => ({ variantId: piece._id })), holdKey: "guest-many" });
+    expect(guest.body.data.holds).toHaveLength(3);
+    // Asking again with only one piece lets the others go.
+    await api().post("/api/orders/hold").send({ items: [{ variantId: pieces[1]._id }], holdKey: "guest-many" });
+    expect(await Reservation.countDocuments({ holder: "guest:guest-many" })).toBe(1);
+
+    // A hold that started 30 minutes ago (twice 15) is not renewed.
+    await Reservation.updateOne({ holder: "guest:guest-many" }, { $set: { heldSince: new Date(Date.now() - 30 * 60 * 1000), expiresAt: new Date(Date.now() + 60 * 1000) } });
+    const late = await api().post("/api/orders/hold").send({ items: [{ variantId: pieces[1]._id }], holdKey: "guest-many" });
+    expect(late.body.data.holds).toEqual([]);
+    expect(late.body.data.reserved).toHaveLength(1);
+  });
+
+  it("issues one invoice number even when two downloads arrive together", async () => {
+    const { tan } = await seedShop();
+    const buyer = await shopper([[tan, 1]]);
+    const placed = (await buyer.placeOrder()).body.data;
+    const staff = await createUser({ role: "operations" });
+    await api().patch(`/api/orders/${placed._id}/status`).set(bearer(staff.token)).send({ status: "confirmed" });
+    const [first, second] = await Promise.all([
+      api().get(`/api/orders/${placed._id}/invoice`).set(bearer(buyer.token)),
+      api().get(`/api/orders/${placed._id}/invoice`).set(bearer(staff.token)),
+    ]);
+    expect([first.status, second.status]).toEqual([200, 200]);
+    expect(first.headers["content-disposition"]).toBe(second.headers["content-disposition"]);
+    expect((await Counter.findById(`invoice-${financialYear()}`).lean()).seq).toBe(1);
+  });
+
+  it("keeps the courier from shipping a watch order without serial numbers", async () => {
+    process.env.SHIPROCKET_WEBHOOK_TOKEN = "hook-token";
+    try {
+      const { order, staff } = await watchOrder({ status: "confirmed" });
+      await api().patch(`/api/orders/${order._id}/shipment`).set(bearer(staff.token)).send({ courier: "Delhivery", awb: "AWB-SERIAL-1" });
+      const hook = await api().post("/api/shipping/courier-updates").set("x-api-key", "hook-token").send({ awb: "AWB-SERIAL-1", current_status: "PICKED UP" });
+      expect(hook.status).toBe(200);
+      const saved = await Order.findById(order._id).lean();
+      expect(saved.orderStatus).toBe("confirmed");
+      expect(saved.shipment.lastStatus).toBe("PICKED UP");
+    } finally {
+      delete process.env.SHIPROCKET_WEBHOOK_TOKEN;
+    }
+  });
+
+  it("does not call a vintage piece taken off sale by hand Sold", async () => {
+    const { variant } = await addWatch({ condition: "vintage", stock: 1, name: "Repair Piece" });
+    const { token } = await createAdmin();
+    await api().post("/api/inventory/adjust").set(bearer(token)).send({ variantId: variant._id, change: -1, reason: "Sent for repair" });
+    const listing = await api().get("/api/reborn/watches?condition=vintage");
+    expect(listing.body.data.map((watch) => watch.name)).not.toContain("Repair Piece");
   });
 });

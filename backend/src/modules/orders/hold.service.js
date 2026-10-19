@@ -4,6 +4,9 @@ const Product = require("../../models/Product");
 const AppError = require("../../errors/AppError");
 const { getSettings } = require("../settings/settings.service");
 
+// One shopper holds at most this many pieces at a time (a checkout, not a shelf).
+const MAX_HOLDS = 3;
+
 /**
  * Vintage holds (M11 Part 4). Starting checkout with a vintage piece holds
  * it for this shopper for a few minutes (store setting vintageHoldMinutes);
@@ -38,19 +41,30 @@ const heldByOthers = async (holder, variantIds, now = new Date()) => {
  * @returns {{ minutes, holds: Array<{ variantId, productName, expiresAt }>, reserved: Array<{ variantId, productName, until }> }}
  */
 const holdForCheckout = async (holder, variantIds) => {
-  const pieces = await vintageVariants([...new Set(variantIds.map(String))]);
+  const pieces = (await vintageVariants([...new Set(variantIds.map(String))])).slice(0, MAX_HOLDS);
   const { vintageHoldMinutes: minutes } = await getSettings();
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + minutes * 60 * 1000);
+  const length = minutes * 60 * 1000;
   const holds = [];
   const reserved = [];
 
+  // Pieces this shopper no longer checks out with go back.
+  await Reservation.deleteMany({ holder, variantId: { $nin: pieces.map((piece) => piece.variantId) } });
+
   for (const piece of pieces) {
     try {
+      const mine = await Reservation.findOne({ variantId: piece.variantId, holder, expiresAt: { $gt: now } }).lean();
+      // A renewal never goes past twice the hold from when it started.
+      const heldSince = mine?.heldSince ?? now;
+      const expiresAt = new Date(Math.min(now.getTime() + length, new Date(heldSince).getTime() + 2 * length));
+      if (mine && expiresAt <= now) {
+        reserved.push({ ...piece, until: mine.expiresAt });
+        continue;
+      }
       // Take the hold when it is free, ours already, or run out.
       await Reservation.findOneAndUpdate(
         { variantId: piece.variantId, $or: [{ holder }, { expiresAt: { $lte: now } }] },
-        { $set: { holder, expiresAt } },
+        { $set: { holder, expiresAt, heldSince } },
         { upsert: true, returnDocument: "after" }
       );
       holds.push({ ...piece, expiresAt });
@@ -94,4 +108,4 @@ const liveHolds = async (variantIds, now = new Date()) => {
 /** "user:<id>" for an account, "guest:<key>" for a guest browser, null without either. */
 const holderFor = ({ userId, holdKey }) => (userId ? `user:${userId}` : holdKey ? `guest:${holdKey}` : null);
 
-module.exports = { holdForCheckout, releaseHolds, assertNotHeldByOthers, endHolds, liveHolds, holderFor, vintageVariants };
+module.exports = { MAX_HOLDS, holdForCheckout, releaseHolds, assertNotHeldByOthers, endHolds, liveHolds, holderFor, vintageVariants };

@@ -1,5 +1,38 @@
 # QA report
 
+## M11 QA (Watch Reborn)
+
+M11 Part 5, run on 19 October 2026 on the `watch-reborn` branch, against freshly seeded separate databases (`watch_strap_m11_check` and `watch_strap_e2e`, both dropped afterwards).
+
+| Check | How | Result |
+|---|---|---|
+| Automated tests | `npm test` in `backend/` (606 API tests) and `frontend/` (333 component tests), `npm run lint` | Pass |
+| Browser journeys | `cd e2e && npm test`: 54 tests, including three new Watch Reborn journeys (a guest filters new watches and pays online for one above the COD limit; two shoppers and one vintage piece, held then sold; operations ship a watch only with its serial number, then staff and customer download the GST invoice), axe on 9 Watch Reborn pages (light and dark) and 390px widths | Pass after fixes 1–2 |
+| Lighthouse | `npm run lighthouse`, throttled phone, now with `/reborn`, `/reborn/watches` and a watch page | Pass after fixes 3–5: Watch Reborn 82–84 performance, 100 accessibility, best practices and SEO, layout shift 0 |
+| API contract | The Postman collection with newman on fresh data: 262 requests, 269 assertions; examples recorded again (no tokens in them) | Pass |
+| Dependencies | `npm audit --omit=dev` in both apps (pdfkit 0.20.2 added in Part 4) | 0 known vulnerabilities |
+| Code review | A separate reviewer read every M11 change (watch listings, holds, invoices, offers, stock) | 8 problems, all fixed (6–13) |
+| Straps and watches apart | Shop, search, suggestions, Find My Strap, sets, sitemap, compare and offers: no watch in strap lists; strap offers and coupons do not touch watches | Pass |
+| Watch Reborn sweep | The part checks of Parts 1–4 run again: admin watches and brands, every listing filter's count against the API (80 options), home, brand pages, compare, Straps/Watches switch, menus, search, footers, watch page with straps that fit, one order for a watch and a strap, COD limit, vintage hold, serials, invoice, returns, settings; 1440px and 390px, light and dark | Pass |
+
+### M11 bugs found and fixed
+
+| # | Problem | Fix | Test |
+|---|---|---|---|
+| 1 | Ticking a watch filter showed the tick only after the new counts came back | Ticks are read from the address, so they show at once | `e2e/tests/reborn.spec.js` |
+| 2 | Screen readers heard "1 watches" next to a filter option | "1 watch" | Browser check |
+| 3 | `/reborn` and the watch page jumped while loading (the footer's promises showed, then moved down: layout shift 0.22) | The loading screen fills the window | Lighthouse |
+| 4 | On phones the watch photo box shrank until the photo loaded, pushing the details down (layout shift 0.23) | Full width on phones | Lighthouse |
+| 5 | "See more" link on the Watch Reborn home (vague link text, SEO 92) | "All best sellers" | Lighthouse |
+| 6 | An invoice downloaded before the serial numbers were entered locked them, so the watch order could never ship | A watch order's invoice is ready only once every serial number is in | `sellingRules.test.js` |
+| 7 | Anyone could keep every vintage piece "Reserved" with a script | Hold requests are rate limited; a signed-in shopper holds only what is in the cart; three pieces at most per shopper; a hold is renewed only up to twice its length; pieces no longer at checkout are let go | `sellingRules.test.js` |
+| 8 | A vintage piece could reach stock 2 through the inventory screen or a return, so two people could buy it | Every stock move keeps a vintage piece at 0 or 1 | `sellingRules.test.js` |
+| 9 | Straps-only or watches-only discounts were shared over every line of the invoice, so the GST per line was wrong | Each offer and coupon is shared only over the lines it was for | `sellingRules.test.js` |
+| 10 | Two invoice downloads at the same moment could skip an invoice number | The order is claimed first; only the winner takes a number | `sellingRules.test.js` |
+| 11 | Cancelling an order with a free gift lowered the gift product's sold count, which was never raised | Gifts are left out | Code review |
+| 12 | The courier's tracking update could mark a watch order shipped without serial numbers | It waits for them (the courier's status is still recorded) | `sellingRules.test.js` |
+| 13 | A vintage piece taken off sale by hand (repair) showed as "Sold" | "Sold" means a sale | `sellingRules.test.js` |
+
 ## M9 QA (shopping extras)
 
 M9 Part 4, run on 12 October 2026 on the `watch-strap-dev` branch, against a freshly seeded separate database (`watch_strap_m9_qa`, dropped afterwards).

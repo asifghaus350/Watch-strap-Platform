@@ -33,7 +33,8 @@ export default function StoreLayout() {
       <OfflineBanner />
       <ClaimedOrdersNotice />
       <main id="main" className="flex-1">
-        <Suspense fallback={<PageLoading />}>
+        {/* A full screen while a page loads, so the footer does not show and then jump down. */}
+        <Suspense fallback={<PageLoading className="min-h-screen" />}>
           <Outlet />
         </Suspense>
       </main>

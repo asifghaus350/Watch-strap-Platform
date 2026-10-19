@@ -55,9 +55,9 @@ export function Spinner({ className = 'size-5' }) {
 }
 
 /** Shown while a page's code downloads (pages that load on first visit). */
-export function PageLoading() {
+export function PageLoading({ className = 'min-h-[50vh]' }) {
   return (
-    <div className="flex min-h-[50vh] items-center justify-center text-muted">
+    <div className={`flex items-center justify-center text-muted ${className}`}>
       <Spinner />
     </div>
   )

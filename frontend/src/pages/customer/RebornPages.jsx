@@ -108,7 +108,15 @@ function Listing({ config, brand = null, crumbs, heading }) {
 
   const watches = data?.data || []
   const meta = data?.meta
-  const facets = useMemo(() => meta?.facets || [], [meta])
+  // Ticks come from the address, so a click shows at once, before the new counts arrive.
+  const ticked = searchParams.toString()
+  const facets = useMemo(() => {
+    const chosen = readRebornParams(new URLSearchParams(ticked)).filters
+    return (meta?.facets || []).map((facet) => ({
+      ...facet,
+      options: facet.options.map((option) => ({ ...option, selected: (chosen[facet.key] || []).includes(option.value) })),
+    }))
+  }, [meta, ticked])
   const chips = chipsOf(facets.filter((facet) => !config.hidden.includes(facet.key)), state)
 
   const go = (next) => setSearchParams(next)
@@ -379,7 +387,7 @@ export function RebornHomePage() {
 
         {[
           ['Just in', 'New arrivals', data?.newArrivals, { to: '/reborn/new?sort=newest', label: 'All new watches' }],
-          ['Customers love', 'Best sellers', data?.bestSellers, { to: '/reborn/new?sort=best_selling', label: 'See more' }],
+          ['Customers love', 'Best sellers', data?.bestSellers, { to: '/reborn/new?sort=best_selling', label: 'All best sellers' }],
           ['One of each', 'Vintage picks', data?.vintagePicks, { to: '/reborn/vintage', label: 'All vintage' }],
         ].map(([eyebrow, title, watches, action]) =>
           isLoading || watches?.length ? (

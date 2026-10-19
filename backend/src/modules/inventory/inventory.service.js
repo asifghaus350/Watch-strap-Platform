@@ -8,6 +8,13 @@ const { scheduleBackInStock, waitingCounts } = require("../stockAlerts/stockAler
 
 const noRollback = () => {};
 
+/** A vintage watch: one piece, so its stock is 0 or 1 (M11). */
+const isVintagePiece = async (variantId) => {
+  const variant = await ProductVariant.findById(variantId).select("productKind productId").lean();
+  if (variant?.productKind !== "watch") return false;
+  return Boolean(await Product.exists({ _id: variant.productId, condition: "vintage" }));
+};
+
 /**
  * Changes a variant's stock by `change` (signed) and writes the ledger row.
  * A decrease only succeeds while enough stock is left: the check and the
@@ -22,6 +29,8 @@ const moveStock = async (
 ) => {
   const filter = { _id: variantId };
   if (change < 0) filter.stock = { $gte: -change };
+  // A vintage piece can never be in stock twice (two buyers for one watch).
+  if (change > 0 && (await isVintagePiece(variantId))) filter.stock = { $lte: 1 - change };
   if (requireActive) filter.isActive = true;
 
   const variant = await ProductVariant.findOneAndUpdate(filter, { $inc: { stock: change } }, { returnDocument: "after" })
@@ -85,7 +94,7 @@ const adjustStock = async ({ variantId, change, type = "adjustment", reason, per
   const entry = await moveStock({ variantId, change, type, reason, performedBy });
 
   if (!entry) {
-    throw new AppError("Stock cannot go below zero", 400);
+    throw new AppError(change > 0 ? "A vintage watch is a single piece: stock can only be 0 or 1" : "Stock cannot go below zero", 400);
   }
 
   return entry;

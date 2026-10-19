@@ -49,7 +49,7 @@ const addWatch = async (maker, { name, condition = "new", watch = {}, variants, 
 const soldDaysAgo = (variant, days) =>
   InventoryTransaction.collection.insertOne({
     variantId: variant._id,
-    type: "adjustment",
+    type: "sale",
     quantity: -1,
     previousStock: 1,
     newStock: 0,

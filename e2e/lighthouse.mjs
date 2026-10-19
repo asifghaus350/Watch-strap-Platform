@@ -26,7 +26,16 @@ const frontend = path.resolve(here, '../frontend')
 const backend = path.resolve(here, '../backend')
 const out = path.join(here, 'reports/lighthouse')
 
-const PAGES = ['/', '/shop', '/products/heritage-full-grain-leather', '/find-my-strap?brand=seiko&series=presage&model=cocktail-time&size=40.5mm']
+const PAGES = [
+  '/',
+  '/shop',
+  '/products/heritage-full-grain-leather',
+  '/find-my-strap?brand=seiko&series=presage&model=cocktail-time&size=40.5mm',
+  // Watch Reborn (M11).
+  '/reborn',
+  '/reborn/watches',
+  '/reborn/watch/titan-neo-splash-blue',
+]
 
 // Minimum scores (0 to 1). Performance is measured on a throttled phone, so
 // it has the most room; the others should stay near the top.

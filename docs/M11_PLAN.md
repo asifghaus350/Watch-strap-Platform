@@ -1,6 +1,6 @@
 # M11: Watch Reborn (selling watches)
 
-Status: **planned**, not started. Written 2026-10-17. Work through it part by part ("M11 PART N START KRO"), and tick the checklist at the end as parts are done.
+Status: **done** (19 October 2026), built on the `watch-reborn` branch. Written 2026-10-17. Work through it part by part ("M11 PART N START KRO"), and tick the checklist at the end as parts are done.
 
 ## 1. Goal
 
@@ -231,4 +231,4 @@ Full sweep of Watch Reborn and the strap shop (nothing broke), e2e journeys (fin
 - [x] Part 2: Watch Reborn listings (2026-10-19). Filters and counts are worked out in memory (see DATABASE.md); the watch page links (`/reborn/watch/:slug`) open in Part 3. Brand pages show new and vintage together with a Type filter.
 - [x] Part 3: Watch page (2026-10-19). Delivery dates come from rules (`delivery.service.js`) until a courier serviceability API is connected. Strap promotions still apply to watches until Part 4.
 - [x] Part 4: Selling rules (2026-10-19). Invoices are issued on first download once confirmed; vintage uses the watch HSN and rate (ask the CA whether the margin scheme for second-hand goods applies). Razorpay live (D42) is still needed for real online payment above the COD limit.
-- [ ] Part 5: QA and docs
+- [x] Part 5: QA and docs (2026-10-19). 13 bugs fixed (see the M11 QA in docs/QA_REPORT.md). M11 is complete; merge `watch-reborn` into `main` with a PR.
