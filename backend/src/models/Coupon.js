@@ -71,6 +71,9 @@ const couponSchema = new mongoose.Schema(
     },
 
     // Subtotal (paise) the cart must reach before the coupon applies.
+    // What the coupon is for (M11 Part 4): straps, watches or both. Offers
+    // saved before watches were sold have none and count as straps.
+    appliesTo: { type: String, enum: ["straps", "watches", "both"], default: "straps" },
     minimumOrderValue: {
       ...paise,
       default: 0,

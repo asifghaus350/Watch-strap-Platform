@@ -29,7 +29,7 @@ const colourOf = (variant) => {
 };
 
 const VARIANT_POPULATE = [
-  { path: "productId", select: "name slug images isActive categoryIds collectionIds" },
+  { path: "productId", select: "name slug images isActive categoryIds collectionIds kind condition" },
   { path: "colorId", select: "name hexCode" },
   { path: "lugWidthId", select: "label" },
   { path: "materialId", select: "name" },
@@ -65,6 +65,7 @@ const toLine = (item, variant) => {
     product: product ? { _id: product._id, name: product.name, slug: product.slug } : null,
     // Watch Reborn (M11): watches link to their own page.
     kind: variant?.productKind === "watch" ? "watch" : "strap",
+    condition: variant?.productKind === "watch" ? product?.condition ?? null : null,
     sku: variant?.sku ?? null,
     image: variant?.images?.[0] || product?.images?.[0] || null,
     color: colourOf(variant),
@@ -148,6 +149,7 @@ const applyPromotions = async (lines, byId, { userId, guestEmail } = {}) => {
       const product = byId.get(line.variantId)?.productId;
       return {
         productId: line.product._id,
+        kind: line.kind,
         categoryIds: product?.categoryIds ?? [],
         collectionIds: product?.collectionIds ?? [],
         unitPrice: line.unitPrice,

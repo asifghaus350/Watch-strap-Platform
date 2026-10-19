@@ -2661,7 +2661,20 @@ Vintage pieces: a piece at stock 0 is listed as sold for 30 days after the ledge
 
 ### Cart and orders with watches
 
-Cart lines carry `kind` (`strap` or `watch`); a watch's `color` is its dial (`{ name: "Blue dial", hexCode }`), so cart, checkout and order names read "Blue dial". Order items keep `kind`. Watches and straps share one cart, one checkout and one order. (Strap promotions still apply to watches until Part 4 adds "applies to".)
+Cart lines carry `kind` (`strap` or `watch`); a watch's `color` is its dial (`{ name: "Blue dial", hexCode }`), so cart, checkout and order names read "Blue dial". Order items keep `kind`. Watches and straps share one cart, one checkout and one order. Order items also keep `condition` (`new`, `vintage`, null for straps) and `serialNumbers`.
+
+### Selling rules (Part 4)
+
+| Rule | How |
+|---|---|
+| Cash on delivery limit | `POST /orders` and `/orders/guest` with `paymentMethod: "cod"` and a total above settings `codLimit` (₹15,000) answer `400 Cash on delivery is available on orders up to ₹15,000. Please pay online.`; `codLimit: 0` turns COD off (`400 Cash on delivery is not available right now…`) |
+| Vintage hold | `POST /orders/hold` (public, optional token) `{ items?: [{ variantId }], holdKey? }`: a signed-in shopper's cart (or the items sent), or a guest's items with its browser `holdKey` (8 to 64 letters, digits, -). Vintage pieces are held for `vintageHoldMinutes` (15) → `{ minutes, holds: [{ variantId, productName, expiresAt }], reserved: [{ variantId, productName, until }] }`. `DELETE /orders/hold` `{ holdKey? }` releases. An order with a piece someone else holds answers `409 <name> is reserved: another shopper is checking out with it…`; the order ends its holds. Guest orders send `holdKey`. Listings and the watch page show `reserved: true` (badge `reserved`) |
+| Serial numbers | `PATCH /orders/:id/serials` (staff: fulfilment) `{ items: [{ index, serialNumbers: [..] }] }`: one per unit, 3 to 40 of A-Z 0-9 - /, upper-cased, unique in the order; not once delivered, cancelled, returned or invoiced. Marking a watch order `shipped` or booking its courier without them: `400 Add the serial number of each watch before shipping: <names>`. Order detail has `missingSerials` |
+| GST invoice | `GET /orders/:id/invoice` (owner, guest link or staff): `application/pdf`, file `WSC-26-27-00001.pdf`. Issued on the first request once the order is confirmed or paid (`400 The invoice is ready once your order is confirmed`; cancelled: `400`), numbered `WSC/<financial year>/<5 digits>` and never changed after. Lines: each item's GST worked back from the GST-inclusive amount after its share of the order discounts (HSN and rate per kind from settings), gifts at ₹0, delivery (SAC 996812, 18%); CGST + SGST when the delivery state equals settings `sellerState`, else IGST. Order detail has `invoice { number, issuedAt, ready }` |
+| Offers for straps, watches or both | Promotions and coupons have `appliesTo` (`straps` default, `watches`, `both`); offers saved before have none and count as straps. Promotion lines outside it never count; a coupon's discount and minimum use only the lines it is for (`400 This coupon is for straps only` / `…watches only` when there are none) |
+| Returns | Settings `returnDaysStrap` (7), `returnDaysWatch` (7), `returnHoursVintage` (48), counted from delivery; the order page shows them and links "Request a return" to the contact form (`/contact?topic=return&order=<id>&subject=…`) |
+| Emails | The placed and shipped emails of an order with a watch mention the warranty and the GST invoice |
+| Low stock | Sold vintage pieces (alert at 0) are not listed as low stock |
 
 ### Promo tiles
 

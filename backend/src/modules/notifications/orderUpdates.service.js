@@ -39,6 +39,18 @@ const itemsLine = (order) =>
     .join(", ");
 
 /** The sentences of an order email, after "Hi <name>,". */
+/** Watches (M11 Part 4): the warranty rides on the GST invoice and the serial number. */
+const warrantyLine = (order, event) => {
+  const watches = order.items.filter((item) => item.kind === "watch" && !item.isGift);
+  if (!watches.length) return null;
+  const vintage = watches.some((item) => item.condition === "vintage");
+  const fresh = watches.some((item) => item.condition !== "vintage");
+  const cover = [fresh ? "your new watch carries the official brand warranty" : null, vintage ? "your vintage piece carries our own movement warranty" : null].filter(Boolean).join(", and ");
+  return event === "placed"
+    ? `About the warranty: ${cover}. Your GST invoice, the proof of purchase, can be downloaded from your order page once the order is confirmed.`
+    : `Keep your GST invoice (on your order page): with the watch's serial number, it is your warranty proof.`;
+};
+
 const emailLines = (order, event) => {
   const number = order.orderNumber;
   switch (event) {
@@ -48,10 +60,11 @@ const emailLines = (order, event) => {
         order.paymentStatus === "paid" || order.paymentMethod !== "cod"
           ? `Total ${formatRupees(order.total)}, paid online.`
           : `Total ${formatRupees(order.total)}, to pay in cash or by UPI when it arrives.`,
+        warrantyLine(order, event),
         "We will email you again when it ships.",
-      ];
+      ].filter(Boolean);
     case "shipped":
-      return [`Order ${number} has shipped.`, shipmentLine(order) || noteFor(order, "shipped") || "It is on its way to you."];
+      return [`Order ${number} has shipped.`, shipmentLine(order) || noteFor(order, "shipped") || "It is on its way to you.", warrantyLine(order, event)].filter(Boolean);
     case "delivered":
       return [
         `Order ${number} has been delivered. We hope you love it.`,

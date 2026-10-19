@@ -37,6 +37,9 @@ const promotionSchema = new mongoose.Schema(
     minSubtotal: { ...integer(0, 100000000), default: 0 },
 
     // Which products count. All empty: every product.
+    // What the offer is for (M11 Part 4): straps, watches or both. Offers
+    // saved before watches were sold have none and count as straps.
+    appliesTo: { type: String, enum: ["straps", "watches", "both"], default: "straps" },
     scope: {
       categoryIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "Category" }],
       collectionIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "Collection" }],

@@ -53,6 +53,21 @@ const storeSettingsSchema = new mongoose.Schema(
     shippingFee: paise(100000),
     newArrivalDays: { type: Number, min: 1, max: 365 },
 
+    // Selling rules and the GST invoice (M11 Part 4).
+    codLimit: paise(10000000),
+    vintageHoldMinutes: { type: Number, min: 5, max: 60 },
+    returnDaysStrap: { type: Number, min: 0, max: 30 },
+    returnDaysWatch: { type: Number, min: 0, max: 30 },
+    returnHoursVintage: { type: Number, min: 0, max: 168 },
+    legalName: { type: String, trim: true, maxlength: 120 },
+    gstin: { type: String, trim: true, uppercase: true, match: /^$|^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/ },
+    sellerAddress: { type: String, trim: true, maxlength: 300 },
+    sellerState: { type: String, trim: true, maxlength: 40 },
+    hsnStrap: { type: String, trim: true, match: /^\d{4,8}$/ },
+    hsnWatch: { type: String, trim: true, match: /^\d{4,8}$/ },
+    gstRateStrap: { type: Number, enum: [0, 5, 12, 18, 28] },
+    gstRateWatch: { type: Number, enum: [0, 5, 12, 18, 28] },
+
     social: {
       instagram: { type: String, trim: true, maxlength: 200 },
       facebook: { type: String, trim: true, maxlength: 200 },

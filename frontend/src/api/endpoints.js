@@ -157,6 +157,17 @@ export const orderApi = {
   /** Turn this order's WhatsApp updates off (or back on). */
   setWhatsApp: (id, enabled) =>
     request({ method: 'patch', url: `/orders/${id}/whatsapp`, data: { enabled }, headers: guestOrderHeaders(id) }),
+  /** Vintage holds (M11 Part 4): { items?, holdKey? } → { minutes, holds, reserved }. */
+  hold: (body) => request({ method: 'post', url: '/orders/hold', data: body }),
+  releaseHold: (holdKey) => request({ method: 'delete', url: '/orders/hold', data: holdKey ? { holdKey } : {} }),
+  /** The GST invoice PDF as a Blob (owner, guest link or staff). */
+  invoice: async (id, { guestLink = false } = {}) => {
+    const response = await api.get(`/orders/${id}/invoice`, { responseType: 'blob', headers: guestLink ? guestOrderHeaders(id) : undefined })
+    const match = /filename="([^"]+)"/.exec(response.headers['content-disposition'] || '')
+    return { blob: response.data, filename: match?.[1] ?? 'invoice.pdf' }
+  },
+  /** Staff: each watch unit's serial number, [{ index, serialNumbers }]. */
+  setSerials: (id, items) => request({ method: 'patch', url: `/orders/${id}/serials`, data: { items } }),
   /** Staff: move an order along its lifecycle; marking it shipped may carry the courier details. */
   setStatus: (id, status, note, shipment) =>
     request({ method: 'patch', url: `/orders/${id}/status`, data: { status, ...(note ? { note } : {}), ...(shipment ? { shipment } : {}) } }),

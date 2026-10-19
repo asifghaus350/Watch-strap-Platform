@@ -208,7 +208,7 @@ const setPromotionStatus = async (id, isActive) => {
 const listLivePromotions = async () => {
   const docs = await Promotion.find({ ...liveFilter(), ...notUsedUp })
     .sort({ priority: 1, createdAt: 1 })
-    .select("title description type minSubtotal scope percentOff buyQuantity getQuantity bundleSize bundlePrice maxDiscount giftVariantId endAt")
+    .select("title description type appliesTo minSubtotal scope percentOff buyQuantity getQuantity bundleSize bundlePrice maxDiscount giftVariantId endAt")
     .lean();
   return docs;
 };

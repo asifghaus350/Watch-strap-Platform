@@ -16,6 +16,71 @@ import ReviewForm from '../../../components/reviews/ReviewForm'
 import ReviewStatus from '../../../components/reviews/ReviewStatus'
 import { useMyReviews } from '../../../hooks/useMyReviews'
 import { thumbnail } from '../../../utils/images'
+import { orderApi } from '../../../api/endpoints'
+import { useSettings } from '../../../hooks/useSettings'
+import { saveBlob } from '../../../utils/download'
+import { returnWindows } from '../../../utils/returns'
+
+/** The GST invoice (M11 Part 4): a download once the order is confirmed. */
+function InvoiceLink({ order, guest }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  if (order.orderStatus === 'cancelled') return null
+  if (!order.invoice?.ready) {
+    return <p className="mt-3 text-xs text-muted">Your GST invoice can be downloaded here once the order is confirmed.</p>
+  }
+  const download = async () => {
+    setBusy(true)
+    try {
+      const { blob, filename } = await orderApi.invoice(order._id, { guestLink: guest })
+      saveBlob(blob, filename)
+    } catch (error) {
+      toast.show(error.message, { tone: 'error' })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Button size="sm" variant="outline" className="mt-4" onClick={download} loading={busy}>
+      <Icon name="archive" className="size-4" />
+      Download GST invoice{order.invoice.number ? ` (${order.invoice.number})` : ''}
+    </Button>
+  )
+}
+
+/** Return windows by kind once delivered (M11 Part 4), and the way to ask for one. */
+function ReturnsPanel({ order }) {
+  const settings = useSettings()
+  const windows = returnWindows(order, settings)
+  if (!windows.length) return null
+  const anyOpen = windows.some((window) => window.open)
+  const subject = encodeURIComponent(`Return: order ${order.orderNumber}`)
+  const when = (date) => date.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+
+  return (
+    <section className="rounded-card border border-line bg-surface p-5 sm:p-6" aria-labelledby="returns-heading">
+      <h3 id="returns-heading" className="font-sans text-base font-semibold">
+        Returns
+      </h3>
+      <ul className="mt-3 space-y-2 text-sm">
+        {windows.map((window) => (
+          <li key={window.key} className="flex flex-wrap justify-between gap-x-4 gap-y-1">
+            <span>
+              <span className="font-medium">{window.label}</span>
+              <span className="text-ink-soft"> · {window.until ? `${window.length}, ${window.terms}` : 'not returnable'}</span>
+            </span>
+            {window.until ? <span className={window.open ? 'text-forest' : 'text-muted'}>{window.open ? `Until ${when(window.until)}` : `Closed ${when(window.until)}`}</span> : null}
+          </li>
+        ))}
+      </ul>
+      {anyOpen ? (
+        <Button to={`/contact?topic=return&order=${order._id}&subject=${subject}`} size="sm" variant="outline" className="mt-4">
+          Request a return
+        </Button>
+      ) : null}
+    </section>
+  )
+}
 
 /** Under each item of a delivered order: write a review, or see where it stands. */
 function ItemReview({ item, review, onOpen }) {
@@ -242,6 +307,7 @@ export default function OrderDetailPage({ guest = false }) {
                     {[item.variantName, `Qty ${item.quantity}`].filter(Boolean).join(' · ')}
                   </p>
                   <p className="text-xs text-muted">SKU {item.sku}</p>
+                  {item.serialNumbers?.length ? <p className="text-xs text-muted">Serial {item.serialNumbers.join(', ')}</p> : null}
                   {order.orderStatus === 'delivered' && !guest ? (
                     <ItemReview item={item} review={myReviews.find(order._id, item.variantId)} onOpen={setReviewing} />
                   ) : null}
@@ -286,8 +352,11 @@ export default function OrderDetailPage({ guest = false }) {
           {order.payment?.transactionId ? (
             <p className="mt-1 break-all text-xs text-muted">Reference {order.payment.transactionId}</p>
           ) : null}
+          <InvoiceLink order={order} guest={guest} />
         </section>
       </div>
+
+      <ReturnsPanel order={order} />
 
       <WhatsAppUpdates order={order} />
 

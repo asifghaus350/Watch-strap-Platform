@@ -32,6 +32,12 @@ export const DEFAULT_SETTINGS = {
   freeShippingThreshold: 199900,
   shippingFee: 9900,
   newArrivalDays: 30,
+  // Selling rules (M11 Part 4), as the API sends them.
+  codLimit: 1500000,
+  vintageHoldMinutes: 15,
+  returnDaysStrap: 7,
+  returnDaysWatch: 7,
+  returnHoursVintage: 48,
   social: { instagram: '', facebook: '', x: '', youtube: '' },
   homepageSections: [
     section('hero', 'The right strap for the watch you already love.', 'Handcrafted watch straps'),

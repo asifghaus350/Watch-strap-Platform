@@ -337,6 +337,7 @@ describe('CouponsPage', () => {
         code: 'DIWALI25',
         description: '',
         discountType: 'percentage',
+        appliesTo: 'straps',
         discountValue: 25,
         maximumDiscount: 50000,
         minimumOrderValue: 249900,

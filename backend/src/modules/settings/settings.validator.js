@@ -81,6 +81,26 @@ const updateSettingsRules = [
   wholeNumber("shippingFee", "Shipping fee", 0, 100000),
   wholeNumber("newArrivalDays", "New arrival days", 1, 365),
 
+  // Selling rules (M11 Part 4). Paise: up to ₹1,00,000 for the COD limit.
+  wholeNumber("codLimit", "Cash on delivery limit", 0, 10000000),
+  wholeNumber("vintageHoldMinutes", "Vintage hold", 5, 60),
+  wholeNumber("returnDaysStrap", "Return days for straps", 0, 30),
+  wholeNumber("returnDaysWatch", "Return days for new watches", 0, 30),
+  wholeNumber("returnHoursVintage", "Return hours for vintage", 0, 168),
+  text("legalName", "Legal name", { max: 120 }),
+  body("gstin")
+    .optional()
+    .isString()
+    .bail()
+    .trim()
+    .toUpperCase()
+    .matches(/^$|^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/)
+    .withMessage("Enter a valid 15-character GSTIN"),
+  text("sellerAddress", "Seller address", { max: 300 }),
+  text("sellerState", "Seller state", { max: 40 }),
+  body(["hsnStrap", "hsnWatch"]).optional().isString().bail().trim().matches(/^\d{4,8}$/).withMessage("HSN codes are 4 to 8 digits"),
+  body(["gstRateStrap", "gstRateWatch"]).optional().isIn([0, 5, 12, 18, 28]).withMessage("GST rate must be 0, 5, 12, 18 or 28").toInt(),
+
   body("social").optional().isObject().withMessage("social must be an object"),
   socialUrl("instagram"),
   socialUrl("facebook"),

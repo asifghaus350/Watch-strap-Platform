@@ -16,6 +16,9 @@ const User = require("../../models/User");
 const { notifyOrder } = require("../notifications/orderUpdates.service");
 const { generateToken } = require("../../utils/jwt");
 const commerce = require("../../config/commerce");
+const holdService = require("./hold.service");
+const { getSettings } = require("../settings/settings.service");
+const { formatRupees } = require("../../utils/money");
 
 /**
  * Prices items for checkout, with a coupon when one is given. The quote
@@ -31,10 +34,22 @@ const priceLines = async (items, customer, couponCode) => {
 
   if (!couponCode) return { priced, coupon: null };
 
-  // The coupon works on what is left after automatic promotions.
+  // The coupon works on what is left after automatic promotions, counting
+  // only the products it is for (straps, watches or both); the promotion
+  // discount is shared over the lines by value.
+  const { subtotal, promotionDiscount } = priced.summary;
+  const buyable = priced.items.filter((line) => !line.issue);
+  const subtotalFor = (appliesTo) => {
+    const eligible = buyable
+      .filter((line) => appliesTo === "both" || (appliesTo === "watches") === (line.kind === "watch"))
+      .reduce((sum, line) => sum + line.lineTotal, 0);
+    const promotionShare = subtotal ? Math.round((promotionDiscount * eligible) / subtotal) : 0;
+    return Math.max(0, eligible - promotionShare);
+  };
   const { coupon, discount, applied } = await couponService.evaluateCoupon(couponCode, {
     ...customer,
-    subtotal: priced.summary.subtotal - priced.summary.promotionDiscount,
+    subtotal: subtotal - promotionDiscount,
+    subtotalFor,
   });
 
   return { priced: withDiscount(priced, { discount, coupon: applied }), coupon };
@@ -69,6 +84,7 @@ const toOrderItem = (line) => ({
   productName: line.product.name,
   productSlug: line.product.slug,
   kind: line.kind || "strap",
+  condition: line.condition ?? null,
   variantName: [line.color?.name, line.size].filter(Boolean).join(" · ") || null,
   sku: line.sku,
   image: line.image,
@@ -97,6 +113,19 @@ const toShippingAddress = (address) => ({
 
 const PROVIDERS = { cod: "cod", mock: "mockpay" };
 
+/**
+ * Cash on delivery up to the store's limit (M11 Part 4: ₹15,000 by
+ * default); above it, or when the limit is 0, the order is paid online.
+ */
+const assertPaymentAllowed = async (paymentMethod, total) => {
+  if (paymentMethod !== "cod") return;
+  const { codLimit } = await getSettings();
+  if (!codLimit) throw new AppError("Cash on delivery is not available right now. Please pay online.", 400);
+  if (total > codLimit) {
+    throw new AppError(`Cash on delivery is available on orders up to ${formatRupees(codLimit)}. Please pay online.`, 400);
+  }
+};
+
 const findReplay = (userId, idempotencyKey) =>
   idempotencyKey ? Order.findOne({ userId, idempotencyKey }) : null;
 
@@ -116,8 +145,12 @@ const assertBuyable = (priced) => {
  * coupon uses, order, payment record and sold counts; `afterCreate` adds
  * the caller's own step (emptying the account cart) to the same unit.
  */
-const createOrder = async ({ userId, guestEmail = null, priced, coupon, address, paymentMethod, notes, whatsappUpdates, idempotencyKey, afterCreate }) => {
+const createOrder = async ({ userId, guestEmail = null, holder = null, priced, coupon, address, paymentMethod, notes, whatsappUpdates, idempotencyKey, afterCreate }) => {
   const { summary } = priced;
+  await assertPaymentAllowed(paymentMethod, summary.total);
+  // A vintage piece someone else is checking out with (M11 Part 4).
+  const variantIds = priced.items.map((line) => line.variantId);
+  await holdService.assertNotHeldByOthers(holder, variantIds);
 
   // Taken outside the transaction on purpose: a checkout that fails leaves a
   // gap in the numbers instead of rolling the counter back, which would hand
@@ -125,7 +158,7 @@ const createOrder = async ({ userId, guestEmail = null, priced, coupon, address,
   // clashing on the counter inside their transactions.
   const orderNumber = await nextOrderNumber();
 
-  return runAtomic(async ({ onRollback }) => {
+  const created = await runAtomic(async ({ onRollback }) => {
     const orderId = new mongoose.Types.ObjectId();
 
     for (const line of priced.items) {
@@ -210,6 +243,10 @@ const createOrder = async ({ userId, guestEmail = null, priced, coupon, address,
 
     return created;
   });
+
+  // The pieces are sold: their holds end.
+  await holdService.endHolds(variantIds);
+  return created;
 };
 
 /**
@@ -233,6 +270,7 @@ const placeOrder = async (userId, { addressId, paymentMethod, couponCode, notes,
   try {
     const order = await createOrder({
       userId,
+      holder: holdService.holderFor({ userId }),
       priced,
       coupon,
       address,
@@ -278,7 +316,7 @@ const guestTokenFor = async (order) =>
  *
  * @returns {{ order, created: boolean, guestToken: string }}
  */
-const placeGuestOrder = async ({ items, email, paymentMethod, couponCode, notes, whatsappUpdates, ...address }, idempotencyKey) => {
+const placeGuestOrder = async ({ items, email, paymentMethod, couponCode, notes, whatsappUpdates, holdKey, ...address }, idempotencyKey) => {
   const guestEmail = email.trim().toLowerCase();
 
   if (idempotencyKey) {
@@ -294,6 +332,7 @@ const placeGuestOrder = async ({ items, email, paymentMethod, couponCode, notes,
     const order = await createOrder({
       userId: guest._id,
       guestEmail,
+      holder: holdService.holderFor({ holdKey }),
       priced,
       coupon,
       address: { ...address, country: "India" },

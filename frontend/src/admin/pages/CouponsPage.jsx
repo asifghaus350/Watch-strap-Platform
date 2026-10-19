@@ -14,6 +14,7 @@ import { ConfirmDialog, Modal } from '../components/Modal'
 import PageHeader from '../components/PageHeader'
 import { inputToPaise, paiseToInput } from '../format'
 import { useListParams } from '../hooks/useListParams'
+import { APPLIES_TO } from '../../utils/watches'
 
 const CODE = /^[A-Z0-9_-]{3,30}$/
 
@@ -44,6 +45,7 @@ const toForm = (coupon) => ({
   code: coupon?.code ?? '',
   description: coupon?.description ?? '',
   discountType: coupon?.discountType ?? 'percentage',
+  appliesTo: coupon?.appliesTo ?? 'straps',
   discountValue:
     coupon?.discountType === 'fixed' ? paiseToInput(coupon.discountValue) : coupon ? String(coupon.discountValue) : '',
   maximumDiscount: paiseToInput(coupon?.maximumDiscount),
@@ -86,6 +88,7 @@ const toPayload = (values) => ({
   code: values.code,
   description: values.description.trim(),
   discountType: values.discountType,
+  appliesTo: values.appliesTo,
   discountValue: values.discountType === 'percentage' ? Number(values.discountValue) : inputToPaise(values.discountValue),
   maximumDiscount: values.discountType === 'percentage' ? inputToPaise(values.maximumDiscount) : null,
   minimumOrderValue: inputToPaise(values.minimumOrderValue) ?? 0,
@@ -157,6 +160,14 @@ function CouponForm({ coupon, onSaved, onCancel }) {
           <TextField id="maximumDiscount" label="Most it can take off (₹, optional)" inputMode="decimal" placeholder="300" {...text('maximumDiscount')} />
         ) : null}
         <TextField id="minimumOrderValue" label="Minimum order (₹, optional)" inputMode="decimal" placeholder="1499" {...text('minimumOrderValue')} />
+        <SelectField
+          id="appliesTo"
+          label="Works on"
+          hint="Its discount and minimum count only these products"
+          options={APPLIES_TO}
+          value={values.appliesTo}
+          onChange={(event) => set('appliesTo', event.target.value)}
+        />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">

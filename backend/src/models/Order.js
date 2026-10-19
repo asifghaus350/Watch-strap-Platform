@@ -14,6 +14,10 @@ const orderItemSchema = new mongoose.Schema(
     productSlug: { type: String },
     // Watch Reborn (M11): a strap or a watch (older orders: strap).
     kind: { type: String, enum: ["strap", "watch"], default: "strap" },
+    // Watches: new or vintage (for the return window), and one serial number
+    // per unit, entered by staff before the order ships (M11 Part 4).
+    condition: { type: String, enum: ["new", "vintage", null], default: null },
+    serialNumbers: { type: [{ type: String, trim: true, maxlength: 40 }], default: undefined },
     // e.g. "Tan · 20mm"
     variantName: { type: String },
     sku: { type: String, required: true },

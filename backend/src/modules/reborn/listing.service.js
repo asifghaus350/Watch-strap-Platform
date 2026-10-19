@@ -13,6 +13,7 @@ const { BEST_SELLER_MIN_SOLD } = require("../catalog/productSearch.service");
 const { liveTiles } = require("./promoTile.service");
 const { strapsForWatch } = require("../compatibility/finder.service");
 const { searchProducts } = require("../catalog/productSearch.service");
+const { liveHolds } = require("../orders/hold.service");
 
 /**
  * Watch Reborn storefront (M11 Part 2): listings with filters and counts,
@@ -181,10 +182,17 @@ const loadCatalogue = async () => {
     .filter((variant) => variant.stock === 0)
     .map((variant) => variant._id);
 
-  const [soldAt, units, newArrivalDays] = await Promise.all([
+  const vintageOnSale = products
+    .filter((product) => product.condition === "vintage")
+    .flatMap((product) => variantsOf.get(String(product._id)) || [])
+    .filter((variant) => variant.stock > 0)
+    .map((variant) => variant._id);
+
+  const [soldAt, units, newArrivalDays, held] = await Promise.all([
     soldDates(vintageSoldOut),
     recentUnits(products.map((product) => product._id)),
     getNewArrivalDays(),
+    liveHolds(vintageOnSale),
   ]);
 
   const now = Date.now();
@@ -209,6 +217,8 @@ const loadCatalogue = async () => {
       variants: own,
       stock,
       sold,
+      // Someone is checking out with this vintage piece (M11 Part 4).
+      reserved: product.condition === "vintage" && own.some((variant) => held.has(String(variant._id))),
       isNew: Boolean(product.isNewArrival) || product.createdAt.getTime() >= newSince,
       isBestSeller: Boolean(product.bestSellerOverride) || (product.soldCount || 0) >= BEST_SELLER_MIN_SOLD,
       recentUnits: units.get(String(product._id)) || 0,
@@ -221,6 +231,7 @@ const loadCatalogue = async () => {
 /** One badge at most, and only true ones: sold, stock, sales, newness. */
 const badgeOf = (entry) => {
   if (entry.sold) return { type: "sold", label: "Sold" };
+  if (entry.reserved) return { type: "reserved", label: "Reserved" };
   if (entry.stock === 0) return { type: "out", label: "Out of stock" };
   if (entry.condition === "new" && entry.stock <= FEW_LEFT) return { type: "few", label: `Only ${entry.stock} left` };
   if (entry.isBestSeller) return { type: "best", label: "Best seller" };
@@ -254,6 +265,7 @@ const cardOf = (entry, matching = entry.variants, { pickDial = false } = {}) => 
     dialColours: [...new Set(entry.variants.map((variant) => variant.dialColour).filter(Boolean))],
     inStock: entry.stock > 0,
     sold: Boolean(entry.sold),
+    reserved: Boolean(entry.reserved),
     ratingAvg: entry.ratingAvg || 0,
     ratingCount: entry.ratingCount || 0,
     badge: badgeOf(entry),
@@ -506,6 +518,7 @@ const getWatchBySlug = async (slug) => {
     recentUnits([product._id]),
   ]);
   const weekUnits = units.get(String(product._id)) || 0;
+  const reserved = product.condition === "vintage" && stock > 0 && (await liveHolds(variants.map((variant) => variant._id))).size > 0;
 
   return {
     _id: product._id,
@@ -525,6 +538,7 @@ const getWatchBySlug = async (slug) => {
     sold: Boolean(soldAt),
     soldAt,
     boughtThisWeek: weekUnits >= TRENDING_MIN_UNITS ? weekUnits : null,
+    reserved,
     straps,
     recommended: recommendationsFor(self, entries),
     alsoBought,

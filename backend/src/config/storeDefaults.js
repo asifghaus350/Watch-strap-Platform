@@ -33,6 +33,27 @@ const storeDefaults = Object.freeze({
   // A product counts as a new arrival for this many days after it is added.
   newArrivalDays: 30,
 
+  // Selling rules (M11 Part 4).
+  // Orders above this total must be paid online: ₹15,000. 0 turns cash on delivery off.
+  codLimit: 1500000,
+  // A vintage piece stays reserved for the shopper at checkout this long.
+  vintageHoldMinutes: 15,
+  // Return windows, counted from delivery.
+  returnDaysStrap: 7,
+  returnDaysWatch: 7,
+  returnHoursVintage: 48,
+
+  // GST invoice. Confirm the GSTIN, HSN codes and rates with a CA before launch.
+  legalName: "Watch Strap Co.",
+  gstin: "",
+  sellerAddress: "",
+  // Same state as the delivery address: CGST + SGST; otherwise IGST.
+  sellerState: "Karnataka",
+  hsnStrap: "9113",
+  hsnWatch: "9102",
+  gstRateStrap: 18,
+  gstRateWatch: 18,
+
   social: { instagram: "", facebook: "", x: "", youtube: "" },
 
   homepageSections: [

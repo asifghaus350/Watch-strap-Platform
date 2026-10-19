@@ -230,5 +230,5 @@ Full sweep of Watch Reborn and the strap shop (nothing broke), e2e journeys (fin
 - [x] Part 1: Data and admin (2026-10-19). Notes for later parts: `PromoTile`, `Reservation` and `Invoice` come with Parts 2 and 4; a sold vintage piece (stock 0, threshold 0) still shows in the low-stock lists, to exclude in Part 4.
 - [x] Part 2: Watch Reborn listings (2026-10-19). Filters and counts are worked out in memory (see DATABASE.md); the watch page links (`/reborn/watch/:slug`) open in Part 3. Brand pages show new and vintage together with a Type filter.
 - [x] Part 3: Watch page (2026-10-19). Delivery dates come from rules (`delivery.service.js`) until a courier serviceability API is connected. Strap promotions still apply to watches until Part 4.
-- [ ] Part 4: Selling rules
+- [x] Part 4: Selling rules (2026-10-19). Invoices are issued on first download once confirmed; vintage uses the watch HSN and rate (ask the CA whether the margin scheme for second-hand goods applies). Razorpay live (D42) is still needed for real online payment above the COD limit.
 - [ ] Part 5: QA and docs

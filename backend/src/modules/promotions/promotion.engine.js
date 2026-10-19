@@ -21,8 +21,18 @@ const { formatRupees } = require("../../utils/money");
 
 const ids = (list = []) => list.map(String);
 
-/** Does this cart line count for the offer? Empty scope: everything. */
+/**
+ * Is this offer for this kind of product (M11)? Offers are for straps
+ * unless they say watches or both; sets are straps.
+ */
+const forKind = (offer, kind = "strap") => {
+  const appliesTo = offer.appliesTo || "straps";
+  return appliesTo === "both" || (appliesTo === "watches") === (kind === "watch");
+};
+
+/** Does this cart line count for the offer? Empty scope: everything of its kind. */
 const inScope = (promotion, line) => {
+  if (!forKind(promotion, line.kind)) return false;
   const { categoryIds = [], collectionIds = [], productIds = [] } = promotion.scope || {};
   if (!categoryIds.length && !collectionIds.length && !productIds.length) return true;
   return (
@@ -189,4 +199,4 @@ const evaluate = ({ lines, promotions, context, giftAvailable = () => true }) =>
   return result;
 };
 
-module.exports = { evaluate, inScope };
+module.exports = { evaluate, inScope, forKind };

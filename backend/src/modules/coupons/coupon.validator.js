@@ -59,6 +59,7 @@ const couponRules = (partial) => [
       return true;
     }),
 
+  body("appliesTo").optional().isIn(["straps", "watches", "both"]).withMessage("appliesTo must be straps, watches or both"),
   paiseRule("minimumOrderValue", "minimumOrderValue"),
   paiseRule("maximumDiscount", "maximumDiscount"),
   limitRule("usageLimit", "usageLimit"),

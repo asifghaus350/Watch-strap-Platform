@@ -129,3 +129,10 @@ export const genderLabel = (gender) => ({ men: "Men's watch", women: "Women's wa
 /** "Mon 19 Oct" from "2026-10-19" (the date itself, whatever the viewer's time zone). */
 export const shortDay = (day) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', '')
+
+/** What an offer or coupon is for (M11 Part 4). Old ones without it are for straps. */
+export const APPLIES_TO = [
+  { value: 'straps', label: 'Straps only' },
+  { value: 'watches', label: 'Watches only' },
+  { value: 'both', label: 'Straps and watches' },
+]
