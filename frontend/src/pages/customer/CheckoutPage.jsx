@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -19,13 +19,15 @@ import { newCheckoutKey } from '../../utils/orders'
 import { rememberGuestOrder } from '../../utils/guestOrders'
 import { normalizePhone } from '../../utils/validators'
 import { thumbnail } from '../../utils/images'
+import { holdKey } from '../../utils/holdKey'
+import { DEFAULT_SETTINGS } from '../../config/site'
 
 const PAYMENT_OPTIONS = [
   {
     value: 'cod',
     icon: 'cash',
     title: 'Cash on delivery',
-    text: 'Pay the courier in cash or by UPI when your strap arrives.',
+    text: 'Pay the courier in cash or by UPI when your order arrives.',
   },
   {
     value: 'mock',
@@ -50,11 +52,11 @@ function Section({ step, title, children, action }) {
   )
 }
 
-function RadioCard({ name, value, checked, onChange, children }) {
+function RadioCard({ name, value, checked, onChange, disabled = false, children }) {
   return (
     <label
-      className={`flex cursor-pointer gap-3 rounded-lg border p-4 transition ${
-        checked ? 'border-ink bg-paper ring-1 ring-ink' : 'border-line hover:border-ink/40'
+      className={`flex gap-3 rounded-lg border p-4 transition ${
+        disabled ? 'cursor-not-allowed border-line opacity-70' : checked ? 'cursor-pointer border-ink bg-paper ring-1 ring-ink' : 'cursor-pointer border-line hover:border-ink/40'
       }`}
     >
       <input
@@ -63,6 +65,7 @@ function RadioCard({ name, value, checked, onChange, children }) {
         value={value}
         checked={checked}
         onChange={onChange}
+        disabled={disabled}
         className="mt-1 size-4 shrink-0 accent-ink"
       />
       <span className="min-w-0 flex-1">{children}</span>
@@ -161,25 +164,33 @@ function GuestDetailsStep({ email, onEmailChange, emailError, formHandle, onPhon
   )
 }
 
-function PaymentStep({ method, onChange, notes, onNotesChange, children }) {
+/**
+ * Cash on delivery stops above the store's limit (M11 Part 4: ₹15,000);
+ * the option stays on screen, switched off, saying why.
+ */
+function PaymentStep({ method, onChange, notes, onNotesChange, codBlocked, children }) {
   return (
     <Section step={2} title="Payment">
       <div className="space-y-3">
-        {PAYMENT_OPTIONS.map((option) => (
-          <RadioCard
-            key={option.value}
-            name="paymentMethod"
-            value={option.value}
-            checked={method === option.value}
-            onChange={() => onChange(option.value)}
-          >
-            <span className="flex items-center gap-2 font-medium">
-              <Icon name={option.icon} className="size-5 text-cognac" />
-              {option.title}
-            </span>
-            <span className="mt-1 block text-sm text-ink-soft">{option.text}</span>
-          </RadioCard>
-        ))}
+        {PAYMENT_OPTIONS.map((option) => {
+          const off = option.value === 'cod' && Boolean(codBlocked)
+          return (
+            <RadioCard
+              key={option.value}
+              name="paymentMethod"
+              value={option.value}
+              checked={method === option.value}
+              disabled={off}
+              onChange={() => onChange(option.value)}
+            >
+              <span className="flex items-center gap-2 font-medium">
+                <Icon name={option.icon} className="size-5 text-cognac" />
+                {option.title}
+              </span>
+              <span className="mt-1 block text-sm text-ink-soft">{off ? codBlocked : option.text}</span>
+            </RadioCard>
+          )
+        })}
       </div>
 
       <label htmlFor="notes" className="mt-6 block text-sm font-medium">
@@ -353,7 +364,7 @@ export default function CheckoutPage() {
     addresses.items.find((address) => address._id === chosenAddressId)?._id ??
     (addresses.items.find((address) => address.isDefault) || addresses.items[0])?._id ??
     null
-  const [paymentMethod, setPaymentMethod] = useState('cod')
+  const [chosenPayment, setPaymentMethod] = useState('cod')
   const [notes, setNotes] = useState('')
   // WhatsApp updates: the customer's last choice until they tick or untick the box.
   const settings = useSettings()
@@ -397,6 +408,35 @@ export default function CheckoutPage() {
   // The coupon that is actually applied to the prices shown.
   const appliedCoupon = quote.data?.summary.coupon || null
 
+  // Cash on delivery up to the store's limit (M11 Part 4); above it, online only.
+  const total = quote.data?.summary.total ?? 0
+  const codLimit = settings.codLimit ?? DEFAULT_SETTINGS.codLimit
+  const codBlocked = !codLimit
+    ? 'Not available right now. Please pay online.'
+    : total > codLimit
+      ? `Available on orders up to ${formatPrice(codLimit)}. Please pay online for this order.`
+      : null
+  const paymentMethod = codBlocked && chosenPayment === 'cod' ? 'mock' : chosenPayment
+
+  // Vintage pieces are held for this shopper while they check out (M11 Part 4).
+  const vintageIds = (quote.data?.items || []).filter((line) => line.condition === 'vintage').map((line) => line.variantId).join(',')
+  const guestHoldKey = isAuthenticated ? undefined : holdKey()
+  const hold = useQuery({
+    queryKey: ['checkoutHold', vintageIds, guestHoldKey ?? 'account'],
+    queryFn: () =>
+      orderApi.hold({ items: vintageIds.split(',').map((variantId) => ({ variantId })), ...(guestHoldKey ? { holdKey: guestHoldKey } : {}) }).then((envelope) => envelope.data),
+    enabled: Boolean(vintageIds),
+    staleTime: 0,
+    retry: false,
+  })
+  useEffect(() => {
+    if (!vintageIds) return undefined
+    // Leaving checkout lets the piece go for others.
+    return () => {
+      orderApi.releaseHold(guestHoldKey).catch(() => {})
+    }
+  }, [vintageIds, guestHoldKey])
+
   const applyCoupon = async (code) => {
     const { data } = await fetchQuote(code)
     queryClient.setQueryData(quoteKey(data.summary.coupon.code), data)
@@ -425,6 +465,7 @@ export default function CheckoutPage() {
           couponCode: appliedCoupon?.code,
           notes: notes.trim() || undefined,
           whatsappUpdates: offerWhatsApp ? whatsapp : undefined,
+          holdKey: holdKey(),
         },
         checkoutKey.current
       )
@@ -554,7 +595,7 @@ export default function CheckoutPage() {
             ) : (
               <AddressStep addresses={addresses} selectedId={addressId} onSelect={setAddressId} formHandle={addressForm} />
             )}
-            <PaymentStep method={paymentMethod} onChange={setPaymentMethod} notes={notes} onNotesChange={setNotes}>
+            <PaymentStep method={paymentMethod} onChange={setPaymentMethod} notes={notes} onNotesChange={setNotes} codBlocked={codBlocked}>
               {offerWhatsApp ? (
                 <WhatsAppOptIn
                   checked={whatsapp}
@@ -577,6 +618,21 @@ export default function CheckoutPage() {
                 <Link to="/cart" className="font-medium underline underline-offset-2">
                   Review your cart
                 </Link>
+              </p>
+            ) : null}
+            {hold.data?.holds.length ? (
+              <p className="mt-5 flex gap-2 rounded-lg bg-forest-soft/60 px-3 py-2.5 text-sm text-forest">
+                <Icon name="clock" className="mt-0.5 size-4 shrink-0" />
+                <span>
+                  {hold.data.holds.map((item) => item.productName).join(', ')} {hold.data.holds.length === 1 ? 'is' : 'are'} held for you for {hold.data.minutes} minutes while you
+                  check out.
+                </span>
+              </p>
+            ) : null}
+            {hold.data?.reserved.length ? (
+              <p role="alert" className="mt-5 rounded-lg bg-sale/10 px-3 py-2.5 text-sm text-sale">
+                {hold.data.reserved.map((item) => item.productName).join(', ')}: another shopper is checking out with this one-of-a-kind piece. It comes back if they do not buy it within a few
+                minutes.
               </p>
             ) : null}
             {placeError ? (

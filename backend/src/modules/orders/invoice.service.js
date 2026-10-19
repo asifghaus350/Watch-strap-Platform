@@ -1,0 +1,255 @@
+const PDFDocument = require("pdfkit");
+
+const Invoice = require("../../models/Invoice");
+const Counter = require("../../models/Counter");
+const AppError = require("../../errors/AppError");
+const { getSettings } = require("../settings/settings.service");
+
+/**
+ * GST tax invoices (M11 Part 4). Prices include GST, so each line's tax is
+ * worked back from what was paid: taxable = paid × 100 / (100 + rate).
+ * Order discounts (offers and the coupon) are shared over the lines in
+ * proportion to their value; delivery is its own line (SAC 996812, 18%).
+ */
+
+const SHIPPING_SAC = "996812";
+const SHIPPING_RATE = 18;
+const INVOICE_PREFIX = "WSC";
+// An invoice is issued once the order is confirmed (or paid online).
+const ISSUABLE = ["confirmed", "processing", "shipped", "delivered", "returned"];
+
+/** "26-27" for any date from 1 April 2026 to 31 March 2027, in India time. */
+const financialYear = (date = new Date()) => {
+  const india = new Date(date.getTime() + 5.5 * 60 * 60 * 1000);
+  const year = india.getUTCFullYear();
+  const start = india.getUTCMonth() >= 3 ? year : year - 1;
+  return `${String(start).slice(2)}-${String(start + 1).slice(2)}`;
+};
+
+// No lastUsedAt: invoice counters must never expire (daily order counters do).
+const nextInvoiceNumber = async (date = new Date()) => {
+  const fy = financialYear(date);
+  const bump = () => Counter.findOneAndUpdate({ _id: `invoice-${fy}` }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: "after" }).lean();
+  let counter;
+  try {
+    counter = await bump();
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    counter = await bump();
+  }
+  return `${INVOICE_PREFIX}/${fy}/${String(counter.seq).padStart(5, "0")}`;
+};
+
+/** Shares `amount` over `weights` in proportion, in whole paise, adding up exactly. */
+const share = (amount, weights) => {
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  if (!amount || !total) return weights.map(() => 0);
+  let left = amount;
+  return weights.map((weight, index) => {
+    if (index === weights.length - 1) return left;
+    const part = Math.round((amount * weight) / total);
+    left -= part;
+    return part;
+  });
+};
+
+/** One line's tax, worked back from the GST-inclusive amount. */
+const taxLine = (gross, rate, intraState) => {
+  const taxable = Math.round((gross * 100) / (100 + rate));
+  const tax = gross - taxable;
+  if (!intraState) return { taxable, cgst: 0, sgst: 0, igst: tax };
+  const cgst = Math.floor(tax / 2);
+  return { taxable, cgst, sgst: tax - cgst, igst: 0 };
+};
+
+const sameState = (a, b) => Boolean(a && b) && a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The invoice's content for an order and the current settings. */
+const buildInvoice = (order, settings) => {
+  const address = order.shippingAddress || {};
+  const intraState = sameState(settings.sellerState, address.state);
+  const sold = order.items.filter((item) => !item.isGift && item.lineTotal > 0);
+  const discounts = share((order.promotionDiscount || 0) + (order.discount || 0), sold.map((item) => item.lineTotal));
+
+  const lines = sold.map((item, index) => {
+    const watch = item.kind === "watch";
+    const rate = watch ? settings.gstRateWatch : settings.gstRateStrap;
+    const gross = item.lineTotal - discounts[index];
+    return {
+      description: [item.productName, item.variantName].filter(Boolean).join(" · "),
+      sku: item.sku,
+      hsn: watch ? settings.hsnWatch : settings.hsnStrap,
+      quantity: item.quantity,
+      serialNumbers: item.serialNumbers || [],
+      rate,
+      gross,
+      ...taxLine(gross, rate, intraState),
+    };
+  });
+  // A free gift is listed at ₹0 so the parcel matches the invoice.
+  for (const item of order.items.filter((entry) => entry.isGift || entry.lineTotal === 0)) {
+    lines.push({ description: `${item.productName} (free gift)`, sku: item.sku, hsn: item.kind === "watch" ? settings.hsnWatch : settings.hsnStrap, quantity: item.quantity, serialNumbers: [], rate: 0, gross: 0, taxable: 0, cgst: 0, sgst: 0, igst: 0 });
+  }
+  if (order.shippingFee > 0) {
+    lines.push({ description: "Delivery", sku: "", hsn: SHIPPING_SAC, quantity: 1, serialNumbers: [], rate: SHIPPING_RATE, gross: order.shippingFee, ...taxLine(order.shippingFee, SHIPPING_RATE, intraState) });
+  }
+
+  const sum = (key) => lines.reduce((total, line) => total + line[key], 0);
+  return {
+    seller: { legalName: settings.legalName || settings.storeName, gstin: settings.gstin, address: settings.sellerAddress, state: settings.sellerState },
+    buyer: {
+      name: address.fullName,
+      phone: address.phone,
+      address: [address.addressLine1, address.addressLine2, `${address.city}, ${address.state} ${address.postalCode}`].filter(Boolean).join(", "),
+      state: address.state,
+    },
+    intraState,
+    lines,
+    totals: { taxable: sum("taxable"), cgst: sum("cgst"), sgst: sum("sgst"), igst: sum("igst"), total: sum("gross") },
+  };
+};
+
+/** The order's invoice, issued the first time it is asked for. */
+const invoiceFor = async (order) => {
+  const existing = await Invoice.findOne({ orderId: order._id }).lean();
+  if (existing) return existing;
+  if (order.orderStatus === "cancelled") throw new AppError("A cancelled order has no invoice", 400);
+  if (!ISSUABLE.includes(order.orderStatus) && order.paymentStatus !== "paid") {
+    throw new AppError("The invoice is ready once your order is confirmed", 400);
+  }
+
+  const content = buildInvoice(order, await getSettings());
+  if (content.totals.total !== order.total) throw new AppError("The invoice does not add up to the order total", 500);
+  try {
+    return (await Invoice.create({ orderId: order._id, orderNumber: order.orderNumber, number: await nextInvoiceNumber(), issuedAt: new Date(), ...content })).toObject();
+  } catch (error) {
+    // Two requests at once: the other one issued it.
+    if (error.code === 11000 && error.keyPattern?.orderId) return Invoice.findOne({ orderId: order._id }).lean();
+    throw error;
+  }
+};
+
+const money = (paise) => `Rs. ${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const indiaDay = (date) => new Date(date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+
+/** The invoice as an A4 PDF (a Buffer). Standard fonts: amounts read "Rs." */
+const renderInvoicePdf = (invoice) =>
+  new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: "A4", margin: 40, info: { Title: `Invoice ${invoice.number}`, Author: invoice.seller.legalName } });
+    const chunks = [];
+    doc.on("data", (chunk) => chunks.push(chunk));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+
+    const left = 40;
+    const width = doc.page.width - 80;
+    const ink = "#1f1b16";
+    const muted = "#6e665b";
+
+    // Seller and title
+    doc.fillColor(ink).font("Helvetica-Bold").fontSize(16).text(invoice.seller.legalName, left, 40);
+    doc.font("Helvetica").fontSize(9).fillColor(muted);
+    if (invoice.seller.address) doc.text(invoice.seller.address, { width: 300 });
+    doc.text(invoice.seller.gstin ? `GSTIN ${invoice.seller.gstin}` : "GSTIN: not registered", { width: 300 });
+    if (invoice.seller.state) doc.text(`State: ${invoice.seller.state}`);
+
+    doc.font("Helvetica-Bold").fontSize(14).fillColor(ink).text("TAX INVOICE", left, 40, { width, align: "right" });
+    doc.font("Helvetica").fontSize(9).fillColor(ink);
+    doc.text(`Invoice ${invoice.number}`, left, 60, { width, align: "right" });
+    doc.text(`Date ${indiaDay(invoice.issuedAt)}`, { width, align: "right" });
+    doc.text(`Order ${invoice.orderNumber}`, { width, align: "right" });
+    doc.text(`Place of supply: ${invoice.buyer.state || "—"}`, { width, align: "right" });
+
+    // Buyer
+    let y = 130;
+    doc.moveTo(left, y).lineTo(left + width, y).strokeColor("#d9d1c4").stroke();
+    y += 10;
+    doc.font("Helvetica-Bold").fontSize(9).fillColor(muted).text("BILL AND SHIP TO", left, y);
+    doc.font("Helvetica").fontSize(10).fillColor(ink).text(invoice.buyer.name || "", left, y + 13);
+    doc.fontSize(9).text(invoice.buyer.address || "", left, doc.y, { width: 320 });
+    if (invoice.buyer.phone) doc.text(`Phone ${invoice.buyer.phone}`);
+
+    // Lines
+    const tax = invoice.intraState ? ["CGST", "SGST"] : ["IGST"];
+    // Widths add up to the page's 515 points.
+    const columns = [
+      ["Item", invoice.intraState ? 165 : 190],
+      ["HSN", 40],
+      ["Qty", 28],
+      ["Taxable", invoice.intraState ? 72 : 75],
+      ["GST", 32],
+      ...tax.map((label) => [label, invoice.intraState ? 58 : 75]),
+      ["Amount", invoice.intraState ? 62 : 75],
+    ];
+    y = Math.max(doc.y, 200) + 18;
+    const header = () => {
+      doc.rect(left, y, width, 20).fill("#f1ece3");
+      let x = left + 6;
+      doc.font("Helvetica-Bold").fontSize(8).fillColor(ink);
+      for (const [label, w] of columns) {
+        doc.text(label, x, y + 6, { width: w - 6, align: label === "Item" ? "left" : "right" });
+        x += w;
+      }
+      y += 26;
+    };
+    header();
+
+    doc.font("Helvetica").fontSize(8.5);
+    invoice.lines.forEach((line, index) => {
+      const description = [line.description, line.sku ? `SKU ${line.sku}` : null, line.serialNumbers?.length ? `Serial ${line.serialNumbers.join(", ")}` : null]
+        .filter(Boolean)
+        .join("\n");
+      const height = Math.max(doc.heightOfString(description, { width: columns[0][1] - 6 }), 10) + 8;
+      if (y + height > doc.page.height - 140) {
+        doc.addPage();
+        y = 40;
+        header();
+        doc.font("Helvetica").fontSize(8.5);
+      }
+      const cells = [
+        description,
+        line.hsn,
+        String(line.quantity),
+        money(line.taxable),
+        `${line.rate}%`,
+        ...(invoice.intraState ? [money(line.cgst), money(line.sgst)] : [money(line.igst)]),
+        money(line.gross),
+      ];
+      let x = left + 6;
+      cells.forEach((cell, column) => {
+        doc.fillColor(column === 0 ? ink : ink).text(cell, x, y, { width: columns[column][1] - 6, align: column === 0 ? "left" : "right" });
+        x += columns[column][1];
+      });
+      y += height;
+      if (index < invoice.lines.length - 1) doc.moveTo(left, y - 4).lineTo(left + width, y - 4).strokeColor("#eee7dc").stroke();
+    });
+
+    // Totals
+    y += 6;
+    doc.moveTo(left, y).lineTo(left + width, y).strokeColor("#d9d1c4").stroke();
+    y += 10;
+    const totals = [
+      ["Taxable value", invoice.totals.taxable],
+      ...(invoice.intraState ? [["CGST", invoice.totals.cgst], ["SGST", invoice.totals.sgst]] : [["IGST", invoice.totals.igst]]),
+    ];
+    doc.font("Helvetica").fontSize(9).fillColor(ink);
+    for (const [label, amount] of totals) {
+      doc.text(label, left + width - 220, y, { width: 120 });
+      doc.text(money(amount), left + width - 100, y, { width: 100, align: "right" });
+      y += 14;
+    }
+    doc.font("Helvetica-Bold").fontSize(11).text("Total (GST included)", left + width - 220, y + 4, { width: 140 });
+    doc.text(money(invoice.totals.total), left + width - 100, y + 4, { width: 100, align: "right" });
+
+    // Notes
+    doc.font("Helvetica").fontSize(8).fillColor(muted);
+    const notes = ["Prices include GST. This is a computer-generated invoice and needs no signature."];
+    if (invoice.lines.some((line) => line.serialNumbers?.length)) {
+      notes.push("Keep this invoice: it is the proof of purchase for the watch warranty, with the serial number above.");
+    }
+    doc.text(notes.join("\n"), left, doc.page.height - 90, { width });
+
+    doc.end();
+  });
+
+module.exports = { buildInvoice, invoiceFor, renderInvoicePdf, financialYear, nextInvoiceNumber, taxLine, share, ISSUABLE };

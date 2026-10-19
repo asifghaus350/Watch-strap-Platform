@@ -7,7 +7,12 @@ const supportService = require("../support/support.service");
 const { COUNTED_ORDERS, averageOrder } = require("./salesFilter");
 const { TIME_ZONE, istDateString, istDayStart, addDays, daysBetween } = require("../../utils/indiaTime");
 
-const LOW_STOCK = { $expr: { $lte: ["$stock", "$lowStockThreshold"] }, isActive: true };
+// A vintage watch (one piece, alert at 0) that sold is not "low" (M11).
+const LOW_STOCK = {
+  $expr: { $lte: ["$stock", "$lowStockThreshold"] },
+  isActive: true,
+  $or: [{ productKind: { $ne: "watch" } }, { lowStockThreshold: { $gt: 0 } }],
+};
 
 /** Orders and revenue (paise) of counted orders placed in [from, to). */
 const salesBetween = async (from, to) => {

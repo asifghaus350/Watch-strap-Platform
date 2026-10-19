@@ -9,6 +9,12 @@ export const site = {
     { title: 'Fast delivery', text: 'Dispatched in 1–2 business days, tracked to your door.' },
     { title: 'Checked fit', text: 'Find My Strap only shows straps made for your watch.' },
   ],
+  // Watch Reborn's promises (M11), shown above the footer on watch pages.
+  watchTrustBlocks: [
+    { title: 'Authorised dealer', text: 'Every new watch carries the official brand warranty and a GST invoice.' },
+    { title: 'Honest vintage', text: 'Each piece checked by our watchmaker, graded, every flaw photographed.' },
+    { title: 'Straps that fit', text: 'Every watch page shows the straps made for its lug width.' },
+  ],
 }
 
 const section = (type, title, eyebrow, extra = {}) => ({ type, title, eyebrow, isVisible: true, ...extra })
@@ -32,6 +38,12 @@ export const DEFAULT_SETTINGS = {
   freeShippingThreshold: 199900,
   shippingFee: 9900,
   newArrivalDays: 30,
+  // Selling rules (M11 Part 4), as the API sends them.
+  codLimit: 1500000,
+  vintageHoldMinutes: 15,
+  returnDaysStrap: 7,
+  returnDaysWatch: 7,
+  returnHoursVintage: 48,
   social: { instagram: '', facebook: '', x: '', youtube: '' },
   homepageSections: [
     section('hero', 'The right strap for the watch you already love.', 'Handcrafted watch straps'),

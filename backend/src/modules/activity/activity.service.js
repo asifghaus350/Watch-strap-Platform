@@ -39,7 +39,7 @@ const RESOURCES = {
   "/api/pages": { type: "page", noun: "page" },
   "/api/blog": { type: "blogPost", noun: "blog post" },
   "/api/faqs": { type: "faq", noun: "question" },
-  "/api/orders": { type: "order", noun: "order", routes: ["/:id/status", "/:id/cancel", "/:id/shipment", "/:id/shipment/book"] },
+  "/api/orders": { type: "order", noun: "order", routes: ["/:id/status", "/:id/cancel", "/:id/shipment", "/:id/shipment/book", "/:id/serials"] },
   "/api/inventory": { type: "inventory", noun: "stock" },
   "/api/reviews": { type: "review", noun: "review", routes: ["/:id/status"] },
   "/api/gallery": { type: "galleryPhoto", noun: "gallery photo", routes: ["/:id/status"] },
@@ -157,6 +157,9 @@ const describe = async (seen) => {
   } else if (seen.routePath === "/:id/cancel") {
     action = "order.cancel";
     summary = `Cancelled order ${label}`;
+  } else if (seen.routePath === "/:id/serials") {
+    action = "order.serials";
+    summary = `Saved the watch serial numbers of order ${label}`;
   } else if (seen.routePath === "/:id/shipment" || seen.routePath === "/:id/shipment/book") {
     const parcel = seen.data?.shipment;
     action = seen.routePath === "/:id/shipment/book" ? "order.book_courier" : "order.shipment";

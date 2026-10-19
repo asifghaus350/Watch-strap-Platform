@@ -4,7 +4,10 @@ const { body, header, param, query } = require("express-validator");
 const checkoutService = require("./checkout.service");
 const orderService = require("./order.service");
 const validate = require("../../middleware/validate");
-const { allow, authenticate } = require("../../middleware/auth");
+const { allow, authenticate, optionalAuth } = require("../../middleware/auth");
+const holdService = require("./hold.service");
+const Cart = require("../../models/Cart");
+const AppError = require("../../errors/AppError");
 const { sendSuccess } = require("../../utils/response");
 const { idParam } = require("../../utils/validators");
 const { ORDER_STATUSES, PAYMENT_STATUSES, PAYMENT_METHODS, ORDER_UPDATE_EVENTS, NOTIFICATION_CHANNELS } = require("../../constants/enums");
@@ -64,8 +67,17 @@ const guestItems = [
   ...guestItemsRules,
 ];
 const guestQuoteRules = [...guestItems, ...quoteRules, emailRule(true)];
+// A guest browser's random key for vintage holds (M11 Part 4).
+const holdKeyRule = body("holdKey")
+  .optional({ values: "falsy" })
+  .isString()
+  .bail()
+  .matches(/^[A-Za-z0-9-]{8,64}$/)
+  .withMessage("Invalid hold key");
+
 const guestOrderRules = [
   idempotencyRule,
+  holdKeyRule,
   ...guestItems,
   emailRule(false),
   ...addressRules(false).slice(0, -2), // without country and isDefault
@@ -159,6 +171,33 @@ router.post("/guest", orderLookupLimiter, validate(guestOrderRules), async (req,
     message: created ? `Order ${order.orderNumber} placed` : `Order ${order.orderNumber} was already placed`,
     data: { order: data, guestToken },
   });
+});
+
+// POST /api/orders/hold — { items?: [{ variantId }], holdKey? }: holds the vintage pieces being
+// checked out (M11 Part 4). Signed in: the cart's pieces (or the items sent); a guest sends
+// its items and holdKey. → { minutes, holds, reserved }
+router.post(
+  "/hold",
+  optionalAuth,
+  validate([body("items").optional().isArray({ max: 50 }), body("items.*.variantId").isMongoId().withMessage("Invalid variant"), holdKeyRule]),
+  async (req, res) => {
+    const holder = holdService.holderFor({ userId: req.user?.userId, holdKey: req.body.holdKey });
+    if (!holder) throw new AppError("Sign in or send a hold key", 400);
+    let variantIds = (req.body.items || []).map((item) => item.variantId);
+    if (!req.body.items && req.user) {
+      const cart = await Cart.findOne({ userId: req.user.userId }).select("items.variantId").lean();
+      variantIds = (cart?.items || []).map((item) => String(item.variantId));
+    }
+    const data = await holdService.holdForCheckout(holder, variantIds);
+    sendSuccess(res, { message: data.holds.length ? `Held for ${data.minutes} minutes` : "Nothing to hold", data });
+  }
+);
+
+// DELETE /api/orders/hold — { holdKey? }: leaving checkout ends this shopper's holds
+router.delete("/hold", optionalAuth, validate([holdKeyRule]), async (req, res) => {
+  const holder = holdService.holderFor({ userId: req.user?.userId, holdKey: req.body?.holdKey || req.query.holdKey });
+  if (holder) await holdService.releaseHolds(holder);
+  sendSuccess(res, { message: "Holds released", data: null });
 });
 
 // POST /api/orders/track — { orderNumber, contact }: an order's progress without signing in
@@ -268,6 +307,39 @@ router.post(
     sendSuccess(res, { message: "Update sent again", data });
   }
 );
+
+// PATCH /api/orders/:id/serials — { items: [{ index, serialNumbers: [..] }] }: each watch unit's serial (M11 Part 4)
+router.patch(
+  "/:id/serials",
+  allow("fulfilment"),
+  validate([
+    idParam(),
+    body("items").isArray({ min: 1, max: 50 }).withMessage("Send the serial numbers of the watches"),
+    body("items.*.index").isInt({ min: 0, max: 100 }).withMessage("Invalid line").toInt(),
+    body("items.*.serialNumbers").isArray({ min: 1, max: 10 }).withMessage("One serial number per watch"),
+    body("items.*.serialNumbers.*")
+      .isString()
+      .bail()
+      .trim()
+      .matches(/^[A-Za-z0-9/-]{3,40}$/)
+      .withMessage("Serial numbers are 3 to 40 letters, digits, - or /"),
+  ]),
+  async (req, res) => {
+    const data = await orderService.setSerials(req.params.id, req.body.items, req.user);
+    sendSuccess(res, { message: "Serial numbers saved", data });
+  }
+);
+
+// GET /api/orders/:id/invoice — the GST invoice PDF (owner, guest link or staff); issued on first request
+router.get("/:id/invoice", validate([idParam()]), async (req, res) => {
+  const { invoice, pdf } = await orderService.getInvoicePdf(req.params.id, req.user);
+  res.set({
+    "Content-Type": "application/pdf",
+    "Content-Disposition": `attachment; filename="${invoice.number.replace(/\//g, "-")}.pdf"`,
+    "Cache-Control": "private, no-store",
+  });
+  res.send(pdf);
+});
 
 // PATCH /api/orders/:id/status — { status, note?, shipment? }: admin and operations; support may only cancel
 router.patch("/:id/status", allow("orders"), validate(statusRules), async (req, res) => {

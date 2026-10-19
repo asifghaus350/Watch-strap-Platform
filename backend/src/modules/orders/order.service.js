@@ -1,3 +1,5 @@
+const Invoice = require("../../models/Invoice");
+const invoiceService = require("./invoice.service");
 const Order = require("../../models/Order");
 const User = require("../../models/User");
 const Payment = require("../../models/Payment");
@@ -48,6 +50,17 @@ const actionsFor = (order, user) => {
   };
 };
 
+/** Watch lines still waiting for a serial number per unit (M11 Part 4). */
+const missingSerials = (order) =>
+  order.items.filter((item) => item.kind === "watch" && !item.isGift && (item.serialNumbers?.filter(Boolean).length ?? 0) < item.quantity);
+
+const assertSerials = (order) => {
+  const missing = missingSerials(order);
+  if (missing.length) {
+    throw new AppError(`Add the serial number of each watch before shipping: ${missing.map((item) => item.productName).join(", ")}`, 400);
+  }
+};
+
 const toDetail = async (order, user) => {
   const payment = await Payment.findOne({ orderId: order._id })
     .select("method provider status transactionId amount paidAt refundedAt failureReason")
@@ -72,6 +85,13 @@ const toDetail = async (order, user) => {
   // Updates sent for this order on every channel (D43); whatsappUpdates keeps the WhatsApp ones.
   detail.orderUpdates = await orderUpdates.updatesFor(order._id, { withErrors: isStaff(user) });
   detail.whatsappUpdates = detail.orderUpdates.filter((update) => update.channel === "whatsapp");
+
+  // The GST invoice (M11 Part 4): issued, ready to issue, or not yet.
+  const invoice = await Invoice.findOne({ orderId: order._id }).select("number issuedAt").lean();
+  detail.invoice = invoice
+    ? { number: invoice.number, issuedAt: invoice.issuedAt, ready: true }
+    : { number: null, issuedAt: null, ready: order.orderStatus !== "cancelled" && (invoiceService.ISSUABLE.includes(order.orderStatus) || order.paymentStatus === "paid") };
+  detail.missingSerials = missingSerials(order).length;
 
   return { ...detail, payment, actions: actionsFor(order, user) };
 };
@@ -324,6 +344,7 @@ const changeStatus = async (orderId, { status, note, shipment }, admin) => {
     throw new AppError("You are not authorized to perform this action", 403);
   }
   const order = await findVisible(orderId, admin);
+  if (status === "shipped") assertSerials(order);
   let updated = await transition(order, status, { by: admin.userId, note });
   if (status === "shipped" && shipment) {
     updated = await Order.findByIdAndUpdate(order._id, { $set: { shipment: manualShipment(updated.shipment?.toObject?.() ?? updated.shipment, shipment) } }, { returnDocument: "after" });
@@ -353,12 +374,50 @@ const bookCourier = async (orderId, user) => {
     throw new AppError("Book the courier once the order is confirmed and before it ships", 400);
   }
   if (order.shipment?.awb) throw new AppError(`This order already has a tracking number (${order.shipment.awb})`, 409);
+  assertSerials(order);
 
   const owner = order.guestEmail ? null : await User.findById(order.userId).select("email").lean();
   const booked = await shiprocket.bookShipment(order.toObject(), order.guestEmail || owner?.email);
   order.shipment = { provider: "shiprocket", ...booked, bookedAt: new Date() };
   await order.save();
   return toDetail(order, user);
+};
+
+/**
+ * Staff: the serial number of each watch unit (M11 Part 4), printed on the
+ * invoice and kept for warranty claims. `items` is [{ index, serialNumbers }]
+ * with one number per unit. Not once the order is delivered or closed, nor
+ * once its invoice is issued.
+ */
+const setSerials = async (orderId, items, user) => {
+  const order = await findVisible(orderId, user);
+  if (["delivered", "cancelled", "returned"].includes(order.orderStatus)) {
+    throw new AppError(`An order that is ${order.orderStatus} cannot change its serial numbers`, 400);
+  }
+  if (await Invoice.exists({ orderId: order._id })) {
+    throw new AppError("The invoice is already issued with these serial numbers", 400);
+  }
+  for (const { index, serialNumbers } of items) {
+    const item = order.items[index];
+    if (!item || item.kind !== "watch" || item.isGift) throw new AppError(`Line ${index + 1} is not a watch`, 400);
+    const numbers = serialNumbers.map((value) => value.trim().toUpperCase()).filter(Boolean);
+    if (numbers.length !== item.quantity) {
+      throw new AppError(`${item.productName}: enter ${item.quantity} serial number${item.quantity === 1 ? "" : "s"}`, 400);
+    }
+    item.serialNumbers = numbers;
+  }
+  const all = order.items.flatMap((item) => item.serialNumbers || []);
+  if (new Set(all).size !== all.length) throw new AppError("Each watch needs its own serial number", 400);
+  order.markModified("items");
+  await order.save();
+  return toDetail(order, user);
+};
+
+/** The order's GST invoice as a PDF (owner, guest link or staff), issued on first request. */
+const getInvoicePdf = async (orderId, user) => {
+  const order = await findVisible(orderId, user);
+  const invoice = await invoiceService.invoiceFor(order.toObject());
+  return { invoice, pdf: await invoiceService.renderInvoicePdf(invoice) };
 };
 
 // What Shiprocket's tracking statuses mean for the order (D43).
@@ -488,6 +547,9 @@ const trackOrder = async ({ orderNumber, contact }) => {
 };
 
 module.exports = {
+  setSerials,
+  getInvoicePdf,
+  missingSerials,
   listOrders,
   getOrder,
   trackOrder,

@@ -15,6 +15,7 @@ import PageHeader from '../components/PageHeader'
 import { inputToPaise, paiseToInput, shiftDay, todayInIndia } from '../format'
 import { useCatalogList } from '../hooks/useCatalogLists'
 import { useListParams } from '../hooks/useListParams'
+import { APPLIES_TO } from '../../utils/watches'
 
 /** Each offer type, how it reads, and the settings it needs. */
 const TYPES = {
@@ -64,6 +65,7 @@ const toForm = (promotion) => ({
   title: promotion?.title ?? '',
   description: promotion?.description ?? '',
   type: promotion?.type ?? 'second_item_discount',
+  appliesTo: promotion?.appliesTo ?? 'straps',
   percentOff: count(promotion?.percentOff),
   buyQuantity: count(promotion?.buyQuantity ?? (promotion ? null : 2)),
   getQuantity: count(promotion?.getQuantity ?? (promotion ? null : 1)),
@@ -122,6 +124,7 @@ const toPayload = (values) => {
     title: values.title.trim(),
     description: values.description.trim(),
     type: values.type,
+    appliesTo: values.appliesTo,
     percentOff: number(values.percentOff),
     buyQuantity: number(values.buyQuantity),
     getQuantity: number(values.getQuantity),
@@ -305,8 +308,16 @@ function PromotionForm({ promotion, onSaved, onCancel }) {
           id="minSubtotal"
           label="Minimum spend (₹, optional)"
           inputMode="decimal"
-          hint="On the straps the offer covers"
+          hint="On the products the offer covers"
           {...text('minSubtotal')}
+        />
+        <SelectField
+          id="appliesTo"
+          label="Works on"
+          hint="Watch Reborn watches, straps, or both"
+          options={APPLIES_TO}
+          value={values.appliesTo}
+          onChange={(event) => set('appliesTo', event.target.value)}
         />
       </div>
 

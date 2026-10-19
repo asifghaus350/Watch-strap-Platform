@@ -45,6 +45,7 @@ const promotionRules = (partial) => [
   // Paise. Up to ₹10,00,000.
   wholeNumber("minSubtotal", "minSubtotal", 0, 100000000),
 
+  body("appliesTo").optional().isIn(["straps", "watches", "both"]).withMessage("appliesTo must be straps, watches or both"),
   body("scope").optional().isObject().withMessage("scope must be an object"),
   ...idList("scope.categoryIds"),
   ...idList("scope.collectionIds"),

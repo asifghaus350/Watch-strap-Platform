@@ -631,6 +631,17 @@ const collection = {
           statusTest: 'pm.test("same order, not a new one", () => pm.response.to.have.status(200));',
           description: "Same Idempotency-Key → returns the first order with 200 instead of placing another.",
         }),
+        request("Invoice before confirmation", "GET", "/api/orders/{{orderId}}/invoice", {
+          auth: "customer",
+          statusTest: statusIs(400),
+          description: "M11 Part 4: the GST invoice PDF is issued once the order is confirmed (or paid online). After that this answers application/pdf.",
+        }),
+        request("Hold vintage pieces at checkout", "POST", "/api/orders/hold", {
+          auth: "customer",
+          body: {},
+          description: "M11 Part 4: holds the vintage pieces in the cart for vintageHoldMinutes (15). Guests send { items: [{ variantId }], holdKey }. → { minutes, holds, reserved }; nothing to hold for straps and new watches.",
+        }),
+        request("Release my holds", "DELETE", "/api/orders/hold", { auth: "customer", description: "Leaving checkout ends this shopper's holds." }),
         request("My orders", "GET", "/api/orders", { auth: "customer" }),
         request("Order detail", "GET", "/api/orders/{{orderId}}", {
           auth: "customer",

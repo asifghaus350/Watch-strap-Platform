@@ -17,6 +17,98 @@ import { TextAreaField, TextField } from '../components/fields'
 import { ConfirmDialog } from '../components/Modal'
 import PageHeader, { Panel } from '../components/PageHeader'
 import { thumbnail } from '../../utils/images'
+import { saveBlob } from '../../utils/download'
+
+/**
+ * Each watch unit's serial number (M11 Part 4): needed before the order
+ * ships, printed on the invoice, kept for warranty claims. Fixed once the
+ * order is delivered or its invoice is issued.
+ */
+function SerialsPanel({ order, onSave }) {
+  const { user } = useAuth()
+  const watches = order.items.map((item, index) => ({ item, index })).filter(({ item }) => item.kind === 'watch' && !item.isGift)
+  const [values, setValues] = useState(() =>
+    Object.fromEntries(watches.map(({ item, index }) => [index, Array.from({ length: item.quantity }, (_, unit) => item.serialNumbers?.[unit] ?? '')]))
+  )
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  if (!watches.length) return null
+
+  const locked = !can(user, 'fulfilment') || ['delivered', 'cancelled', 'returned'].includes(order.orderStatus) || Boolean(order.invoice?.number)
+  const save = async (event) => {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await onSave(watches.map(({ index }) => ({ index, serialNumbers: values[index].map((value) => value.trim()) })))
+    } catch (err) {
+      setError(err.fieldErrors ? Object.values(err.fieldErrors)[0] : err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Panel title="Watch serial numbers">
+      {order.missingSerials ? (
+        <p className="mb-3 rounded-lg bg-cognac-soft px-3 py-2 text-sm text-cognac-dark">Needed before this order can ship.</p>
+      ) : null}
+      <form onSubmit={save} className="space-y-3">
+        {watches.map(({ item, index }) =>
+          values[index].map((value, unit) => (
+            <TextField
+              key={`${index}-${unit}`}
+              id={`serial-${index}-${unit}`}
+              label={`${item.productName}${item.quantity > 1 ? ` (${unit + 1} of ${item.quantity})` : ''}`}
+              value={value}
+              disabled={locked}
+              maxLength={40}
+              onChange={(event) =>
+                setValues({ ...values, [index]: values[index].map((current, position) => (position === unit ? event.target.value : current)) })
+              }
+            />
+          ))
+        )}
+        {error ? (
+          <p role="alert" className="text-sm text-sale">
+            {error}
+          </p>
+        ) : null}
+        {locked ? (
+          <p className="text-xs text-muted">{order.invoice?.number ? 'Printed on invoice ' + order.invoice.number + '.' : 'These can no longer change.'}</p>
+        ) : (
+          <Button type="submit" size="sm" loading={busy}>
+            Save serial numbers
+          </Button>
+        )}
+      </form>
+    </Panel>
+  )
+}
+
+/** Staff download of the GST invoice (issued on first download once confirmed). */
+function InvoiceButton({ order }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  if (!order.invoice?.ready) return null
+  const download = async () => {
+    setBusy(true)
+    try {
+      const { blob, filename } = await orderApi.invoice(order._id)
+      saveBlob(blob, filename)
+    } catch (error) {
+      toast.show(error.message, { tone: 'error' })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Button size="sm" variant="outline" className="mt-3" onClick={download} loading={busy}>
+      <Icon name="archive" className="size-4" />
+      {order.invoice.number ? `Invoice ${order.invoice.number}` : 'Issue and download invoice'}
+    </Button>
+  )
+}
 
 /** The forward steps an admin can take, in words, with a hint for the note. */
 const STEPS = {
@@ -401,6 +493,12 @@ export default function OrderDetailPage() {
     toast.show(message)
   }
 
+  const saveSerials = async (items) => {
+    const { data, message } = await orderApi.setSerials(id, items)
+    queryClient.setQueryData(['admin', 'order', id], data)
+    toast.show(message)
+  }
+
   const back = { to: '/admin/orders', label: 'All orders' }
 
   if (isError) {
@@ -474,6 +572,7 @@ export default function OrderDetailPage() {
                     </p>
                     <p className="text-muted">{[item.variantName, item.attributes?.material].filter(Boolean).join(' · ')}</p>
                     <p className="text-xs text-muted">SKU {item.sku}</p>
+                    {item.serialNumbers?.length ? <p className="text-xs text-muted">Serial {item.serialNumbers.join(', ')}</p> : null}
                   </div>
                   <div className="shrink-0 text-right text-sm">
                     <p className="font-medium">{formatPrice(item.lineTotal)}</p>
@@ -562,7 +661,10 @@ export default function OrderDetailPage() {
                 </Row>
               ) : null}
             </dl>
+            <InvoiceButton order={order} />
           </Panel>
+
+          <SerialsPanel key={order.updatedAt} order={order} onSave={saveSerials} />
 
           <ParcelPanel order={order} onSave={saveParcel} onBook={bookCourier} />
 

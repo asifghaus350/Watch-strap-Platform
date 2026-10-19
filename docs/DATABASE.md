@@ -551,7 +551,8 @@ A discount code entered at checkout. At most one coupon applies to an order.
 | `description` | String | Trimmed, at most 200 characters. |
 | `discountType` | String | Required, enum `percentage`, `fixed` (`DISCOUNT_TYPES`). |
 | `discountValue` | Number | Required, at least 1, integer. For `percentage` it is whole percent and at most 100. For `fixed` it is paise. |
-| `minimumOrderValue` | Number (paise) | Default `0`, at least 0, integer. |
+| `minimumOrderValue` | Number (paise) | Default `0`, at least 0, integer. Counted on the products in `appliesTo`. |
+| `appliesTo` | String | `straps` (default), `watches`, `both` (M11 Part 4). |
 | `maximumDiscount` | Number (paise) | Default `null` (no cap), at least 0, integer. |
 | `usageLimit` | Number | Default `null` (unlimited), at least 1, integer. |
 | `perUserLimit` | Number | Default `null` (unlimited), at least 1, integer. |
@@ -592,6 +593,8 @@ A placed order. It holds snapshots of items and address, the money breakdown, th
 | `items[].productName` | String | Required. |
 | `items[].productSlug` | String | |
 | `items[].kind` | String | `strap` (default, older orders) or `watch` (M11) |
+| `items[].condition` | String | Watches: `new` or `vintage` (return window); null for straps |
+| `items[].serialNumbers` | [String] | Watches: one per unit, entered by staff before shipping (M11 Part 4) |
 | `items[].variantName` | String | For example `Tan · 20mm`. |
 | `items[].sku` | String | Required. |
 | `items[].image` | String | Default `null`. |
@@ -902,6 +905,14 @@ A guest follows their request with a private link whose key is an HMAC of the re
 
 ## Watch Reborn (M11)
 
+### Reservation (Part 4)
+
+A vintage piece held for one shopper at checkout. `variantId` (unique), `holder` (`user:<id>` or `guest:<key>`), `expiresAt` (TTL index; every check also compares the time). Deleted when the order is placed or the shopper leaves checkout.
+
+### Invoice (Part 4)
+
+One per order (`orderId` unique), `number` unique (`WSC/26-27/00001`, counter `invoice-<fy>` in `Counter` without `lastUsedAt`, so it never expires), `issuedAt`, `seller` and `buyer` copies, `intraState`, `lines [{ description, sku, hsn, quantity, serialNumbers, rate, gross, taxable, cgst, sgst, igst }]`, `totals`. Written once, never updated.
+
 ### PromoTile (Part 2)
 
 | Field | Type | Notes |
@@ -1103,7 +1114,8 @@ An automatic offer. The promotion engine (`modules/promotions/promotion.engine.j
 | `startAt`, `endAt` | Date | Default `null` (no limit). |
 | `priority` | Number | 0 to 100, default 10. Lower wins a tie and picks the gift first. |
 | `minSubtotal` | Number | Paise, default 0, on the straps in scope. |
-| `scope` | `{ categoryIds, collectionIds, productIds }` | Refs. All empty: every product. |
+| `appliesTo` | String | `straps` (default), `watches`, `both` (M11 Part 4). Missing: straps. |
+| `scope` | `{ categoryIds, collectionIds, productIds }` | Refs. All empty: every product of its kind. |
 | `percentOff`, `buyQuantity`, `getQuantity`, `bundleSize` | Number | Integers; only the ones the type uses are kept, the rest are `null`. |
 | `bundlePrice`, `maxDiscount` | Number | Paise. |
 | `giftVariantId` | ObjectId -> `ProductVariant` | `free_gift` only. |
@@ -1136,6 +1148,12 @@ The store's own settings, in a single document with `key: "store"`. The settings
 | `freeShippingThreshold` | Number | Paise, integer, 0 to 10,000,000. |
 | `shippingFee` | Number | Paise, integer, 0 to 100,000. |
 | `newArrivalDays` | Number | 1 to 365. |
+| `codLimit` | Number | Paise, 0 to 10,000,000 (default 1,500,000; 0 turns COD off). |
+| `vintageHoldMinutes` | Number | 5 to 60 (15). |
+| `returnDaysStrap`, `returnDaysWatch`, `returnHoursVintage` | Number | 0 to 30 days, 0 to 30 days, 0 to 168 hours (7, 7, 48). |
+| `legalName`, `gstin`, `sellerAddress`, `sellerState` | String | The invoice's seller; GSTIN empty or 15 characters; same state as the delivery means CGST + SGST. |
+| `hsnStrap`, `hsnWatch` | String | 4 to 8 digits (9113, 9102). |
+| `gstRateStrap`, `gstRateWatch` | Number | 0, 5, 12, 18 or 28 (18). |
 | `social` | `{ instagram, facebook, youtube }` | Strings up to 200. |
 | `homepageSections` | `[{ type, title, eyebrow, order, isVisible, limit }]` | `type` enum `HOMEPAGE_SECTION_TYPES`; `limit` 4 to 12. No `_id` per section. |
 | `updatedBy` | ObjectId -> `User` | The admin who last saved. |

@@ -102,7 +102,11 @@ const inventoryFilter = async ({ lowStock = false, outOfStock = false, search })
   const filter = {};
 
   if (outOfStock) filter.stock = { $lte: 0 };
-  else if (lowStock) filter.$expr = { $lte: ["$stock", "$lowStockThreshold"] };
+  else if (lowStock) {
+    filter.$expr = { $lte: ["$stock", "$lowStockThreshold"] };
+    // A sold vintage piece (alert at 0) is not running low (M11).
+    filter.$and = [{ $or: [{ productKind: { $ne: "watch" } }, { lowStockThreshold: { $gt: 0 } }] }];
+  }
 
   if (search) {
     const pattern = new RegExp(escapeRegex(search.trim()), "i");

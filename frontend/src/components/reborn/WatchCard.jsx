@@ -11,7 +11,7 @@ import RatingStars from '../product/RatingStars'
 
 /** Watch Reborn cards and grids (M11 Part 2). */
 
-const BADGE_TONES = { sold: 'muted', out: 'muted', few: 'sale', best: 'neutral', trending: 'info', new: 'new' }
+const BADGE_TONES = { sold: 'muted', reserved: 'info', out: 'muted', few: 'sale', best: 'neutral', trending: 'info', new: 'new' }
 const hexOf = (value) => DIAL_COLOURS.find((colour) => colour.value === value)?.hex
 
 /** Adds a watch to (or takes it out of) the watch comparison. */

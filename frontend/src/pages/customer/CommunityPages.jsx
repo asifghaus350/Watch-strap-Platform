@@ -347,7 +347,17 @@ export function ContactPage() {
   const settings = useSettings()
   const orders = useOrders(1, { enabled: isAuthenticated })
   const myOrders = isAuthenticated ? orders.data?.data || [] : []
-  const [values, setValues] = useState({ name: '', email: '', phone: '', topic: 'order', orderId: '', subject: '', message: '' })
+  // "Request a return" on an order page fills in the topic, order and subject (M11 Part 4).
+  const [query] = useSearchParams()
+  const [values, setValues] = useState(() => ({
+    name: '',
+    email: '',
+    phone: '',
+    topic: SUPPORT_TOPICS.some((topic) => topic.value === query.get('topic')) ? query.get('topic') : 'order',
+    orderId: /^[a-f0-9]{24}$/.test(query.get('order') || '') ? query.get('order') : '',
+    subject: (query.get('subject') || '').slice(0, 120),
+    message: '',
+  }))
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)

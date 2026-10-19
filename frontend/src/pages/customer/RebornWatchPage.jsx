@@ -70,6 +70,13 @@ const watchSeo = (watch) => {
 
 function Availability({ watch, variant }) {
   if (watch.sold) return <p className="text-sm font-medium text-sale">Sold{watch.soldAt ? ` on ${W.shortDay(watch.soldAt.slice(0, 10))}` : ''}</p>
+  if (watch.reserved) {
+    return (
+      <p className="rounded-lg bg-cognac-soft px-4 py-3 text-sm text-cognac-dark">
+        <strong className="font-semibold">Reserved.</strong> Another shopper is checking out with this one-of-a-kind piece. If they do not buy it, it comes back within a few minutes.
+      </p>
+    )
+  }
   if (variant.stock <= 0) return <p className="text-sm font-medium text-sale">Out of stock</p>
   if (watch.condition === 'vintage') return <p className="text-sm font-medium text-success">One piece, available now</p>
   if (variant.stock <= 2) return <p className="text-sm font-medium text-cognac">Only {variant.stock} left</p>
@@ -87,7 +94,8 @@ function WatchPurchase({ watch, variant }) {
   const [quantity, setQuantity] = useState(1)
   const [busy, setBusy] = useState(null) // 'add' | 'buy'
 
-  const soldOut = watch.sold || variant.stock <= 0
+  // A vintage piece held by another shopper at checkout cannot be bought meanwhile (M11 Part 4).
+  const soldOut = watch.sold || watch.reserved || variant.stock <= 0
   const vintage = watch.condition === 'vintage'
   const max = Math.max(1, Math.min(variant.stock, MAX_PER_ITEM))
   const saved = wishlist.isSaved(watch._id)

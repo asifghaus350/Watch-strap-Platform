@@ -26,6 +26,7 @@ const toApplied = (coupon) => ({
   code: coupon.code,
   description: coupon.description || null,
   discountType: coupon.discountType,
+  appliesTo: coupon.appliesTo || "straps",
   discountValue: coupon.discountValue,
 });
 
@@ -36,11 +37,18 @@ const REDEEMED_STATUSES = { $nin: ["cancelled"] };
  * Checks every coupon rule and returns the discount for this subtotal.
  * Throws a 400 whose message tells the customer why the code cannot be used.
  */
-const evaluateCoupon = async (code, { userId, guestEmail, subtotal, now = new Date() }) => {
+const evaluateCoupon = async (code, { userId, guestEmail, subtotal: total, subtotalFor, now = new Date() }) => {
   const coupon = await Coupon.findOne({ code: normalizeCode(code) }).lean();
 
   if (!coupon || !coupon.isActive) {
     throw new AppError("This coupon code is not valid", 400);
+  }
+
+  // A coupon counts only the products it is for (M11): straps, watches or both.
+  const appliesTo = coupon.appliesTo || "straps";
+  const subtotal = subtotalFor ? subtotalFor(appliesTo) : total;
+  if (subtotalFor && subtotal <= 0) {
+    throw new AppError(appliesTo === "watches" ? "This coupon is for watches only" : "This coupon is for straps only", 400);
   }
 
   if (coupon.startAt && now < coupon.startAt) {

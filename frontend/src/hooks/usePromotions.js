@@ -19,6 +19,9 @@ const idsOf = (list = []) => list.map((item) => String(item?._id ?? item))
  */
 export const promotionsFor = (product, promotions = []) =>
   promotions.filter((promotion) => {
+    // Offers are for straps unless they say watches or both (M11).
+    const appliesTo = promotion.appliesTo || 'straps'
+    if (appliesTo !== 'both' && (appliesTo === 'watches') !== (product.kind === 'watch')) return false
     const { categoryIds = [], collectionIds = [], productIds = [] } = promotion.scope || {}
     if (!categoryIds.length && !collectionIds.length && !productIds.length) return true
     return (

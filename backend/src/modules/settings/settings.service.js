@@ -15,6 +15,19 @@ const SCALAR_FIELDS = [
   "freeShippingThreshold",
   "shippingFee",
   "newArrivalDays",
+  "codLimit",
+  "vintageHoldMinutes",
+  "returnDaysStrap",
+  "returnDaysWatch",
+  "returnHoursVintage",
+  "legalName",
+  "gstin",
+  "sellerAddress",
+  "sellerState",
+  "hsnStrap",
+  "hsnWatch",
+  "gstRateStrap",
+  "gstRateWatch",
 ];
 
 /**
