@@ -1,0 +1,100 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { rebornApi } from '../../api/endpoints'
+import { sectionOf } from '../../hooks/useSection'
+import { envelope, renderWithProviders } from '../../test/render'
+import Header from './Header'
+
+vi.mock('../../api/endpoints', () => ({
+  authApi: { profile: vi.fn(), logout: vi.fn() },
+  cartApi: { get: vi.fn(), preview: vi.fn(), merge: vi.fn() },
+  settingsApi: { get: vi.fn() },
+  catalogApi: { categories: vi.fn(), collections: vi.fn(), lugWidths: vi.fn(), materials: vi.fn(), colors: vi.fn() },
+  watchApi: { brands: vi.fn(), series: vi.fn(), models: vi.fn(), sizes: vi.fn() },
+  contentApi: { pages: vi.fn() },
+  searchApi: { suggest: vi.fn() },
+  rebornApi: { brands: vi.fn(), watches: vi.fn() },
+}))
+
+const { catalogApi, watchApi, contentApi } = await import('../../api/endpoints')
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  sessionStorage.clear()
+  for (const list of ['categories', 'collections', 'lugWidths', 'materials', 'colors']) catalogApi[list].mockReturnValue(envelope([]))
+  watchApi.brands.mockReturnValue(envelope([{ _id: 'b1', name: 'Seiko', slug: 'seiko', type: 'traditional' }]))
+  contentApi.pages.mockReturnValue(envelope([]))
+  rebornApi.brands.mockReturnValue(
+    envelope([
+      { _id: 'm1', name: 'Titan', slug: 'titan', isAuthorised: true, counts: { new: 6, vintage: 0 } },
+      { _id: 'm2', name: 'HMT', slug: 'hmt', isAuthorised: false, counts: { new: 0, vintage: 3 } },
+    ])
+  )
+})
+
+const mainMenu = () => screen.getByRole('navigation', { name: 'Main' })
+
+describe('Straps and Watches, one site (M11)', () => {
+  it('knows the section from the address, and shared pages keep the last one', () => {
+    expect(sectionOf('/')).toBe('straps')
+    expect(sectionOf('/products/heritage')).toBe('straps')
+    expect(sectionOf('/watches/seiko')).toBe('straps')
+    expect(sectionOf('/reborn')).toBe('watches')
+    expect(sectionOf('/reborn/watch/titan-neo')).toBe('watches')
+    expect(sectionOf('/cart', 'watches')).toBe('watches')
+    expect(sectionOf('/cart')).toBe('straps')
+    expect(sectionOf('/shop', 'watches')).toBe('straps')
+  })
+
+  it('shows the strap menu, search and Find my strap in the strap shop', async () => {
+    renderWithProviders(<Header />, { url: '/shop' })
+
+    const tabs = screen.getByRole('navigation', { name: 'Shop' })
+    expect(within(tabs).getByRole('link', { name: 'Straps' })).toHaveAttribute('aria-current', 'true')
+    expect(within(tabs).getByRole('link', { name: 'Watches' })).toHaveAttribute('href', '/reborn')
+    expect(within(mainMenu()).getByRole('button', { name: 'Strap type' })).toBeInTheDocument()
+    expect(within(mainMenu()).getByRole('button', { name: 'Straps by watch' })).toBeInTheDocument()
+    expect(within(mainMenu()).queryByRole('link', { name: 'All watches' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Find my strap' })).toHaveAttribute('href', '/find-my-strap')
+    expect(screen.getAllByRole('combobox', { name: 'Search straps' }).length).toBeGreaterThan(0)
+    expect(rebornApi.brands).not.toHaveBeenCalled()
+  })
+
+  it('shows the watch menu, watch search and Compare in Watch Reborn', async () => {
+    const user = userEvent.setup()
+    rebornApi.watches.mockReturnValue(
+      envelope([{ _id: 'w1', name: 'Titan Neo Splash Blue', slug: 'titan-neo-splash-blue', condition: 'new', price: 549500, priceVaries: true, image: '' }])
+    )
+    renderWithProviders(<Header />, { url: '/reborn/new' })
+
+    expect(within(screen.getByRole('navigation', { name: 'Shop' })).getByRole('link', { name: 'Watches' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('link', { name: /Watch Reborn/ })).toHaveAttribute('href', '/reborn')
+    const menu = mainMenu()
+    expect(within(menu).getByRole('link', { name: 'All watches' })).toHaveAttribute('href', '/reborn/watches')
+    expect(within(menu).getByRole('link', { name: 'Vintage' })).toHaveAttribute('href', '/reborn/vintage')
+    expect(within(menu).getByRole('link', { name: 'Men' })).toHaveAttribute('href', '/reborn/watches?gender=men')
+    expect(within(menu).queryByRole('button', { name: 'Strap type' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Find my strap' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Compare' })).toHaveAttribute('href', '/reborn/compare')
+
+    await user.hover(within(menu).getByRole('button', { name: 'Brands' }))
+    expect(await screen.findByRole('link', { name: 'Titan' })).toHaveAttribute('href', '/reborn/brand/titan')
+    expect(screen.getByText('Vintage makers')).toBeInTheDocument()
+
+    const [search] = screen.getAllByRole('combobox', { name: 'Search watches' })
+    await user.type(search, 'tit')
+    expect(await screen.findByRole('option', { name: /Titan Neo Splash Blue/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /^Titan\s*Authorised dealer/ })).toBeInTheDocument()
+    expect(rebornApi.watches).toHaveBeenCalledWith({ search: 'tit', limit: 6 })
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/reborn/watches?search=tit'))
+  })
+
+  it('keeps the watch menu on the cart after shopping watches', () => {
+    sessionStorage.setItem('ws_section', 'watches')
+    renderWithProviders(<Header />, { url: '/cart' })
+    expect(within(mainMenu()).getByRole('link', { name: 'All watches' })).toBeInTheDocument()
+  })
+})

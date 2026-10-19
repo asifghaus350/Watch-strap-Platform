@@ -266,7 +266,23 @@ const searchMatcher = (search) => {
   if (search && !patterns.length) return () => false;
   return (entry) => {
     if (!patterns.length) return true;
-    const text = [entry.name, entry.watch.referenceNumber, entry.maker.name, entry.watch.collectionName, entry.shortDescription].filter(Boolean).join(" ");
+    // Name, reference, brand and collection, plus the words people search by:
+    // the type (vintage), movement (automatic), display, strap and dial colours.
+    const text = [
+      entry.name,
+      entry.watch.referenceNumber,
+      entry.maker.name,
+      entry.watch.collectionName,
+      entry.shortDescription,
+      entry.condition,
+      entry.watch.movement,
+      entry.watch.displayType,
+      entry.watch.strapMaterial,
+      entry.watch.gender,
+      ...entry.variants.map((variant) => variant.dialColour),
+    ]
+      .filter(Boolean)
+      .join(" ");
     return patterns.every((pattern) => pattern.test(text));
   };
 };

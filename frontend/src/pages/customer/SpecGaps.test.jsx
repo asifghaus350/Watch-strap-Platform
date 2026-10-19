@@ -158,7 +158,7 @@ describe('brand guides in the menu', () => {
     renderWithProviders(<Menu />)
 
     await waitFor(() => expect(contentApi.pages).toHaveBeenCalled())
-    await user.hover(screen.getByRole('button', { name: 'Watch brands' }))
+    await user.hover(screen.getByRole('button', { name: 'Straps by watch' }))
     expect(await screen.findByText('Brand guides')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Seiko strap guide' })).toHaveAttribute('href', '/pages/seiko-strap-guide')
     expect(screen.queryByRole('link', { name: 'Returns' })).not.toBeInTheDocument()

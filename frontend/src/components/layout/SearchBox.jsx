@@ -2,7 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
-import { searchApi } from '../../api/endpoints'
+import { rebornApi, searchApi } from '../../api/endpoints'
+import { useRebornBrands } from '../../hooks/useReborn'
+import { SECTIONS } from '../../hooks/useSection'
 import { formatPrice } from '../../utils/format'
 import Icon from '../common/Icon'
 import { thumbnail } from '../../utils/images'
@@ -80,13 +82,37 @@ const optionsFrom = (data, term) => {
   return options
 }
 
+/** Watch Reborn suggestions (M11): matching brands, then watches, then "search all watches". */
+const watchOptionsFrom = (watches, brands, term) => {
+  const lower = term.toLowerCase()
+  const options = brands
+    .filter((brand) => brand.name.toLowerCase().includes(lower))
+    .map((brand) => ({ key: `b-${brand.slug}`, group: 'Brands', label: brand.name, hint: brand.isAuthorised ? 'Authorised dealer' : 'Vintage pieces', to: `/reborn/brand/${brand.slug}`, icon: 'tag' }))
+  for (const watch of watches || []) {
+    options.push({
+      key: `rw-${watch.slug}`,
+      group: 'Watches',
+      label: watch.name,
+      hint: `${watch.condition === 'vintage' ? 'Vintage · ' : ''}${watch.priceVaries ? 'From ' : ''}${formatPrice(watch.price)}${watch.sold ? ' · Sold' : ''}`,
+      image: watch.image,
+      to: `/reborn/watch/${watch.slug}`,
+    })
+  }
+  options.push({ key: 'search', group: '', label: `Search watches for “${term}”`, to: `/reborn/watches?search=${encodeURIComponent(term)}`, icon: 'search' })
+  return options
+}
+
 /**
  * The header search box. While typing (2+ letters) it suggests watches,
  * lug widths, strap types and straps; arrow keys move through them, Enter
  * opens one, Escape closes the list. Enter with nothing chosen searches
  * the shop, as before.
+ *
+ * In Watch Reborn (`section="watches"`) it searches watches instead:
+ * brands and watches as you type, Enter goes to All watches.
  */
-export default function SearchBox({ id, className = '' }) {
+export default function SearchBox({ id, className = '', section = 'straps' }) {
+  const watchMode = section === 'watches'
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const listId = useId()
@@ -99,11 +125,21 @@ export default function SearchBox({ id, className = '' }) {
   const suggestions = useQuery({
     queryKey: ['suggest', query.toLowerCase()],
     queryFn: ({ signal }) => searchApi.suggest(query, signal).then((envelope) => envelope.data),
-    enabled: open && query.length >= 2,
+    enabled: !watchMode && open && query.length >= 2,
     staleTime: 60 * 1000,
     retry: false,
   })
-  const options = query.length >= 2 ? optionsFrom(suggestions.data, query) : []
+  const watchSuggestions = useQuery({
+    queryKey: ['reborn', 'suggest', query.toLowerCase()],
+    queryFn: () => rebornApi.watches({ search: query, limit: 6 }).then((envelope) => envelope.data),
+    enabled: watchMode && open && query.length >= 2,
+    staleTime: 60 * 1000,
+    retry: false,
+  })
+  const brands = useRebornBrands({ enabled: watchMode })
+  const options =
+    query.length < 2 ? [] : watchMode ? watchOptionsFrom(watchSuggestions.data, brands.data || [], query) : optionsFrom(suggestions.data, query)
+  const words = SECTIONS[watchMode ? 'watches' : 'straps']
   const showList = open && options.length > 0
 
   // A click outside closes the list.
@@ -124,7 +160,8 @@ export default function SearchBox({ id, className = '' }) {
     event.preventDefault()
     if (showList && active >= 0) return go(options[active].to)
     const value = term.trim()
-    return go(value ? `/shop?search=${encodeURIComponent(value)}` : '/shop')
+    const listing = watchMode ? '/reborn/watches' : '/shop'
+    return go(value ? `${listing}?search=${encodeURIComponent(value)}` : listing)
   }
 
   const onKeyDown = (event) => {
@@ -150,7 +187,7 @@ export default function SearchBox({ id, className = '' }) {
   return (
     <form ref={box} role="search" onSubmit={submit} className={`relative ${className}`}>
       <label htmlFor={id} className="sr-only">
-        Search straps
+        {words.searchLabel}
       </label>
       <input
         id={id}
@@ -169,7 +206,7 @@ export default function SearchBox({ id, className = '' }) {
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
-        placeholder="Search leather, 20mm, Apple Watch…"
+        placeholder={words.placeholder}
         className="h-11 w-full rounded-full border border-line bg-paper pl-11 pr-4 text-sm placeholder:text-muted focus:border-ink focus:outline-none"
       />
       <Icon name="search" className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted" />

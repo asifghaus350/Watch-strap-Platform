@@ -16,8 +16,8 @@ export const useRebornWatches = (query) =>
 export const useRebornHome = () => useQuery({ queryKey: ['reborn', 'home'], queryFn: () => rebornApi.home().then(dataOf) })
 
 /** Brands with watches on sale (also used by the menu, so kept for 10 minutes). */
-export const useRebornBrands = () =>
-  useQuery({ queryKey: ['reborn', 'brands'], queryFn: () => rebornApi.brands().then(dataOf), staleTime: 10 * 60 * 1000 })
+export const useRebornBrands = ({ enabled = true } = {}) =>
+  useQuery({ queryKey: ['reborn', 'brands'], queryFn: () => rebornApi.brands().then(dataOf), staleTime: 10 * 60 * 1000, enabled })
 
 /** One watch with straps that fit, recommendations and what was bought with it (Part 3). */
 export const useRebornWatch = (slug) =>
