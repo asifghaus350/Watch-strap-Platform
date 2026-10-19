@@ -19,7 +19,7 @@ const { STRAPS, WATCHES } = require("../../utils/productKind");
  */
 
 // The storefront's own pages that are always there.
-const FIXED = ["/", "/shop", "/find-my-strap", "/watches", "/lug-width-guide", "/sets", "/reborn", "/reborn/new", "/reborn/vintage", "/blog", "/faq", "/gallery", "/contact"];
+const FIXED = ["/", "/shop", "/find-my-strap", "/watches", "/lug-width-guide", "/sets", "/reborn", "/reborn/watches", "/reborn/new", "/reborn/vintage", "/blog", "/faq", "/gallery", "/contact"];
 
 const escapeXml = (text) => String(text).replace(/[<>&'"]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[char]);
 

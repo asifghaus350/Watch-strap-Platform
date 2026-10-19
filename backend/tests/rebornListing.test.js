@@ -252,6 +252,7 @@ describe("Watch Reborn listings (M11 Part 2)", () => {
     // Watch Reborn pages are in the sitemap, never at a strap address.
     const sitemap = (await api().get("/sitemap.xml")).text;
     expect(sitemap).toContain("/reborn/new</loc>");
+    expect(sitemap).toContain("/reborn/watches</loc>");
     expect(sitemap).toContain("/reborn/brand/hmt</loc>");
     expect(sitemap).not.toContain("/products/titan-neo-splash");
     expect(sitemap).toContain("/reborn/watch/titan-neo-splash</loc>");

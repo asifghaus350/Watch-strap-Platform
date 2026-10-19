@@ -45,14 +45,15 @@ export function useMenu() {
         })),
       ],
     },
-    // Watch Reborn (M11): the watch shop, next to the strap menus.
+    // Watch Reborn (M11): the watch shop, one menu next to the strap menus.
     {
-      key: 'reborn',
-      label: 'Watch Reborn',
+      key: 'all-watches',
+      label: 'All watches',
       links: [
-        { label: 'Watch Reborn home', to: '/reborn' },
+        { label: 'Shop all watches', to: '/reborn/watches' },
         { label: 'New watches', to: '/reborn/new' },
         { label: 'Vintage watches', to: '/reborn/vintage' },
+        { label: 'Watch Reborn home', to: '/reborn' },
       ],
       extra: rebornBrands.data?.length
         ? { title: 'Brands', links: rebornBrands.data.map((brand) => ({ label: brand.name, to: `/reborn/brand/${brand.slug}` })) }
@@ -91,6 +92,6 @@ export function useMenu() {
         swatch: color.hexCode,
       })),
     },
-    { key: 'sale', label: 'Sale', to: '/shop?onSale=true' },
+    { key: 'sale', label: 'Sale', to: '/shop?onSale=true', highlight: true },
   ]
 }

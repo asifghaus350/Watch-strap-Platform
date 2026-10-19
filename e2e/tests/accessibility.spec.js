@@ -33,6 +33,7 @@ const STOREFRONT = [
   '/lug-width-guide',
   // Watch Reborn (M11).
   '/reborn',
+  '/reborn/watches',
   '/reborn/new',
   '/reborn/vintage',
   '/reborn/brand/titan',

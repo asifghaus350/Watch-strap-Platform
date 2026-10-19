@@ -10,7 +10,7 @@ import { clearWatchCompare, reloadWatchCompare } from '../../hooks/useCompare'
 import AdminRoute from '../../routes/AdminRoute'
 import { envelope, renderWithProviders } from '../../test/render'
 import { readRebornParams, toRebornQuery, toggleRebornValue } from '../../utils/rebornFilters'
-import { RebornBrandPage, RebornComparePage, RebornHomePage, RebornNewPage, RebornVintagePage } from './RebornPages'
+import { RebornAllPage, RebornBrandPage, RebornComparePage, RebornHomePage, RebornNewPage, RebornVintagePage } from './RebornPages'
 
 vi.mock('../../api/endpoints', () => ({
   authApi: { profile: vi.fn(), logout: vi.fn() },
@@ -129,6 +129,32 @@ describe('Watch Reborn listings (M11 Part 2)', () => {
     const chip = await screen.findByRole('button', { name: /^Titan\s*Remove filter$/ })
     await user.click(chip)
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/reborn\/new$/))
+  })
+
+  it('lists every watch on All watches, with brand tiles and the Type filter', async () => {
+    rebornApi.brands.mockReturnValue(
+      envelope([
+        { _id: 'm1', name: 'Titan', slug: 'titan', isAuthorised: true, counts: { new: 6, vintage: 1 } },
+        { _id: 'm2', name: 'HMT', slug: 'hmt', isAuthorised: false, counts: { new: 0, vintage: 3 } },
+      ])
+    )
+    rebornApi.watches.mockReturnValue(
+      page([card()], {
+        facets: [{ key: 'condition', label: 'Type', single: false, options: [{ value: 'new', label: 'New', count: 30, selected: false }, { value: 'vintage', label: 'Vintage', count: 7, selected: false }] }],
+        total: 37,
+      })
+    )
+    renderWithProviders(<RebornAllPage />, { url: '/reborn/watches' })
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'All watches' })).toBeInTheDocument()
+    const brands = await screen.findByRole('region', { name: 'Shop by brand' })
+    expect(within(brands).getByRole('link', { name: /^Titan/ })).toHaveTextContent('Authorised dealer6 new · 1 vintage')
+    expect(within(brands).getByRole('link', { name: /^HMT/ })).toHaveAttribute('href', '/reborn/brand/hmt')
+    const filters = screen.getByRole('complementary', { name: 'Filters' })
+    expect(await within(filters).findByRole('checkbox', { name: /^Vintage/ })).toBeInTheDocument()
+    // No type fixed by the page.
+    expect(rebornApi.watches).toHaveBeenCalledWith({ sort: 'featured', page: 1, limit: 24 })
+    expect(rebornApi.tiles).toHaveBeenCalledWith('reborn-all')
   })
 
   it('lists vintage with the sold piece greyed out and no discount sort', async () => {

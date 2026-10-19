@@ -13,6 +13,7 @@ const PAGES = [
   '/lug-width-guide',
   '/watches',
   '/reborn',
+  '/reborn/watches',
   '/reborn/new',
   '/reborn/vintage',
   '/reborn/watch/titan-neo-splash-blue',

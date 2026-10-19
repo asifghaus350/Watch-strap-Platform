@@ -11,7 +11,7 @@ import RatingStars from '../../components/product/RatingStars'
 import { PromoTileCard, WatchGrid } from '../../components/reborn/WatchCard'
 import WatchFilters from '../../components/reborn/WatchFilters'
 import { MAX_COMPARE, useWatchCompare } from '../../hooks/useCompare'
-import { usePromoTiles, useRebornBrand, useRebornHome, useRebornWatches } from '../../hooks/useReborn'
+import { usePromoTiles, useRebornBrand, useRebornBrands, useRebornHome, useRebornWatches } from '../../hooks/useReborn'
 import { useSeo } from '../../hooks/useSeo'
 import { formatPrice } from '../../utils/format'
 import { thumbnail } from '../../utils/images'
@@ -53,6 +53,13 @@ function Breadcrumbs({ items }) {
 }
 
 const LISTINGS = {
+  all: {
+    title: 'All watches',
+    intro: 'Every watch in Watch Reborn in one place: brand-new from the brands we are an authorised dealer for, and one-of-a-kind vintage pieces.',
+    fixed: {},
+    hidden: [],
+    placement: 'reborn-all',
+  },
   new: {
     title: 'New watches',
     intro: 'Brand-new watches from brands we are an authorised dealer for, each with the official brand warranty.',
@@ -197,6 +204,28 @@ function Listing({ config, brand = null, crumbs, heading }) {
   )
 }
 
+/** Brand tiles with how many new and vintage watches each has (home and All watches). */
+function BrandTiles({ makers, compact = false }) {
+  return (
+    <ul className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${compact ? 'lg:grid-cols-4 xl:grid-cols-8' : 'lg:grid-cols-4'}`}>
+      {makers.map((maker) => (
+        <li key={maker._id}>
+          <Link to={`/reborn/brand/${maker.slug}`} className="flex h-full flex-col rounded-card border border-line bg-surface p-4 hover:border-ink">
+            {maker.logo ? <img src={thumbnail(maker.logo)} alt="" className="mb-3 h-8 w-auto self-start object-contain" /> : null}
+            <span className={`font-display ${compact ? 'text-lg' : 'text-xl'}`}>{maker.name}</span>
+            <span className={`mt-1 text-xs font-medium ${maker.isAuthorised ? 'text-forest' : 'text-muted'}`}>
+              {maker.isAuthorised ? 'Authorised dealer' : 'Vintage only'}
+            </span>
+            <span className="mt-auto pt-3 text-xs text-muted">
+              {[maker.counts.new ? `${maker.counts.new} new` : null, maker.counts.vintage ? `${maker.counts.vintage} vintage` : null].filter(Boolean).join(' · ')}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function ListingHeading({ title, intro }) {
   return (
     <>
@@ -204,6 +233,25 @@ function ListingHeading({ title, intro }) {
       {intro ? <p className="mt-2 max-w-2xl text-ink-soft">{intro}</p> : null}
     </>
   )
+}
+
+/** /reborn/watches: every watch, new and vintage, with the brands on top. */
+export function RebornAllPage() {
+  const config = LISTINGS.all
+  useSeo({ title: config.title, description: config.intro })
+  const { data: makers = [] } = useRebornBrands()
+  const heading = (
+    <>
+      <ListingHeading title={config.title} intro={config.intro} />
+      {makers.length ? (
+        <section aria-label="Shop by brand" className="mt-8">
+          <h2 className="mb-3 font-sans text-sm font-semibold">Shop by brand</h2>
+          <BrandTiles makers={makers} compact />
+        </section>
+      ) : null}
+    </>
+  )
+  return <Listing config={config} crumbs={[['Watch Reborn', '/reborn'], [config.title]]} heading={heading} />
 }
 
 export function RebornNewPage() {
@@ -288,6 +336,9 @@ export function RebornHomePage() {
             <Link to="/reborn/vintage" className="inline-flex h-12 items-center rounded-full border border-white/70 px-6 text-sm font-medium text-white hover:bg-white/10">
               See vintage
             </Link>
+            <Link to="/reborn/watches" className="inline-flex h-12 items-center px-2 text-sm font-medium text-white underline underline-offset-4 hover:text-white/80">
+              All watches
+            </Link>
           </div>
         </div>
       </section>
@@ -313,23 +364,8 @@ export function RebornHomePage() {
 
         {data?.makers?.length ? (
           <section>
-            <SectionHeading eyebrow="Brands" title="Shop by brand" />
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {data.makers.map((maker) => (
-                <li key={maker._id}>
-                  <Link to={`/reborn/brand/${maker.slug}`} className="flex h-full flex-col rounded-card border border-line bg-surface p-4 hover:border-ink">
-                    {maker.logo ? <img src={thumbnail(maker.logo)} alt="" className="mb-3 h-8 w-auto self-start object-contain" /> : null}
-                    <span className="font-display text-xl">{maker.name}</span>
-                    <span className={`mt-1 text-xs font-medium ${maker.isAuthorised ? 'text-forest' : 'text-muted'}`}>
-                      {maker.isAuthorised ? 'Authorised dealer' : 'Vintage only'}
-                    </span>
-                    <span className="mt-auto pt-3 text-xs text-muted">
-                      {[maker.counts.new ? `${maker.counts.new} new` : null, maker.counts.vintage ? `${maker.counts.vintage} vintage` : null].filter(Boolean).join(' · ')}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <SectionHeading eyebrow="Brands" title="Shop by brand" action={{ to: '/reborn/watches', label: 'All watches' }} />
+            <BrandTiles makers={data.makers} />
           </section>
         ) : null}
 

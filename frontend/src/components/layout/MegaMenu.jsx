@@ -68,7 +68,7 @@ export default function MegaMenu({ sections }) {
             <li key={section.key}>
               <NavLink
                 to={section.to}
-                className="inline-flex h-12 items-center px-3 text-sm font-medium text-sale hover:text-ink"
+                className={`inline-flex h-12 items-center px-3 text-sm font-medium hover:text-ink ${section.highlight ? 'text-sale' : 'text-ink'}`}
               >
                 {section.label}
               </NavLink>

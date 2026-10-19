@@ -118,6 +118,7 @@ export const labelOf = (list, value) => list.find((item) => item.value === value
 
 export const PROMO_TILE_PLACEMENTS = options([
   ['reborn-home', 'Watch Reborn home'],
+  ['reborn-all', 'All watches'],
   ['reborn-new', 'New watches'],
   ['reborn-vintage', 'Vintage'],
 ])

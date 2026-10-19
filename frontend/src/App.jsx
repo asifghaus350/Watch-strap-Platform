@@ -52,6 +52,7 @@ const BundlesPage = page(() => import('./pages/customer/BundlePages'), 'BundlesP
 const BundlePage = page(() => import('./pages/customer/BundlePages'), 'BundlePage')
 const LugWidthGuidePage = page(() => import('./pages/customer/LugWidthGuidePage'))
 const RebornHomePage = page(() => import('./pages/customer/RebornPages'), 'RebornHomePage')
+const RebornAllPage = page(() => import('./pages/customer/RebornPages'), 'RebornAllPage')
 const RebornNewPage = page(() => import('./pages/customer/RebornPages'), 'RebornNewPage')
 const RebornVintagePage = page(() => import('./pages/customer/RebornPages'), 'RebornVintagePage')
 const RebornBrandPage = page(() => import('./pages/customer/RebornPages'), 'RebornBrandPage')
@@ -95,6 +96,7 @@ export default function App() {
         <Route path="watches/:brand/:series/:model" element={<WatchPage />} />
         {/* Watch Reborn (M11): watches, kept apart from the strap shop. */}
         <Route path="reborn" element={<RebornHomePage />} />
+        <Route path="reborn/watches" element={<RebornAllPage />} />
         <Route path="reborn/new" element={<RebornNewPage />} />
         <Route path="reborn/vintage" element={<RebornVintagePage />} />
         <Route path="reborn/brand/:brand" element={<RebornBrandPage />} />

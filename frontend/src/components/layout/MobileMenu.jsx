@@ -49,7 +49,7 @@ export default function MobileMenu({ open, onClose, sections }) {
             {sections.map((section) =>
               section.to ? (
                 <li key={section.key}>
-                  <Link to={section.to} onClick={onClose} className="block py-3.5 text-sm font-medium text-sale">
+                  <Link to={section.to} onClick={onClose} className={`block py-3.5 text-sm font-medium ${section.highlight ? 'text-sale' : ''}`}>
                     {section.label}
                   </Link>
                 </li>

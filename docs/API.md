@@ -2667,7 +2667,7 @@ Cart lines carry `kind` (`strap` or `watch`); a watch's `color` is its dial (`{ 
 
 | Route | Access | Notes |
 |---|---|---|
-| `GET /promo-tiles?placement=` | Public | Live tiles (on, started, not ended) of `reborn-home`, `reborn-new` or `reborn-vintage`, by `position` |
+| `GET /promo-tiles?placement=` | Public | Live tiles (on, started, not ended) of `reborn-home`, `reborn-all` (All watches page), `reborn-new` or `reborn-vintage`, by `position` |
 | `GET /promo-tiles/admin?placement=` | Staff: catalog | Every tile |
 | `POST /promo-tiles/admin` | Staff: catalog | `{ title, text?, image?, link, linkLabel?, placement, position? (0 to 48: shown after that many cards), tone? (dark, light), startAt?, endAt?, isActive? }`. `link` is a path on this site or https (`400` otherwise); the end must be after the start |
 | `PUT /promo-tiles/admin/:id` · `PATCH /promo-tiles/admin/:id/status` · `DELETE /promo-tiles/admin/:id` | Staff: catalog | Partial edit, switch on or off, delete. All three are in the activity log |

@@ -65,6 +65,7 @@ Ideas only (layout and the information shown), built in our own design.
 | Address | Page |
 |---|---|
 | `/reborn` | Watch Reborn home: hero, New and Vintage entry tiles, brand tiles, new arrivals, vintage picks, promotional tiles |
+| `/reborn/watches` | All watches (new and vintage together), brand tiles with counts on top, every filter including Type; the main menu has one "All watches" dropdown (all, new, vintage, Watch Reborn home, brands) (added 2026-10-19) |
 | `/reborn/new` | New watches listing with filters (`?brand=titan&gender=women&movement=automatic...`) |
 | `/reborn/vintage` | Vintage listing with its own filters (decade, condition, box and papers) |
 | `/reborn/brand/:brand` | One brand's watches (a filtered listing with the brand's banner and text) |

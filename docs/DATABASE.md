@@ -909,7 +909,7 @@ A guest follows their request with a private link whose key is an HMAC of the re
 | `title`, `text` | String | Up to 80 and 200 characters |
 | `image` | String | Optional background (uploaded or https) |
 | `link`, `linkLabel` | String | A path on this site or https; button text (default "Shop now") |
-| `placement` | String | `reborn-home`, `reborn-new`, `reborn-vintage` |
+| `placement` | String | `reborn-home`, `reborn-all`, `reborn-new`, `reborn-vintage` |
 | `position` | Number | 0 to 48: shown after that many cards (first page of a listing) |
 | `tone` | String | `dark` (white on brand green) or `light` |
 | `startAt`, `endAt`, `isActive` | | Live when on and inside the dates |
