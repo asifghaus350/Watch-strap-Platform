@@ -106,7 +106,8 @@ describe('store settings on the storefront', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Straps that fit, first time' })).toBeInTheDocument()
     const headings = await screen.findAllByRole('heading', { level: 2 })
-    expect(headings.map((heading) => heading.textContent)).toEqual(['Made around your watch', 'Made for your smartwatch'])
+    // The hero brings Find My Strap with it, right below.
+    expect(headings.map((heading) => heading.textContent)).toEqual(['Made around your watch', 'Find my strap', 'Made for your smartwatch'])
     expect(screen.getByText('Smartwatch bands')).toBeInTheDocument()
     expect(screen.queryByText('Know your width? Start here.')).not.toBeInTheDocument()
     // Sections with no products to show stay out of the page entirely.

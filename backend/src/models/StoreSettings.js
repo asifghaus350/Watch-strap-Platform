@@ -18,6 +18,8 @@ const sectionSchema = new mongoose.Schema(
     isVisible: { type: Boolean, default: true },
     // Product sections only: how many products to show.
     limit: { type: Number, min: 4, max: 12 },
+    // The hero only: a photo for its right side ("" draws the store's own illustration).
+    image: { type: String, trim: true, default: undefined },
   },
   { _id: false }
 );

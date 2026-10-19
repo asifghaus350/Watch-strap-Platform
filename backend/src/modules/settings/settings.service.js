@@ -32,9 +32,10 @@ const mergeSections = (saved) => {
     .map((section) => ({ ...section, isVisible: false }));
 
   return [...known, ...missing].map((section, order) => {
-    const { type, title, eyebrow = "", isVisible = true, limit } = section;
+    const { type, title, eyebrow = "", isVisible = true, limit, image } = section;
     const merged = { type, title, eyebrow, order, isVisible };
     if (PRODUCT_SECTION_TYPES.includes(type)) merged.limit = limit ?? 4;
+    if (type === "hero") merged.image = image || "";
     return merged;
   });
 };

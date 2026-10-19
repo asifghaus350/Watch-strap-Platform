@@ -207,9 +207,16 @@ export default function SearchBox({ id, className = '', section = 'straps' }) {
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
         placeholder={words.placeholder}
-        className="h-11 w-full rounded-full border border-line bg-paper pl-11 pr-4 text-sm placeholder:text-muted focus:border-ink focus:outline-none"
+        className="h-11 w-full rounded-full border border-line bg-paper pl-11 pr-12 text-sm shadow-sm placeholder:text-muted focus:border-ink focus:outline-none [&::-webkit-search-cancel-button]:hidden"
       />
       <Icon name="search" className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted" />
+      <button
+        type="submit"
+        aria-label={words.searchLabel}
+        className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-ink-soft hover:bg-sand hover:text-ink"
+      >
+        <Icon name="arrowRight" className="size-4" />
+      </button>
 
       <ul
         id={listId}

@@ -7,6 +7,7 @@ import { reviewApi } from '../../api/endpoints'
 import Icon from '../../components/common/Icon'
 import NewsletterForm from '../../components/common/NewsletterForm'
 import { Button, ErrorState, SectionHeading } from '../../components/common/ui'
+import HeroArt from '../../components/home/HeroArt'
 import { TrustBlocks } from '../../components/layout/Footer'
 import { ProductGrid } from '../../components/product/ProductCard'
 import RatingStars from '../../components/product/RatingStars'
@@ -14,7 +15,8 @@ import { useColors, useLugWidths, useProducts, useStrapTypes, useWatchBrands } f
 import { useSeo } from '../../hooks/useSeo'
 import { useSettings } from '../../hooks/useSettings'
 
-function HeroPicker() {
+/** Find My Strap, right under the hero: pick the watch brand, see the straps that fit. */
+function FindStrapBand() {
   const navigate = useNavigate()
   const { data: brands = [] } = useWatchBrands()
   const [brand, setBrand] = useState('')
@@ -23,105 +25,143 @@ function HeroPicker() {
   const traditional = brands.filter((b) => b.type === 'traditional')
 
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault()
-        navigate(brand ? `/find-my-strap?brand=${brand}` : '/find-my-strap')
-      }}
-      className="rounded-card bg-surface p-5 shadow-xl shadow-ink/10 sm:p-6"
-    >
-      <p className="flex items-center gap-2 text-sm font-semibold text-forest">
-        <Icon name="watch" className="size-4" />
-        Find my strap
-      </p>
-      <p className="mt-1 text-sm text-muted">Pick your watch. We show only the straps that fit it.</p>
-
-      <label htmlFor="hero-brand" className="mt-5 block text-xs font-medium uppercase tracking-wider text-ink-soft">
-        Watch brand
-      </label>
-      <select
-        id="hero-brand"
-        value={brand}
-        onChange={(event) => setBrand(event.target.value)}
-        className="mt-2 h-12 w-full rounded-lg border border-line bg-paper px-3 text-sm focus:border-ink focus:outline-none"
+    <section aria-labelledby="find-strap-band" className="border-b border-line bg-surface">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          navigate(brand ? `/find-my-strap?brand=${brand}` : '/find-my-strap')
+        }}
+        className="container-page grid items-center gap-4 py-6 md:grid-cols-[auto_1fr_auto] md:gap-6"
       >
-        <option value="">Choose a brand…</option>
-        {smart.length ? (
-          <optgroup label="Smartwatches">
-            {smart.map((b) => (
-              <option key={b._id} value={b.slug}>
-                {b.name}
-              </option>
-            ))}
-          </optgroup>
-        ) : null}
-        {traditional.length ? (
-          <optgroup label="Watches">
-            {traditional.map((b) => (
-              <option key={b._id} value={b.slug}>
-                {b.name}
-              </option>
-            ))}
-          </optgroup>
-        ) : null}
-      </select>
+        <div className="flex items-center gap-3">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand text-white">
+            <Icon name="watch" className="size-5" />
+          </span>
+          <div>
+            <h2 id="find-strap-band" className="font-sans text-base font-semibold">
+              Find my strap
+            </h2>
+            <p className="text-sm text-muted">Pick your watch. We show only the straps that fit it.</p>
+          </div>
+        </div>
 
-      <Button type="submit" variant="accent" size="lg" className="mt-4 w-full">
-        Show my straps
-        <Icon name="arrowRight" className="size-4" />
-      </Button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <label htmlFor="hero-brand" className="sr-only">
+            Watch brand
+          </label>
+          <select
+            id="hero-brand"
+            value={brand}
+            onChange={(event) => setBrand(event.target.value)}
+            className="h-12 w-full rounded-full border border-line bg-paper px-4 text-sm focus:border-ink focus:outline-none"
+          >
+            <option value="">Choose your watch brand…</option>
+            {smart.length ? (
+              <optgroup label="Smartwatches">
+                {smart.map((b) => (
+                  <option key={b._id} value={b.slug}>
+                    {b.name}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+            {traditional.length ? (
+              <optgroup label="Watches">
+                {traditional.map((b) => (
+                  <option key={b._id} value={b.slug}>
+                    {b.name}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+          </select>
+          <Button type="submit" variant="accent" size="lg" className="shrink-0">
+            Show my straps
+            <Icon name="arrowRight" className="size-4" />
+          </Button>
+        </div>
 
-      <p className="mt-4 text-center text-xs text-muted">
-        Watch not listed?{' '}
-        <Link to="/find-my-strap?by=width" className="font-medium text-ink underline underline-offset-2">
-          Search by lug width
-        </Link>
-      </p>
-    </form>
+        <p className="text-sm text-muted md:text-right">
+          Watch not listed?{' '}
+          <Link to="/find-my-strap?by=width" className="font-medium text-ink underline underline-offset-2">
+            Search by lug width
+          </Link>
+        </p>
+      </form>
+    </section>
   )
 }
 
-function Hero({ title, eyebrow }) {
+/**
+ * The hero: words on the left, a picture on the right (the photo from
+ * Store settings, else our own drawing), with Find My Strap right below.
+ */
+function Hero({ title, eyebrow, image }) {
   const { data: colors = [] } = useColors()
 
   return (
-    <section className="relative overflow-hidden bg-sand">
-      <div className="container-page grid items-center gap-10 py-14 lg:grid-cols-[1.2fr_1fr] lg:py-24">
-        <div>
-          {eyebrow ? <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cognac">{eyebrow}</p> : null}
-          <h1 className="mt-4 text-4xl leading-[1.05] sm:text-5xl lg:text-6xl">{title}</h1>
-          <p className="mt-5 max-w-xl text-base text-ink-soft sm:text-lg">
-            Leather, suede, sailcloth, rubber and nylon straps from 16 to 24mm, plus bands for Apple Watch, Pixel
-            Watch and Garmin.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button to="/shop" size="lg">
-              Shop all straps
-            </Button>
-            <Button to="/shop?onSale=true" variant="outline" size="lg">
-              View sale
-            </Button>
+    <>
+      <section className="relative overflow-hidden bg-sand">
+        {/* A lighter panel behind the words, cut on a slant. */}
+        <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[62%] bg-paper/55 [clip-path:polygon(0_0,100%_0,82%_100%,0_100%)] lg:block" aria-hidden="true" />
+
+        <div className="container-page grid items-center gap-10 py-12 lg:min-h-[34rem] lg:grid-cols-2 lg:py-20">
+          <div className="relative z-10">
+            {eyebrow ? (
+              <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-cognac">
+                {eyebrow}
+                <span className="h-px w-10 bg-cognac/60" aria-hidden="true" />
+              </p>
+            ) : null}
+            <h1 className="mt-4 text-4xl leading-[1.05] sm:text-5xl lg:text-6xl">{title}</h1>
+            <p className="mt-5 max-w-xl text-base text-ink-soft sm:text-lg">
+              Leather, suede, sailcloth, rubber and nylon straps from 16 to 24mm, plus bands for Apple Watch, Pixel
+              Watch and Garmin.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link
+                to="/shop"
+                className="inline-flex h-13 items-center gap-2 rounded-full bg-brand px-7 text-base font-medium text-white shadow-lg shadow-brand/20 transition hover:bg-brand/90"
+              >
+                Shop all straps
+                <Icon name="arrowRight" className="size-4" />
+              </Link>
+              <Link
+                to="/shop?onSale=true"
+                className="inline-flex h-13 items-center rounded-full border border-cognac/60 px-7 text-base font-medium text-ink transition hover:border-cognac hover:bg-paper"
+              >
+                View sale
+              </Link>
+            </div>
+
+            {colors.length ? (
+              <div className="mt-10 flex items-center gap-3" aria-hidden="true">
+                <div className="flex -space-x-1.5">
+                  {colors.slice(0, 8).map((color) => (
+                    <span key={color._id} className="size-7 rounded-full border-2 border-sand shadow-sm" style={{ backgroundColor: color.hexCode }} />
+                  ))}
+                </div>
+                <span className="text-sm text-muted">{colors.length} colours</span>
+              </div>
+            ) : null}
           </div>
 
-          {colors.length ? (
-            <div className="mt-10 flex items-center gap-3" aria-hidden="true">
-              <div className="flex -space-x-1.5">
-                {colors.slice(0, 8).map((color) => (
-                  <span
-                    key={color._id}
-                    className="size-6 rounded-full border-2 border-sand"
-                    style={{ backgroundColor: color.hexCode }}
-                  />
-                ))}
-              </div>
-              <span className="text-sm text-muted">{colors.length} colours</span>
-            </div>
-          ) : null}
+          {/* On wide screens the picture runs to the window's edge. */}
+          <div className="relative -mx-4 sm:mx-0 lg:absolute lg:inset-y-0 lg:right-0 lg:w-1/2">
+            {image ? (
+              <img
+                src={image}
+                alt=""
+                className="aspect-[16/13] w-full object-cover sm:rounded-card lg:aspect-auto lg:h-full lg:rounded-none lg:[clip-path:polygon(14%_0,100%_0,100%_100%,0_100%)]"
+              />
+            ) : (
+              <HeroArt className="aspect-[16/15] h-auto w-full sm:rounded-card lg:aspect-auto lg:h-full lg:rounded-none lg:[clip-path:polygon(14%_0,100%_0,100%_100%,0_100%)]" />
+            )}
+          </div>
         </div>
-
-        <HeroPicker />
-      </div>
-    </section>
+      </section>
+      <FindStrapBand />
+    </>
   )
 }
 
@@ -334,9 +374,9 @@ export default function HomePage() {
   return (
     <>
       {hasHero ? null : <h1 className="sr-only">{storeName}</h1>}
-      {visible.map(({ type, title, eyebrow, limit }) => {
+      {visible.map(({ type, title, eyebrow, limit, image }) => {
         const Section = SECTIONS[type]
-        return <Section key={type} title={title} eyebrow={eyebrow} limit={limit} />
+        return <Section key={type} title={title} eyebrow={eyebrow} limit={limit} image={image} />
       })}
     </>
   )

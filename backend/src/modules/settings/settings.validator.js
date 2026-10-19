@@ -1,6 +1,7 @@
 const { body } = require("express-validator");
 
 const { HOMEPAGE_SECTION_TYPES, PRODUCT_SECTION_TYPES } = require("../../constants/enums");
+const { isUploadedImage } = require("../../utils/validators");
 
 const text = (name, label, { min = 0, max }) =>
   body(name)
@@ -110,6 +111,18 @@ const updateSettingsRules = [
     .trim()
     .isLength({ max: 60 })
     .withMessage("The small line above a heading can be up to 60 characters"),
+  body("homepageSections.*.image")
+    .optional()
+    .isString()
+    .bail()
+    .trim()
+    .custom((value) => value === "" || /^https:\/\/\S+$/i.test(value) || isUploadedImage(value))
+    .withMessage("The hero photo must be an uploaded image or an https address")
+    .custom((value, { req, path }) => {
+      const index = Number(path.match(/\[(\d+)\]/)[1]);
+      return req.body.homepageSections[index].type === "hero";
+    })
+    .withMessage("Only the hero has a photo"),
   body("homepageSections.*.isVisible").isBoolean().withMessage("isVisible must be true or false").toBoolean(),
   body("homepageSections.*.limit")
     .optional()

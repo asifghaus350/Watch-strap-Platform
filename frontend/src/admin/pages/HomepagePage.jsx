@@ -7,11 +7,12 @@ import { Button, ErrorState, Skeleton } from '../../components/common/ui'
 import { useToast } from '../../context/ToastContext'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { SelectField, TextField, ToggleField } from '../components/fields'
+import ImageUploader from '../components/ImageUploader'
 import PageHeader from '../components/PageHeader'
 
 /** What each section is, in the admin's words. */
 const SECTION_INFO = {
-  hero: ['Hero banner', 'The big heading with the watch picker at the top'],
+  hero: ['Hero banner', 'The big heading and picture at the top, with the watch picker right below'],
   strap_types: ['Strap types', 'Leather, suede, sailcloth… from your strap-type categories'],
   best_sellers: ['Best sellers', 'Products marked or selling as best sellers'],
   lug_widths: ['Lug widths', 'One button per lug width'],
@@ -93,6 +94,17 @@ function SectionRow({ section, index, count, error, onChange, onMove }) {
         </div>
         <ToggleField id={`${id}-visible`} label="Show" checked={section.isVisible} onChange={(isVisible) => onChange({ isVisible })} />
       </div>
+      {section.type === 'hero' ? (
+        <div className="mt-4">
+          <ImageUploader
+            label="Hero photo (optional)"
+            hint="A wide photo of your straps, at least 1600 px across. Without one, the store's own drawing is shown. Use only your own photos."
+            value={section.image ? [section.image] : []}
+            onChange={(images) => onChange({ image: images[0] ?? '' })}
+            max={1}
+          />
+        </div>
+      ) : null}
     </li>
   )
 }
@@ -123,12 +135,13 @@ function SectionsEditor({ initial, onSaved }) {
 
     setSaving(true)
     try {
-      const payload = sections.map(({ type, title, eyebrow, isVisible, limit }) => ({
+      const payload = sections.map(({ type, title, eyebrow, isVisible, limit, image }) => ({
         type,
         title: title.trim(),
         eyebrow: (eyebrow ?? '').trim(),
         isVisible,
         ...(limit !== undefined ? { limit } : {}),
+        ...(type === 'hero' ? { image: image ?? '' } : {}),
       }))
       const { data } = await settingsApi.update({ homepageSections: payload })
       onSaved(data)
