@@ -3,6 +3,7 @@ const express = require("express");
 const settingsService = require("./settings.service");
 const { canSendWhatsApp } = require("../notifications/whatsapp");
 const shiprocket = require("../shipping/shiprocket");
+const { onlineMode } = require("../payments/razorpay");
 const { updateSettingsRules } = require("./settings.validator");
 const validate = require("../../middleware/validate");
 const { adminOnly } = require("../../middleware/auth");
@@ -14,7 +15,7 @@ const router = express.Router();
 // shipping rules and homepage sections, plus `features` the server has set up
 router.get("/", async (req, res) => {
   const data = await settingsService.getSettings();
-  sendSuccess(res, { message: "Store settings retrieved", data: { ...data, features: { whatsappUpdates: canSendWhatsApp(), courierBooking: shiprocket.isConfigured() } } });
+  sendSuccess(res, { message: "Store settings retrieved", data: { ...data, features: { whatsappUpdates: canSendWhatsApp(), courierBooking: shiprocket.isConfigured(), onlinePayment: onlineMode() } } });
 });
 
 // PUT /api/settings — admin, partial. homepageSections (when sent) is the

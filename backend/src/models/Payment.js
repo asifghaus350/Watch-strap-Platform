@@ -27,7 +27,7 @@ const paymentSchema = new mongoose.Schema(
       required: true,
     },
 
-    // "cod" or "mockpay" (the simulated gateway)
+    // "cod", "razorpay" or "mockpay" (the simulated gateway)
     provider: {
       type: String,
       required: true,
@@ -81,6 +81,12 @@ const paymentSchema = new mongoose.Schema(
 
     refundedAt: {
       type: Date,
+      default: null,
+    },
+
+    // Razorpay's refund id, when the gateway sent the money back.
+    refundId: {
+      type: String,
       default: null,
     },
   },

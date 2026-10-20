@@ -61,7 +61,15 @@ app.use(
     exposedHeaders: ["Content-Disposition", "X-Row-Count"],
   })
 );
-app.use(express.json({ limit: "1mb" }));
+app.use(
+  express.json({
+    limit: "1mb",
+    // Razorpay signs the exact bytes it sends (payments webhook).
+    verify: (req, res, buffer) => {
+      if (req.originalUrl.startsWith("/api/payments/razorpay-webhook")) req.rawBody = buffer.toString("utf8");
+    },
+  })
+);
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 // /sitemap.xml and /robots.txt (outside /api: search engines ask for them at the root)

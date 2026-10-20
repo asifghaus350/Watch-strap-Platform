@@ -134,7 +134,7 @@ describe("WhatsApp order updates (development: kept in the outbox)", () => {
 
   it("tells the storefront that updates are available", async () => {
     const res = await api().get("/api/settings");
-    expect(res.body.data.features).toEqual({ whatsappUpdates: true, courierBooking: false });
+    expect(res.body.data.features).toEqual({ whatsappUpdates: true, courierBooking: false, onlinePayment: "demo" });
   });
 });
 
@@ -230,6 +230,6 @@ describe("in production without WhatsApp set up", () => {
 
     expect(outbox).toEqual([]);
     expect((await Notification.findOne({ orderId: order._id, channel: "whatsapp" }).lean()).status).toBe("skipped");
-    expect((await api().get("/api/settings")).body.data.features).toEqual({ whatsappUpdates: false, courierBooking: false });
+    expect((await api().get("/api/settings")).body.data.features).toEqual({ whatsappUpdates: false, courierBooking: false, onlinePayment: null });
   });
 });

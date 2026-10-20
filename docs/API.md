@@ -1995,7 +1995,7 @@ Moves the order one step along the lifecycle.
 
 ## Payments
 
-Online payment is **simulated** with the provider `mockpay`. It follows a real gateway's create, pay and verify steps, but no money moves and there is no signature check. All routes need **Signed in**.
+Online payment goes through **Razorpay** when `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set (D42; test keys take no money). Without them, development and tests use a **simulated** provider, `mockpay` (no money, no signature check), and production has no online payment: `GET /settings` tells the storefront which one in `features.onlinePayment` (`"razorpay"`, `"demo"` or `null`), and checkout refuses `paymentMethod: "mock"` when it is `null`. Orders paid online keep `paymentMethod: "mock"` whichever provider is used. All routes except the webhook need **Signed in**.
 
 ### POST /payments/create
 
@@ -2009,10 +2009,10 @@ Opens a new payment attempt for an unpaid online order.
 
 **Behaviour:**
 
-- The payment gets a new `providerOrderId` (`mockpay_order_<hex>`), its status becomes `pending`, and `attempts` goes up by one.
+- The payment gets a new `providerOrderId`, its status becomes `pending`, and `attempts` goes up by one. With Razorpay it is a Razorpay order (`order_...`) for the order total, created through Razorpay's API; otherwise `mockpay_order_<hex>`.
 - If the order's `paymentStatus` was `failed`, it goes back to `pending`.
 
-**Response 201:** `data: { paymentId, orderId, orderNumber, amount, currency: "INR", provider: "mockpay", providerOrderId }`.
+**Response 201:** `data: { paymentId, orderId, orderNumber, amount, currency: "INR", provider: "razorpay" | "mockpay", providerOrderId }`. With Razorpay it also has `keyId` (public) and `prefill: { name, contact, email }` for Razorpay's checkout.
 
 | Error | Status |
 |---|---|
@@ -2021,6 +2021,8 @@ Opens a new payment attempt for an unpaid online order.
 | `This order is <status> and cannot be paid` (not `pending`) | 400 |
 | `Order not found` | 404 |
 | `This order cannot be paid right now` (no pending or failed payment record) | 409 |
+| `Online payment is not available right now.` (production without Razorpay keys) | 503 |
+| Razorpay's error, or `The payment service could not be reached` | 502 |
 
 ### POST /payments/verify
 
@@ -2032,11 +2034,15 @@ Records the gateway's result for the current attempt.
 |---|---|---|---|---|
 | paymentId | body | ObjectId | yes | From create |
 | providerOrderId | body | string | yes | 1 to 100 characters. Must match the current attempt |
-| outcome | body | `success` \| `failure` | yes | The simulated result |
+| outcome | body | `success` \| `failure` | yes | Razorpay: `success` after its checkout's handler, `failure` when it reports a failed payment. Simulated: the chosen result |
+| gatewayPaymentId | body | string | Razorpay success | `razorpay_payment_id` from the checkout |
+| signature | body | string | Razorpay success | `razorpay_signature` from the checkout |
 
 **Outcome `success`:**
 
-- The payment becomes `paid`, with `paidAt` and a `transactionId` (`mockpay_txn_<hex>`).
+- With Razorpay, the signature (HMAC-SHA256 of `<order id>|<payment id>` with the key secret) must match, and the payment, fetched from Razorpay, must belong to this Razorpay order and be for its amount; an authorised payment is captured. A simulated attempt is refused once Razorpay is on (or in production).
+- The payment becomes `paid`, with `paidAt` and a `transactionId` (Razorpay's `pay_...`, or `mockpay_txn_<hex>`).
+- If the order was cancelled meanwhile, a Razorpay payment is refunded straight away and the answer is 400 `This order can no longer be paid. The money taken will be refunded.`
 - The order becomes `paymentStatus: paid` and `orderStatus: confirmed`, with a history entry where `by` is `null` and the note is "Online payment received".
 
 **Outcome `failure`:**
@@ -2052,8 +2058,23 @@ Verifying a payment that is already `paid` changes nothing and returns it, so a 
 | Error | Status |
 |---|---|
 | `This payment attempt has ended. Start a new payment.` (not pending, or a stale `providerOrderId`) | 400 |
+| `We could not confirm this payment...` (bad signature) or `This payment does not match the order.` | 400 |
 | `This order can no longer be paid` (order not `pending`) | 400 |
 | `Payment not found` | 404 |
+
+### POST /payments/razorpay-webhook
+
+**Access:** Public, but only Razorpay can sign it: the `X-Razorpay-Signature` header must be the HMAC-SHA256 of the raw body with `RAZORPAY_WEBHOOK_SECRET`.
+
+Set it up in Razorpay's dashboard (Webhooks) with the events `payment.captured` and `order.paid`. A captured payment for a pending attempt confirms its order exactly as verify does, so an order is confirmed even when the customer closed the tab before our page heard back; for an order that was cancelled meanwhile, the money is refunded. Other events, unknown orders, amounts that do not match and payments already recorded are acknowledged and ignored.
+
+**Response 200:** `data: { handled: true | false }`.
+
+| Error | Status |
+|---|---|
+| `Invalid signature` | 400 |
+
+**Refunds:** cancelling or returning an order paid through Razorpay (`PATCH /orders/:id/cancel`, `PATCH /orders/:id/status`) refunds the full amount through Razorpay's API and stores its `refundId` on the payment. If Razorpay refuses, the change is rolled back and the answer is 502 with Razorpay's message.
 
 ### GET /payments/:id
 

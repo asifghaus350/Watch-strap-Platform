@@ -1,9 +1,10 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../../api/client'
-import { addressApi, authApi, cartApi, orderApi, paymentApi } from '../../api/endpoints'
+import { addressApi, authApi, cartApi, orderApi, paymentApi, settingsApi } from '../../api/endpoints'
+import { DEFAULT_SETTINGS } from '../../config/site'
 import { envelope, renderWithProviders } from '../../test/render'
 import CheckoutPage from './CheckoutPage'
 import MockPaymentPage from './MockPaymentPage'
@@ -14,7 +15,12 @@ vi.mock('../../api/endpoints', () => ({
   addressApi: { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), setDefault: vi.fn() },
   orderApi: { quote: vi.fn(), place: vi.fn(), get: vi.fn(), list: vi.fn(), cancel: vi.fn() },
   paymentApi: { create: vi.fn(), verify: vi.fn() },
+  settingsApi: { get: vi.fn() },
 }))
+
+/** The settings the server sends, with `onlinePayment` as it has it set up (D42). */
+const withOnlinePayment = (onlinePayment) =>
+  settingsApi.get.mockReturnValue(envelope({ ...DEFAULT_SETTINGS, features: { onlinePayment } }))
 
 const summary = (overrides = {}) => ({
   itemCount: 1,
@@ -62,6 +68,7 @@ const order = (overrides = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  withOnlinePayment('demo')
   localStorage.setItem('ws_token', 'jwt')
   authApi.profile.mockReturnValue(envelope({ user: { name: 'Asha Rao', email: 'asha@example.com', role: 'customer' } }))
   cartApi.get.mockReturnValue(envelope(quote()))
@@ -155,6 +162,16 @@ describe('CheckoutPage', () => {
 
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/checkout/pay/o1'))
     expect(orderApi.place.mock.calls[0][0]).toMatchObject({ addressId: 'a1', paymentMethod: 'mock' })
+  })
+
+  it('offers only cash on delivery when the server has no online payment', async () => {
+    withOnlinePayment(null)
+    renderCheckout()
+
+    const online = await screen.findByRole('radio', { name: /Pay online/ })
+    await waitFor(() => expect(online).toBeDisabled())
+    expect(screen.getByText('Not available yet. Please choose cash on delivery.')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /Cash on delivery/ })).toBeChecked()
   })
 
   it('shows why an order could not be placed and keeps the same key for a retry', async () => {
@@ -273,6 +290,57 @@ describe('MockPaymentPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Your bank declined the payment')
     expect(screen.getByRole('button', { name: 'Pay ₹2,499' })).toBeEnabled()
+  })
+
+  describe('with Razorpay', () => {
+    let options
+    beforeEach(() => {
+      withOnlinePayment('razorpay')
+      paymentApi.create.mockReturnValue(
+        envelope({ paymentId: 'pay1', provider: 'razorpay', providerOrderId: 'order_R1', keyId: 'rzp_test_key', amount: 249900, currency: 'INR', orderNumber: 'WS-260930-0001', prefill: { name: 'Asha Rao' } })
+      )
+      window.Razorpay = vi.fn(function Razorpay(given) {
+        options = given
+        this.open = vi.fn()
+      })
+    })
+    afterEach(() => {
+      delete window.Razorpay
+    })
+
+    it('opens Razorpay and verifies with its payment id and signature', async () => {
+      const user = userEvent.setup()
+      paymentApi.verify.mockReturnValue(envelope({ payment: { status: 'paid' }, order: { orderStatus: 'confirmed' } }))
+      renderPayment()
+
+      expect(await screen.findByText(/Razorpay's secure window/)).toBeInTheDocument()
+      expect(screen.queryByText(/Demo payment page/)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Simulate a failed payment' })).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Pay ₹2,499' }))
+      await waitFor(() => expect(window.Razorpay).toHaveBeenCalled())
+      expect(options).toMatchObject({ key: 'rzp_test_key', order_id: 'order_R1', amount: 249900, prefill: { name: 'Asha Rao' } })
+      options.handler({ razorpay_payment_id: 'pay_X', razorpay_signature: 'sig' })
+
+      await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/account/orders/o1?placed=1'))
+      expect(paymentApi.verify).toHaveBeenCalledWith(
+        { paymentId: 'pay1', providerOrderId: 'order_R1', outcome: 'success', gatewayPaymentId: 'pay_X', signature: 'sig' },
+        'o1'
+      )
+    })
+
+    it('does nothing when the customer closes the Razorpay window', async () => {
+      const user = userEvent.setup()
+      renderPayment()
+
+      await screen.findByText(/Razorpay's secure window/)
+      await user.click(screen.getByRole('button', { name: 'Pay ₹2,499' }))
+      await waitFor(() => expect(window.Razorpay).toHaveBeenCalled())
+      options.modal.ondismiss()
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Pay ₹2,499' })).toBeEnabled())
+      expect(paymentApi.verify).not.toHaveBeenCalled()
+    })
   })
 
   it('leaves the page when there is nothing to pay', async () => {

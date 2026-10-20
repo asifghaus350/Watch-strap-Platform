@@ -40,6 +40,32 @@ const migrations = [
       return `${missing.length} subscriber(s) updated`;
     },
   },
+  {
+    // 2026-10-20: policies for watches (returns, warranty, COD limit). Pages an
+    // admin has edited since the seed are left alone; the new text is in seed/data/content.js.
+    name: "Policy pages for watches",
+    async up(db) {
+      const { pages } = require("./data/content");
+      const pagesCollection = db.collection("cmspages");
+      const now = new Date();
+      const done = [];
+      for (const slug of ["shipping", "returns", "warranty", "privacy", "terms"]) {
+        const page = pages.find((item) => item.slug === slug);
+        const current = await pagesCollection.findOne({ slug });
+        if (!current) {
+          await pagesCollection.insertOne({ ...page, status: "published", publishedAt: now, createdAt: now, updatedAt: now });
+          done.push(`${slug} added`);
+        } else if (current.updatedAt - current.createdAt < 1000 && (current.body !== page.body || current.sortOrder !== page.sortOrder)) {
+          await pagesCollection.updateOne(
+            { _id: current._id },
+            { $set: { body: page.body, summary: page.summary, sortOrder: page.sortOrder, updatedAt: now, createdAt: now } }
+          );
+          done.push(`${slug} updated`);
+        }
+      }
+      return done.length ? done.join(", ") : "nothing to change";
+    },
+  },
 ];
 
 const migrate = async () => {

@@ -37,6 +37,13 @@ const PAYMENT_OPTIONS = [
   },
 ]
 
+/** The online option's line, by what the server has set up (D42). */
+const ONLINE_TEXT = {
+  razorpay: 'UPI, card, net banking or wallet, paid securely through Razorpay.',
+  demo: PAYMENT_OPTIONS[1].text,
+}
+const ONLINE_OFF = 'Not available yet. Please choose cash on delivery.'
+
 function Section({ step, title, children, action }) {
   return (
     <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
@@ -168,12 +175,12 @@ function GuestDetailsStep({ email, onEmailChange, emailError, formHandle, onPhon
  * Cash on delivery stops above the store's limit (M11 Part 4: ₹15,000);
  * the option stays on screen, switched off, saying why.
  */
-function PaymentStep({ method, onChange, notes, onNotesChange, codBlocked, children }) {
+function PaymentStep({ method, onChange, notes, onNotesChange, codBlocked, onlineOff, onlineText, children }) {
   return (
     <Section step={2} title="Payment">
       <div className="space-y-3">
         {PAYMENT_OPTIONS.map((option) => {
-          const off = option.value === 'cod' && Boolean(codBlocked)
+          const off = option.value === 'cod' ? Boolean(codBlocked) : onlineOff
           return (
             <RadioCard
               key={option.value}
@@ -187,7 +194,9 @@ function PaymentStep({ method, onChange, notes, onNotesChange, codBlocked, child
                 <Icon name={option.icon} className="size-5 text-cognac" />
                 {option.title}
               </span>
-              <span className="mt-1 block text-sm text-ink-soft">{off ? codBlocked : option.text}</span>
+              <span className="mt-1 block text-sm text-ink-soft">
+                {option.value === 'cod' ? (off ? codBlocked : option.text) : off ? ONLINE_OFF : onlineText || option.text}
+              </span>
             </RadioCard>
           )
         })}
@@ -416,7 +425,12 @@ export default function CheckoutPage() {
     : total > codLimit
       ? `Available on orders up to ${formatPrice(codLimit)}. Please pay online for this order.`
       : null
-  const paymentMethod = codBlocked && chosenPayment === 'cod' ? 'mock' : chosenPayment
+  // Online payment as the server has it: Razorpay, the demo page, or off (production without keys).
+  const onlineMode = settings.features ? settings.features.onlinePayment : 'demo'
+  const onlineOff = !onlineMode
+  const paymentMethod = onlineOff ? 'cod' : codBlocked && chosenPayment === 'cod' ? 'mock' : chosenPayment
+  // Neither way to pay works for this order: say so instead of letting it fail.
+  const cannotPay = onlineOff && Boolean(codBlocked)
 
   // Vintage pieces are held for this shopper while they check out (M11 Part 4).
   const vintageIds = (quote.data?.items || []).filter((line) => line.condition === 'vintage').map((line) => line.variantId).join(',')
@@ -595,7 +609,15 @@ export default function CheckoutPage() {
             ) : (
               <AddressStep addresses={addresses} selectedId={addressId} onSelect={setAddressId} formHandle={addressForm} />
             )}
-            <PaymentStep method={paymentMethod} onChange={setPaymentMethod} notes={notes} onNotesChange={setNotes} codBlocked={codBlocked}>
+            <PaymentStep
+              method={paymentMethod}
+              onChange={setPaymentMethod}
+              notes={notes}
+              onNotesChange={setNotes}
+              codBlocked={codBlocked}
+              onlineOff={onlineOff}
+              onlineText={ONLINE_TEXT[onlineMode]}
+            >
               {offerWhatsApp ? (
                 <WhatsAppOptIn
                   checked={whatsapp}
@@ -635,6 +657,11 @@ export default function CheckoutPage() {
                 minutes.
               </p>
             ) : null}
+            {cannotPay ? (
+              <p role="alert" className="mt-5 rounded-lg bg-sale/10 px-3 py-2.5 text-sm text-sale">
+                This order is above the cash on delivery limit, and online payment is not available yet. Please contact us to place it.
+              </p>
+            ) : null}
             {placeError ? (
               <p role="alert" className="mt-5 rounded-lg bg-sale/10 px-3 py-2.5 text-sm text-sale">
                 {placeError}
@@ -645,7 +672,7 @@ export default function CheckoutPage() {
               variant="accent"
               className="mt-6 w-full"
               loading={placing}
-              disabled={quote.data.summary.hasIssues || quote.isFetching || addresses.isLoading}
+              disabled={quote.data.summary.hasIssues || quote.isFetching || addresses.isLoading || cannotPay}
               onClick={placeOrder}
             >
               {paymentMethod === 'mock'
