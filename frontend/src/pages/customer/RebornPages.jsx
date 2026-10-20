@@ -220,14 +220,23 @@ function BrandTiles({ makers, compact = false }) {
     <ul className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${compact ? 'lg:grid-cols-4 xl:grid-cols-8' : 'lg:grid-cols-4'}`}>
       {makers.map((maker) => (
         <li key={maker._id}>
-          <Link to={`/reborn/brand/${maker.slug}`} className="flex h-full flex-col rounded-card border border-line bg-surface p-4 hover:border-ink">
-            {maker.logo ? <img src={thumbnail(maker.logo)} alt="" className="mb-3 h-8 w-auto self-start object-contain" /> : null}
-            <span className={`font-display ${compact ? 'text-lg' : 'text-xl'}`}>{maker.name}</span>
-            <span className={`mt-1 text-xs font-medium ${maker.isAuthorised ? 'text-forest' : 'text-muted'}`}>
-              {maker.isAuthorised ? 'Authorised dealer' : 'Vintage only'}
-            </span>
-            <span className="mt-auto pt-3 text-xs text-muted">
-              {[maker.counts.new ? `${maker.counts.new} new` : null, maker.counts.vintage ? `${maker.counts.vintage} vintage` : null].filter(Boolean).join(' · ')}
+          <Link to={`/reborn/brand/${maker.slug}`} className="flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface hover:border-ink">
+            {/* The brand's tile photo (Watch brands), or its newest watch's. */}
+            {maker.tileImage ? (
+              <img src={thumbnail(maker.tileImage)} alt="" loading="lazy" className="h-24 w-full bg-sand object-cover" />
+            ) : null}
+            <span className="flex flex-1 flex-col p-4">
+              {maker.logo ? (
+                <img src={thumbnail(maker.logo)} alt={maker.name} className="h-6 w-auto max-w-full self-start object-contain object-left" />
+              ) : (
+                <span className={`font-display ${compact ? 'text-lg' : 'text-xl'}`}>{maker.name}</span>
+              )}
+              <span className={`mt-1 text-xs font-medium ${maker.isAuthorised ? 'text-forest' : 'text-muted'}`}>
+                {maker.isAuthorised ? 'Authorised dealer' : 'Vintage only'}
+              </span>
+              <span className="mt-auto pt-3 text-xs text-muted">
+                {[maker.counts.new ? `${maker.counts.new} new` : null, maker.counts.vintage ? `${maker.counts.vintage} vintage` : null].filter(Boolean).join(' · ')}
+              </span>
             </span>
           </Link>
         </li>
