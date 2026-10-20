@@ -669,6 +669,7 @@ const makerForm = (maker) => ({
   isAuthorised: maker?.isAuthorised ?? true,
   logo: maker?.logo ? [maker.logo] : [],
   banner: maker?.banner ? [maker.banner] : [],
+  tileImage: maker?.tileImage ? [maker.tileImage] : [],
   sortOrder: asText(maker?.sortOrder ?? 0),
 })
 
@@ -695,6 +696,7 @@ function MakerForm({ maker, onSaved, onCancel }) {
       isAuthorised: values.isAuthorised,
       logo: values.logo[0] ?? '',
       banner: values.banner[0] ?? '',
+      tileImage: values.tileImage[0] ?? '',
       sortOrder: Number(values.sortOrder) || 0,
     }
     setSaving(true)
@@ -742,7 +744,14 @@ function MakerForm({ maker, onSaved, onCancel }) {
         onChange={(value) => set('isAuthorised', value)}
       />
       <ImageUploader label="Logo (with the brand's permission)" value={values.logo} onChange={(images) => set('logo', images)} max={1} />
-      <ImageUploader label="Banner" value={values.banner} onChange={(images) => set('banner', images)} max={1} />
+      <ImageUploader label="Banner" hint="Across the top of the brand's page." value={values.banner} onChange={(images) => set('banner', images)} max={1} />
+      <ImageUploader
+        label="Tile photo"
+        hint="On the brand's tile on the Watch Reborn home: one watch, on the right. Without one, the brand's newest watch photo is used. Only photos you may use."
+        value={values.tileImage}
+        onChange={(images) => set('tileImage', images)}
+        max={1}
+      />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" loading={saving}>
           {maker ? 'Save brand' : 'Add brand'}

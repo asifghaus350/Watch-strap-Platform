@@ -58,4 +58,17 @@ export const DEFAULT_SETTINGS = {
     section('newsletter', 'New straps and offers, once a month', 'Newsletter'),
     section('trust', 'Why shop with us', ''),
   ].map((item, order) => ({ ...item, order })),
+  // The Watch Reborn home (/reborn), edited on admin Homepage → Watches.
+  rebornHomeSections: [
+    section('hero', 'New watches, and vintage ones with a story', 'Watch Reborn', {
+      image: '',
+      text: 'Brand-new watches with the official warranty, and pre-owned pieces checked by our watchmaker. Every watch knows its lug width, so the right strap is one tap away.',
+    }),
+    section('conditions', 'New or vintage', '', { text: '', images: ['', ''] }),
+    section('brands', 'Shop by brand', 'Brands', { text: 'Explore watches from the brands we sell, new and vintage.' }),
+    section('highlights', 'Highlights', '', { text: '' }),
+    section('new_arrivals', 'New arrivals', 'Just in', { text: '', limit: 8 }),
+    section('best_sellers', 'Best sellers', 'Customers love', { text: '', limit: 8 }),
+    section('vintage_picks', 'Vintage picks', 'One of each', { text: '', limit: 8 }),
+  ].map((item, order) => ({ ...item, order })),
 }

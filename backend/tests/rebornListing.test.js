@@ -247,6 +247,27 @@ describe("Watch Reborn listings (M11 Part 2)", () => {
     expect(home.body.data.newArrivals.map((watch) => watch.name).sort()).toEqual(["Casio Vintage A168", "Titan Neo Splash", "Titan Raga Rose"]);
     expect(home.body.data.vintagePicks.map((watch) => watch.name)).toEqual(["1970s HMT Janata"]);
     expect(home.body.data.tiles.map((tile) => tile.title)).toEqual(["Live tile"]);
+    // A brand tile shows its own photo, or else its newest watch's.
+    await WatchMaker.updateOne({ slug: "casio" }, { tileImage: "https://images.example.com/casio-tile.webp" });
+    await Product.updateOne({ slug: "titan-raga-rose" }, { images: ["https://images.example.com/raga.webp"] });
+    const again = (await api().get("/api/reborn/home")).body.data;
+    expect(again.makers.find((maker) => maker.slug === "casio").tileImage).toBe("https://images.example.com/casio-tile.webp");
+    expect(again.makers.find((maker) => maker.slug === "titan").tileImage).toBe("https://images.example.com/raga.webp");
+
+    // The admin's limit for a section caps its watches.
+    const { token } = await createAdmin();
+    const settings = (await api().get("/api/settings")).body.data;
+    const rebornHomeSections = settings.rebornHomeSections.map(({ type, title, eyebrow, text, isVisible, limit, image }) => ({
+      type,
+      title,
+      eyebrow,
+      text,
+      isVisible,
+      ...(limit ? { limit: type === "new_arrivals" ? 4 : limit } : {}),
+      ...(type === "hero" ? { image } : {}),
+    }));
+    expect((await api().put("/api/settings").set(bearer(token)).send({ rebornHomeSections })).status).toBe(200);
+    expect((await api().get("/api/reborn/home")).body.data.newArrivals).toHaveLength(3);
 
     const brand = await api().get("/api/reborn/brands/hmt");
     expect(brand.body.data).toMatchObject({ name: "HMT", isAuthorised: false, counts: { new: 0, vintage: 1 } });

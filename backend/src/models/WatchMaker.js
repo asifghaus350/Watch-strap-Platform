@@ -16,6 +16,9 @@ const watchMakerSchema = new mongoose.Schema(
     // Only with the brand's permission (dealer agreement).
     logo: { type: String, trim: true, default: null },
     banner: { type: String, trim: true, default: null },
+    // The photo on the brand's tile (Watch Reborn home and All watches);
+    // without one, the tile shows the brand's newest watch.
+    tileImage: { type: String, trim: true, default: null },
     // The store is an authorised dealer: new watches carry the brand's warranty.
     isAuthorised: { type: Boolean, default: false },
     countryOfOrigin: { type: String, trim: true, maxlength: 60, default: null },

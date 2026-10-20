@@ -185,6 +185,23 @@ const HOMEPAGE_SECTION_TYPES = Object.freeze([
 // Sections that list products and accept a `limit`.
 const PRODUCT_SECTION_TYPES = Object.freeze(["best_sellers", "new_arrivals", "on_sale"]);
 
+/**
+ * The Watch Reborn home's sections (its own list in store settings, edited
+ * on the same admin Homepage screen under "Watches").
+ */
+const REBORN_HOME_SECTION_TYPES = Object.freeze([
+  "hero",
+  "conditions",
+  "brands",
+  "highlights",
+  "new_arrivals",
+  "best_sellers",
+  "vintage_picks",
+]);
+
+// Watch Reborn sections that list watches and accept a `limit`.
+const REBORN_PRODUCT_SECTION_TYPES = Object.freeze(["new_arrivals", "best_sellers", "vintage_picks"]);
+
 // Order updates go out on these channels (D43): WhatsApp for customers who
 // asked, email to every customer with an email, SMS when a provider is set up.
 const NOTIFICATION_CHANNELS = Object.freeze(["whatsapp", "email", "sms"]);
@@ -197,6 +214,8 @@ module.exports = {
   COURIER_PROVIDERS,
   HOMEPAGE_SECTION_TYPES,
   PRODUCT_SECTION_TYPES,
+  REBORN_HOME_SECTION_TYPES,
+  REBORN_PRODUCT_SECTION_TYPES,
   USER_ROLES,
   CATEGORY_TYPES,
   LUG_WIDTH_UNITS,

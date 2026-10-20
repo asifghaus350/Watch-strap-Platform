@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { adminPromoTileApi, authApi, rebornApi } from '../../api/endpoints'
+import { adminPromoTileApi, authApi, rebornApi, settingsApi } from '../../api/endpoints'
+import { DEFAULT_SETTINGS } from '../../config/site'
 import PromoTilesPage from '../../admin/pages/PromoTilesPage'
 import CompareBar from '../../components/product/CompareBar'
 import { clearWatchCompare, reloadWatchCompare } from '../../hooks/useCompare'
@@ -16,6 +17,7 @@ vi.mock('../../api/endpoints', () => ({
   authApi: { profile: vi.fn(), logout: vi.fn() },
   cartApi: { get: vi.fn(), preview: vi.fn(), merge: vi.fn() },
   rebornApi: { home: vi.fn(), watches: vi.fn(), watch: vi.fn(), brands: vi.fn(), brand: vi.fn(), tiles: vi.fn() },
+  settingsApi: { get: vi.fn() },
   adminPromoTileApi: { list: vi.fn(), create: vi.fn(), update: vi.fn(), setStatus: vi.fn(), remove: vi.fn() },
   adminCatalogApi: { uploadImages: vi.fn() },
 }))
@@ -71,6 +73,7 @@ beforeEach(() => {
   act(() => clearWatchCompare())
   rebornApi.tiles.mockReturnValue(envelope([]))
   rebornApi.brands.mockReturnValue(envelope([]))
+  settingsApi.get.mockReturnValue(envelope(DEFAULT_SETTINGS))
 })
 
 describe('Watch Reborn filters in the URL', () => {
@@ -227,6 +230,64 @@ describe('Watch Reborn home (M11 Part 2)', () => {
     expect(screen.getByRole('heading', { name: 'New arrivals' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Best sellers' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: '1970s HMT Janata' }).closest('article')).toHaveTextContent('Vintage · 1970s · Good')
+  })
+})
+
+describe('Watch Reborn home from the admin (Homepage → Watches)', () => {
+  it('follows the saved order, words, photo and hidden sections', async () => {
+    const sections = DEFAULT_SETTINGS.rebornHomeSections
+    const by = (type, changes = {}) => ({ ...sections.find((section) => section.type === type), ...changes })
+    settingsApi.get.mockReturnValue(
+      envelope({
+        ...DEFAULT_SETTINGS,
+        rebornHomeSections: [
+          by('hero', { title: 'Watches worth keeping', text: 'Hand-picked, new and old.', image: 'https://images.example.com/hero.webp' }),
+          by('brands', { title: 'Our brands', text: 'Pick a brand.' }),
+          by('vintage_picks', { title: 'Old souls' }),
+          by('conditions', { isVisible: false, images: ['https://images.example.com/new.webp', ''] }),
+          by('highlights'),
+          by('new_arrivals', { isVisible: false }),
+          by('best_sellers'),
+        ],
+      })
+    )
+    rebornApi.home.mockReturnValue(
+      envelope({
+        counts: { new: 3, vintage: 1 },
+        makers: [{ _id: 'm1', name: 'Titan', slug: 'titan', isAuthorised: true, counts: { new: 6, vintage: 0 }, tileImage: 'https://images.example.com/titan.webp' }],
+        newArrivals: [card()],
+        bestSellers: [],
+        vintagePicks: [card({ _id: 'v1', name: '1970s HMT Janata', condition: 'vintage', vintage: { grade: 'good', decade: '1970s' } })],
+        tiles: [],
+      })
+    )
+    renderWithProviders(<RebornHomePage />, { url: '/reborn' })
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Watches worth keeping' })).toBeInTheDocument()
+    expect(screen.getByText('Hand-picked, new and old.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Our brands' })).toBeInTheDocument()
+    expect(screen.getByText('Pick a brand.')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'All watches' })).toHaveLength(2)
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+    expect(headings).toEqual(['Our brands', 'Old souls'])
+    expect(screen.queryByText('3 on sale')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'New arrivals' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^Titan\s*Authorised/ }).querySelector('img')).toHaveAttribute('src', 'https://images.example.com/titan.webp')
+  })
+})
+
+describe('New and Vintage card photos', () => {
+  it('shows the photo the admin chose on each card', async () => {
+    const sections = DEFAULT_SETTINGS.rebornHomeSections.map((section) =>
+      section.type === 'conditions' ? { ...section, images: ['', 'https://images.example.com/vintage.webp'] } : section
+    )
+    settingsApi.get.mockReturnValue(envelope({ ...DEFAULT_SETTINGS, rebornHomeSections: sections }))
+    rebornApi.home.mockReturnValue(envelope({ counts: { new: 3, vintage: 1 }, makers: [], newArrivals: [], bestSellers: [], vintagePicks: [], tiles: [] }))
+    renderWithProviders(<RebornHomePage />, { url: '/reborn' })
+
+    const vintage = await screen.findByRole('link', { name: /^Vintage\s*One of each/ })
+    await waitFor(() => expect(vintage.querySelector('img')).toHaveAttribute('src', 'https://images.example.com/vintage.webp'))
+    expect(screen.getByRole('link', { name: /^New\s*Authorised/ }).querySelector('img')).toBeNull()
   })
 })
 

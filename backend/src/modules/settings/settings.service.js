@@ -1,6 +1,17 @@
 const StoreSettings = require("../../models/StoreSettings");
 const storeDefaults = require("../../config/storeDefaults");
-const { HOMEPAGE_SECTION_TYPES, PRODUCT_SECTION_TYPES } = require("../../constants/enums");
+const {
+  HOMEPAGE_SECTION_TYPES,
+  PRODUCT_SECTION_TYPES,
+  REBORN_HOME_SECTION_TYPES,
+  REBORN_PRODUCT_SECTION_TYPES,
+} = require("../../constants/enums");
+
+/** The two homepages: the strap store's and Watch Reborn's. */
+const HOMEPAGES = {
+  homepageSections: { types: HOMEPAGE_SECTION_TYPES, productTypes: PRODUCT_SECTION_TYPES, withText: false },
+  rebornHomeSections: { types: REBORN_HOME_SECTION_TYPES, productTypes: REBORN_PRODUCT_SECTION_TYPES, withText: true },
+};
 
 const KEY = "store";
 
@@ -34,21 +45,23 @@ const SCALAR_FIELDS = [
  * Saved sections in their order, then any section type the store learned
  * about after the admin last saved (hidden at the end until they place it).
  */
-const mergeSections = (saved) => {
-  if (!saved?.length) saved = storeDefaults.homepageSections;
+const mergeSections = (saved, field = "homepageSections") => {
+  const { types, productTypes, withText } = HOMEPAGES[field];
+  const defaults = storeDefaults[field];
+  if (!saved?.length) saved = defaults;
 
-  const known = saved
-    .filter((section) => HOMEPAGE_SECTION_TYPES.includes(section.type))
-    .sort((a, b) => a.order - b.order);
-  const missing = storeDefaults.homepageSections
+  const known = saved.filter((section) => types.includes(section.type)).sort((a, b) => a.order - b.order);
+  const missing = defaults
     .filter((section) => !known.some((item) => item.type === section.type))
     .map((section) => ({ ...section, isVisible: false }));
 
   return [...known, ...missing].map((section, order) => {
-    const { type, title, eyebrow = "", isVisible = true, limit, image } = section;
+    const { type, title, eyebrow = "", isVisible = true, limit, image, text, images } = section;
     const merged = { type, title, eyebrow, order, isVisible };
-    if (PRODUCT_SECTION_TYPES.includes(type)) merged.limit = limit ?? 4;
+    if (productTypes.includes(type)) merged.limit = limit ?? defaults.find((item) => item.type === type)?.limit ?? 4;
     if (type === "hero") merged.image = image || "";
+    if (withText) merged.text = text ?? "";
+    if (field === "rebornHomeSections" && type === "conditions") merged.images = [images?.[0] || "", images?.[1] || ""];
     return merged;
   });
 };
@@ -64,6 +77,7 @@ const toSettings = (doc) => {
   };
   settings.social = { ...storeDefaults.social, ...(doc?.social || {}) };
   settings.homepageSections = mergeSections(doc?.homepageSections);
+  settings.rebornHomeSections = mergeSections(doc?.rebornHomeSections, "rebornHomeSections");
   settings.updatedAt = doc?.updatedAt ?? null;
 
   return settings;
@@ -85,8 +99,8 @@ const getNewArrivalDays = async () => (await getSettings()).newArrivalDays;
 
 /**
  * Applies a partial update. Nested groups (announcement, social) merge
- * field by field; homepageSections, when sent, is the complete new list
- * and its order is the order of the array.
+ * field by field; homepageSections and rebornHomeSections, when sent, are
+ * the complete new list and its order is the order of the array.
  */
 const updateSettings = async (changes, adminId) => {
   const current = await getSettings();
@@ -97,9 +111,10 @@ const updateSettings = async (changes, adminId) => {
   }
   if (changes.announcement) next.announcement = { ...current.announcement, ...changes.announcement };
   if (changes.social) next.social = { ...current.social, ...changes.social };
-  if (changes.homepageSections) {
-    next.homepageSections = changes.homepageSections.map((section, order) => {
-      const previous = current.homepageSections.find((item) => item.type === section.type);
+  for (const field of Object.keys(HOMEPAGES)) {
+    if (!changes[field]) continue;
+    next[field] = changes[field].map((section, order) => {
+      const previous = current[field].find((item) => item.type === section.type);
       return { ...previous, ...section, order };
     });
   }
@@ -112,7 +127,7 @@ const updateSettings = async (changes, adminId) => {
   ).lean();
 
   const settings = toSettings(doc);
-  const fields = [...SCALAR_FIELDS, "announcement", "social", "homepageSections"];
+  const fields = [...SCALAR_FIELDS, "announcement", "social", ...Object.keys(HOMEPAGES)];
   const changed = fields.filter((field) => JSON.stringify(current[field]) !== JSON.stringify(settings[field]));
 
   return { settings, changed };

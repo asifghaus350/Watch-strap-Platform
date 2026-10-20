@@ -2606,6 +2606,7 @@ The store's own settings live in one document. Anything an admin has not saved y
 | `newArrivalDays` | A product counts as a new arrival for this many days after it is created (or while `isNewArrival` is set) |
 | `social` | `{ instagram, facebook, youtube }`: `https://` links or `""` |
 | `homepageSections` | All 9 sections in display order: `{ type, title, eyebrow, order, isVisible, limit? }`. Types: `hero`, `strap_types`, `best_sellers`, `lug_widths`, `new_arrivals`, `smartwatch_brands`, `craft_story`, `on_sale`, `trust`. Only `best_sellers`, `new_arrivals` and `on_sale` have `limit` (4 to 12 products); only `hero` has `image` (its photo, `""` for the store's own drawing) |
+| `rebornHomeSections` | The Watch Reborn home (`/reborn`), all 7 sections in display order: `{ type, title, eyebrow, text, order, isVisible, limit? }`. Types: `hero`, `conditions` (New and Vintage cards), `brands`, `highlights` (promo tiles placed on `reborn-home`), `new_arrivals`, `best_sellers`, `vintage_picks`. The last three have `limit` (4 to 12 watches, used by `GET /reborn/home`); only `hero` has `image`; `conditions` has `images: [newCardPhoto, vintageCardPhoto]` (`""` for none); `text` is the line under the heading. The `conditions` and `highlights` titles name the section for screen readers only |
 | `updatedAt` | When an admin last saved, or `null` |
 
 ### PUT /settings
@@ -2626,6 +2627,7 @@ The store's own settings live in one document. Anything an admin has not saved y
 | newArrivalDays | body | integer | 1 to 365 |
 | social.instagram / facebook / youtube | body | string | `""` or a link starting with `https://`, up to 200 |
 | homepageSections | body | array | **All 9 sections**, each type once, in the new order. Each is `{ type, title (1 to 120), eyebrow? (up to 60), isVisible, limit? (4 to 12, product sections only), image? (hero only: an uploaded image, an https address or "") }`. `order` is set from the position in the array |
+| rebornHomeSections | body | array | **All 7 Watch Reborn sections**, each type once, in the new order, with the same fields as `homepageSections` plus `text?` (up to 300 characters). `text` is refused on `homepageSections` |
 
 `announcement` and `social` merge field by field, so `{ "announcement": { "isVisible": false } }` keeps the messages. Returns the full settings.
 
