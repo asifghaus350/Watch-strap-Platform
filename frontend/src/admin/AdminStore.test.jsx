@@ -155,6 +155,53 @@ describe('HomepagePage', () => {
     expect(await screen.findByText('Homepage saved')).toBeInTheDocument()
   })
 
+  it('edits the Watch Reborn home on its own tab and saves only its list', async () => {
+    const user = userEvent.setup()
+    settingsApi.update.mockImplementation((body) => envelope({ ...saved, ...body, updatedAt: '2026-10-05T11:00:00.000Z' }))
+    renderAdmin('/admin/homepage')
+
+    await user.click(await screen.findByRole('tab', { name: 'Watches' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/admin/homepage?store=watches')
+    expect(screen.getByRole('link', { name: 'View Watch Reborn home' })).toHaveAttribute('href', '/reborn')
+    const list = screen.getByRole('list', { name: 'Homepage sections, top to bottom' })
+    expect(within(list).getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
+      'Hero banner',
+      'New and vintage cards',
+      'Brands',
+      'Highlights',
+      'New arrivals',
+      'Best sellers',
+      'Vintage picks',
+    ])
+    const rows = [...list.querySelectorAll(':scope > li')]
+    expect(within(rows[2]).getByRole('link', { name: /Watch brands/ })).toHaveAttribute('href', '/admin/reborn/brands')
+    expect(within(rows[1]).getByLabelText('Name (read by screen readers)')).toBeInTheDocument()
+    expect(within(rows[1]).queryByLabelText('Line under the heading (optional)')).not.toBeInTheDocument()
+
+    const line = within(rows[2]).getByLabelText('Line under the heading (optional)')
+    await user.clear(line)
+    await user.type(line, 'Every brand we sell.')
+    await user.selectOptions(within(rows[6]).getByLabelText('Products to show'), '4')
+    await user.click(screen.getByRole('button', { name: 'Move Vintage picks up' }))
+    await user.click(screen.getByRole('button', { name: 'Save homepage' }))
+
+    await waitFor(() => expect(settingsApi.update).toHaveBeenCalled())
+    const body = settingsApi.update.mock.calls[0][0]
+    expect(Object.keys(body)).toEqual(['rebornHomeSections'])
+    expect(body.rebornHomeSections.map((section) => section.type)).toEqual([
+      'hero',
+      'conditions',
+      'brands',
+      'highlights',
+      'new_arrivals',
+      'vintage_picks',
+      'best_sellers',
+    ])
+    expect(body.rebornHomeSections[2]).toEqual({ type: 'brands', title: 'Shop by brand', eyebrow: 'Brands', text: 'Every brand we sell.', isVisible: true })
+    expect(body.rebornHomeSections[5]).toMatchObject({ type: 'vintage_picks', limit: 4 })
+    expect(await screen.findByText('Watch Reborn home saved')).toBeInTheDocument()
+  })
+
   it('needs a heading on every section', async () => {
     const user = userEvent.setup()
     renderAdmin('/admin/homepage')

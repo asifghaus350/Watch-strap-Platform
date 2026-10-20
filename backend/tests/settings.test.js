@@ -2,7 +2,7 @@ const { db, api, bearer, createUser, createAdmin } = require("./helpers");
 const { seedShop } = require("./shopFixtures");
 const Product = require("../src/models/Product");
 const storeDefaults = require("../src/config/storeDefaults");
-const { HOMEPAGE_SECTION_TYPES } = require("../src/constants/enums");
+const { HOMEPAGE_SECTION_TYPES, REBORN_HOME_SECTION_TYPES } = require("../src/constants/enums");
 
 beforeAll(db.connect);
 afterEach(db.clear);
@@ -27,6 +27,56 @@ describe("hero photo", () => {
     expect((await saveSettings({ homepageSections: withHero("javascript:alert(1)") })).status).toBe(400);
     const other = sections().find((section) => section.type !== "hero").type;
     expect((await saveSettings({ homepageSections: withHero("https://images.example.com/x.webp", other) })).status).toBe(400);
+  });
+});
+
+describe("Watch Reborn homepage", () => {
+  const rebornSections = () =>
+    storeDefaults.rebornHomeSections.map(({ type, title, eyebrow, text, isVisible, limit }) => ({ type, title, eyebrow, text, isVisible, ...(limit ? { limit } : {}) }));
+
+  it("has its own list of sections, saved apart from the strap homepage", async () => {
+    const before = (await api().get("/api/settings")).body.data;
+    expect(before.rebornHomeSections.map((section) => section.type)).toEqual(REBORN_HOME_SECTION_TYPES);
+    expect(before.rebornHomeSections[0]).toMatchObject({ type: "hero", image: "", text: expect.stringContaining("official warranty") });
+
+    const [hero, ...rest] = rebornSections();
+    const brands = rest.find((section) => section.type === "brands");
+    const others = rest.filter((section) => section.type !== "brands");
+    const saved = await saveSettings({
+      rebornHomeSections: [
+        { ...brands, title: "Our brands", text: "Pick a brand." },
+        { ...hero, title: "Watches worth keeping", image: "https://images.example.com/watches.webp" },
+        ...others.map((section) => (section.type === "vintage_picks" ? { ...section, limit: 4, isVisible: false } : section)),
+      ],
+    });
+
+    expect(saved.status).toBe(200);
+    const list = saved.body.data.rebornHomeSections;
+    expect(list.slice(0, 2)).toMatchObject([
+      { type: "brands", title: "Our brands", text: "Pick a brand.", order: 0 },
+      { type: "hero", title: "Watches worth keeping", image: "https://images.example.com/watches.webp", order: 1 },
+    ]);
+    expect(list.find((section) => section.type === "vintage_picks")).toMatchObject({ limit: 4, isVisible: false });
+    expect(list.find((section) => section.type === "conditions").images).toEqual(["", ""]);
+
+    // The New and Vintage cards take a photo each.
+    const withCards = (images) => list.map(({ order, ...section }) => (section.type === "conditions" ? { ...section, images } : section));
+    const photos = await saveSettings({ rebornHomeSections: withCards(["https://images.example.com/new.webp", ""]) });
+    expect(photos.status).toBe(200);
+    expect(photos.body.data.rebornHomeSections.find((section) => section.type === "conditions").images).toEqual(["https://images.example.com/new.webp", ""]);
+    expect((await saveSettings({ rebornHomeSections: withCards(["javascript:alert(1)", ""]) })).status).toBe(400);
+    // The strap homepage is untouched.
+    expect(saved.body.data.homepageSections).toEqual(before.homepageSections);
+  });
+
+  it("refuses a missing section, a strap section, a photo off the hero and text on the strap homepage", async () => {
+    const list = rebornSections();
+    expect((await saveSettings({ rebornHomeSections: list.slice(1) })).status).toBe(400);
+    expect((await saveSettings({ rebornHomeSections: list.map((section, i) => (i === 1 ? { ...section, type: "strap_types" } : section)) })).status).toBe(400);
+    expect((await saveSettings({ rebornHomeSections: list.map((section) => (section.type === "brands" ? { ...section, image: "https://images.example.com/x.webp" } : section)) })).status).toBe(400);
+    expect((await saveSettings({ rebornHomeSections: list.map((section) => (section.type === "brands" ? { ...section, limit: 8 } : section)) })).status).toBe(400);
+    expect((await saveSettings({ rebornHomeSections: list.map((section) => (section.type === "brands" ? { ...section, images: ["", ""] } : section)) })).status).toBe(400);
+    expect((await saveSettings({ homepageSections: sections().map((section) => ({ ...section, text: "Hello" })) })).status).toBe(400);
   });
 });
 

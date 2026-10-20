@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 
-const { HOMEPAGE_SECTION_TYPES } = require("../constants/enums");
+const { HOMEPAGE_SECTION_TYPES, REBORN_HOME_SECTION_TYPES } = require("../constants/enums");
 
 const paise = (max) => ({
   type: Number,
@@ -9,9 +9,10 @@ const paise = (max) => ({
   validate: { validator: Number.isInteger, message: "Amounts must be whole paise (integers)" },
 });
 
-const sectionSchema = new mongoose.Schema(
+/** A homepage section; `types` are the ones that homepage knows how to draw. */
+const sectionSchemaFor = (types) => new mongoose.Schema(
   {
-    type: { type: String, enum: HOMEPAGE_SECTION_TYPES, required: true },
+    type: { type: String, enum: types, required: true },
     title: { type: String, trim: true, maxlength: 120, required: true },
     eyebrow: { type: String, trim: true, maxlength: 60, default: "" },
     order: { type: Number, min: 0, required: true },
@@ -20,6 +21,10 @@ const sectionSchema = new mongoose.Schema(
     limit: { type: Number, min: 4, max: 12 },
     // The hero only: a photo for its right side ("" draws the store's own illustration).
     image: { type: String, trim: true, default: undefined },
+    // Watch Reborn sections: a sentence under the heading.
+    text: { type: String, trim: true, maxlength: 300, default: undefined },
+    // Watch Reborn "conditions" only: the New card's photo, then the Vintage card's ("" for none).
+    images: { type: [String], default: undefined },
   },
   { _id: false }
 );
@@ -75,7 +80,8 @@ const storeSettingsSchema = new mongoose.Schema(
       youtube: { type: String, trim: true, maxlength: 200 },
     },
 
-    homepageSections: { type: [sectionSchema], default: undefined },
+    homepageSections: { type: [sectionSchemaFor(HOMEPAGE_SECTION_TYPES)], default: undefined },
+    rebornHomeSections: { type: [sectionSchemaFor(REBORN_HOME_SECTION_TYPES)], default: undefined },
 
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
   },

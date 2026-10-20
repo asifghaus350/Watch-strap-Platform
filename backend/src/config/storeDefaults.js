@@ -69,6 +69,22 @@ const storeDefaults = Object.freeze({
     { type: "newsletter", title: "New straps and offers, once a month", eyebrow: "Newsletter" },
     { type: "trust", title: "Why shop with us", eyebrow: "" },
   ].map((section, order) => ({ ...section, order, isVisible: true })),
+
+  // The Watch Reborn home (/reborn), top to bottom.
+  rebornHomeSections: [
+    {
+      type: "hero",
+      title: "New watches, and vintage ones with a story",
+      eyebrow: "Watch Reborn",
+      text: "Brand-new watches with the official warranty, and pre-owned pieces checked by our watchmaker. Every watch knows its lug width, so the right strap is one tap away.",
+    },
+    { type: "conditions", title: "New or vintage", eyebrow: "", text: "", images: ["", ""] },
+    { type: "brands", title: "Shop by brand", eyebrow: "Brands", text: "Explore watches from the brands we sell, new and vintage." },
+    { type: "highlights", title: "Highlights", eyebrow: "", text: "" },
+    { type: "new_arrivals", title: "New arrivals", eyebrow: "Just in", text: "", limit: 8 },
+    { type: "best_sellers", title: "Best sellers", eyebrow: "Customers love", text: "", limit: 8 },
+    { type: "vintage_picks", title: "Vintage picks", eyebrow: "One of each", text: "", limit: 8 },
+  ].map((section, order) => ({ ...section, order, isVisible: true })),
 });
 
 module.exports = storeDefaults;

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { settingsApi } from '../../api/endpoints'
 import Icon from '../../components/common/Icon'
@@ -25,10 +26,43 @@ const SECTION_INFO = {
   trust: ['Trust promises', 'Warranty, delivery and fit promises'],
 }
 
-const HAS_EYEBROW = (type) => !['craft_story', 'trust'].includes(type)
+/** The Watch Reborn home's sections (M11). */
+const REBORN_SECTION_INFO = {
+  hero: ['Hero banner', 'The big heading at the top, with buttons to new watches, vintage and all watches'],
+  conditions: ['New and vintage cards', 'Two cards with how many new and vintage watches are on sale, each with an optional photo'],
+  brands: ['Brands', 'A tile per brand with watches on sale', { to: '/admin/reborn/brands', label: 'Logos and tile photos: Watch brands' }],
+  highlights: ['Highlights', 'Large banners side by side', { to: '/admin/reborn/tiles', label: 'Banners: Promo tiles, shown on the Watch Reborn home' }],
+  new_arrivals: ['New arrivals', 'New watches, newest first'],
+  best_sellers: ['Best sellers', 'New watches selling best, or marked as best sellers'],
+  vintage_picks: ['Vintage picks', 'Vintage pieces on sale, newest first'],
+}
 
-function SectionRow({ section, index, count, error, onChange, onMove }) {
-  const [name, description] = SECTION_INFO[section.type] ?? [section.type, '']
+/** The two homepages on this screen: the strap store and Watch Reborn. */
+const STORES = {
+  straps: {
+    field: 'homepageSections',
+    info: SECTION_INFO,
+    view: '/',
+    withText: false,
+    eyebrow: (type) => !['craft_story', 'trust'].includes(type),
+    itemWord: 'products',
+    heroHint: 'A wide photo of your straps, at least 1600 px across. Without one, the store\'s own drawing is shown. Use only your own photos.',
+  },
+  watches: {
+    field: 'rebornHomeSections',
+    info: REBORN_SECTION_INFO,
+    view: '/reborn',
+    // Their heading is not shown (it names the section for screen readers).
+    withText: (type) => !['conditions', 'highlights'].includes(type),
+    eyebrow: (type) => !['conditions', 'highlights'].includes(type),
+    itemWord: 'watches',
+    heroHint: 'Shown on the right of the heading, at least 1600 px across. Without one, the heading uses the full width. Only photos you may use.',
+  },
+}
+
+function SectionRow({ store, section, index, count, error, onChange, onMove }) {
+  const [name, description, link] = store.info[section.type] ?? [section.type, '']
+  const hiddenHeading = store.eyebrow(section.type) === false
   const id = `section-${section.type}`
 
   return (
@@ -39,6 +73,11 @@ function SectionRow({ section, index, count, error, onChange, onMove }) {
           <div className="min-w-0">
             <h2 className="font-sans text-base font-semibold">{name}</h2>
             <p className="text-xs text-muted">{description}</p>
+            {link ? (
+              <Link to={link.to} className="mt-1 inline-block text-xs font-medium text-forest underline underline-offset-2">
+                {link.label}
+              </Link>
+            ) : null}
           </div>
         </div>
         <div className="flex items-center gap-1">
@@ -67,13 +106,13 @@ function SectionRow({ section, index, count, error, onChange, onMove }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             id={`${id}-title`}
-            label="Heading"
+            label={hiddenHeading ? 'Name (read by screen readers)' : 'Heading'}
             maxLength={120}
             value={section.title}
             error={error}
             onChange={(event) => onChange({ title: event.target.value })}
           />
-          {HAS_EYEBROW(section.type) ? (
+          {store.eyebrow(section.type) ? (
             <TextField
               id={`${id}-eyebrow`}
               label="Small line above (optional)"
@@ -88,17 +127,42 @@ function SectionRow({ section, index, count, error, onChange, onMove }) {
               label="Products to show"
               value={String(section.limit)}
               onChange={(event) => onChange({ limit: Number(event.target.value) })}
-              options={[4, 8, 12].map((value) => ({ value: String(value), label: `${value} products` }))}
+              options={[4, 8, 12].map((value) => ({ value: String(value), label: `${value} ${store.itemWord}` }))}
             />
+          ) : null}
+          {store.withText && store.withText(section.type) ? (
+            <div className="sm:col-span-2">
+              <TextField
+                id={`${id}-text`}
+                label="Line under the heading (optional)"
+                maxLength={300}
+                value={section.text ?? ''}
+                onChange={(event) => onChange({ text: event.target.value })}
+              />
+            </div>
           ) : null}
         </div>
         <ToggleField id={`${id}-visible`} label="Show" checked={section.isVisible} onChange={(isVisible) => onChange({ isVisible })} />
       </div>
+      {section.type === 'conditions' && section.images ? (
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          {['New card photo (optional)', 'Vintage card photo (optional)'].map((label, slot) => (
+            <ImageUploader
+              key={label}
+              label={label}
+              hint="One watch, shown on the right of the card. Only photos you may use."
+              value={section.images[slot] ? [section.images[slot]] : []}
+              onChange={(images) => onChange({ images: section.images.map((value, i) => (i === slot ? images[0] ?? '' : value)) })}
+              max={1}
+            />
+          ))}
+        </div>
+      ) : null}
       {section.type === 'hero' ? (
         <div className="mt-4">
           <ImageUploader
             label="Hero photo (optional)"
-            hint="A wide photo of your straps, at least 1600 px across. Without one, the store's own drawing is shown. Use only your own photos."
+            hint={store.heroHint}
             value={section.image ? [section.image] : []}
             onChange={(images) => onChange({ image: images[0] ?? '' })}
             max={1}
@@ -109,7 +173,7 @@ function SectionRow({ section, index, count, error, onChange, onMove }) {
   )
 }
 
-function SectionsEditor({ initial, onSaved }) {
+function SectionsEditor({ store, initial, onSaved }) {
   const [sections, setSections] = useState(initial)
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
@@ -135,15 +199,17 @@ function SectionsEditor({ initial, onSaved }) {
 
     setSaving(true)
     try {
-      const payload = sections.map(({ type, title, eyebrow, isVisible, limit, image }) => ({
+      const payload = sections.map(({ type, title, eyebrow, isVisible, limit, image, text, images }) => ({
         type,
         title: title.trim(),
         eyebrow: (eyebrow ?? '').trim(),
         isVisible,
         ...(limit !== undefined ? { limit } : {}),
         ...(type === 'hero' ? { image: image ?? '' } : {}),
+        ...(store.withText ? { text: (text ?? '').trim() } : {}),
+        ...(images ? { images } : {}),
       }))
-      const { data } = await settingsApi.update({ homepageSections: payload })
+      const { data } = await settingsApi.update({ [store.field]: payload })
       onSaved(data)
     } catch (error) {
       setFormError(error.message)
@@ -163,6 +229,7 @@ function SectionsEditor({ initial, onSaved }) {
         {sections.map((section, index) => (
           <SectionRow
             key={section.type}
+            store={store}
             section={section}
             index={index}
             count={sections.length}
@@ -190,18 +257,39 @@ export default function HomepagePage() {
   const queryClient = useQueryClient()
   const toast = useToast()
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => settingsApi.get().then((envelope) => envelope.data) })
+  // Straps or Watches: kept in the address, so a reload stays on the same homepage.
+  const [params, setParams] = useSearchParams()
+  const storeKey = params.get('store') === 'watches' ? 'watches' : 'straps'
+  const store = STORES[storeKey]
 
   return (
     <div>
       <PageHeader
         title="Homepage"
-        description="Choose which sections appear on the homepage, in what order, and their headings."
+        description="Choose which sections appear on each homepage, in what order, and their headings."
         actions={
-          <Button to="/" variant="outline" target="_blank" rel="noreferrer">
-            View homepage
+          <Button to={store.view} variant="outline" target="_blank" rel="noreferrer">
+            {storeKey === 'watches' ? 'View Watch Reborn home' : 'View homepage'}
           </Button>
         }
       />
+      <div role="tablist" aria-label="Which homepage" className="mb-5 inline-flex rounded-full border border-line bg-surface p-1">
+        {[
+          ['straps', 'Straps'],
+          ['watches', 'Watches'],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={storeKey === key}
+            onClick={() => setParams(key === 'straps' ? {} : { store: key }, { replace: true })}
+            className={`rounded-full px-5 py-2 text-sm font-medium ${storeKey === key ? 'bg-ink text-paper' : 'text-ink-soft hover:text-ink'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       {settings.isError ? (
         <ErrorState error={settings.error} onRetry={settings.refetch} />
       ) : settings.isLoading ? (
@@ -212,11 +300,12 @@ export default function HomepagePage() {
         </div>
       ) : (
         <SectionsEditor
-          key={settings.data.updatedAt ?? 'defaults'}
-          initial={settings.data.homepageSections}
+          key={`${storeKey}-${settings.data.updatedAt ?? 'defaults'}`}
+          store={store}
+          initial={settings.data[store.field]}
           onSaved={(data) => {
             queryClient.setQueryData(['settings'], data)
-            toast.show('Homepage saved')
+            toast.show(storeKey === 'watches' ? 'Watch Reborn home saved' : 'Homepage saved')
           }}
         />
       )}

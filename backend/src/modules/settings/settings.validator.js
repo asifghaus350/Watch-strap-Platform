@@ -1,6 +1,11 @@
 const { body } = require("express-validator");
 
-const { HOMEPAGE_SECTION_TYPES, PRODUCT_SECTION_TYPES } = require("../../constants/enums");
+const {
+  HOMEPAGE_SECTION_TYPES,
+  PRODUCT_SECTION_TYPES,
+  REBORN_HOME_SECTION_TYPES,
+  REBORN_PRODUCT_SECTION_TYPES,
+} = require("../../constants/enums");
 const { isUploadedImage } = require("../../utils/validators");
 
 const text = (name, label, { min = 0, max }) =>
@@ -19,6 +24,71 @@ const wholeNumber = (name, label, min, max) =>
     .isInt({ min, max })
     .withMessage(`${label} must be a whole number from ${min} to ${max}`)
     .toInt();
+
+/** The type of the section a rule is checking ("homepageSections[2].limit" → that section's type). */
+const typeAt = (req, field, path) => req.body[field][Number(path.match(/\[(\d+)\]/)[1])].type;
+
+/** Rules for one homepage's complete list of sections. */
+const sectionRules = (field, types, productTypes) => [
+  body(field)
+    .optional()
+    .isArray({ min: types.length, max: types.length })
+    .withMessage(`${field} must list all ${types.length} sections`)
+    .bail()
+    .custom((sections) => new Set(sections.map((section) => section?.type)).size === sections.length)
+    .withMessage("Each homepage section can appear only once"),
+  body(`${field}.*.type`).isIn(types).withMessage(`Section type must be one of: ${types.join(", ")}`),
+  body(`${field}.*.title`)
+    .isString()
+    .withMessage("Each section needs a heading")
+    .bail()
+    .trim()
+    .isLength({ min: 1, max: 120 })
+    .withMessage("Section headings must be 1–120 characters"),
+  body(`${field}.*.eyebrow`)
+    .optional()
+    .isString()
+    .bail()
+    .trim()
+    .isLength({ max: 60 })
+    .withMessage("The small line above a heading can be up to 60 characters"),
+  body(`${field}.*.text`)
+    .optional()
+    .isString()
+    .bail()
+    .trim()
+    .isLength({ max: 300 })
+    .withMessage("The line under a heading can be up to 300 characters")
+    .custom(() => field === "rebornHomeSections")
+    .withMessage("Only Watch Reborn sections have a line under the heading"),
+  body(`${field}.*.image`)
+    .optional()
+    .isString()
+    .bail()
+    .trim()
+    .custom((value) => value === "" || /^https:\/\/\S+$/i.test(value) || isUploadedImage(value))
+    .withMessage("The hero photo must be an uploaded image or an https address")
+    .custom((value, { req, path }) => typeAt(req, field, path) === "hero")
+    .withMessage("Only the hero has a photo"),
+  body(`${field}.*.images`)
+    .optional()
+    .isArray({ max: 2 })
+    .withMessage("The cards take up to 2 photos")
+    .bail()
+    .custom((value, { req, path }) => field === "rebornHomeSections" && typeAt(req, field, path) === "conditions")
+    .withMessage("Only the New and vintage cards have photos")
+    .bail()
+    .custom((list) => list.every((value) => typeof value === "string" && (value === "" || /^https:\/\/\S+$/i.test(value) || isUploadedImage(value))))
+    .withMessage("Card photos must be uploaded images or https addresses"),
+  body(`${field}.*.isVisible`).isBoolean().withMessage("isVisible must be true or false").toBoolean(),
+  body(`${field}.*.limit`)
+    .optional()
+    .isInt({ min: 4, max: 12 })
+    .withMessage("Product sections show 4 to 12 products")
+    .toInt()
+    .custom((value, { req, path }) => productTypes.includes(typeAt(req, field, path)))
+    .withMessage("Only product sections have a limit"),
+];
 
 const socialUrl = (network) =>
   body(`social.${network}`)
@@ -107,53 +177,8 @@ const updateSettingsRules = [
   socialUrl("x"),
   socialUrl("youtube"),
 
-  body("homepageSections")
-    .optional()
-    .isArray({ min: HOMEPAGE_SECTION_TYPES.length, max: HOMEPAGE_SECTION_TYPES.length })
-    .withMessage(`homepageSections must list all ${HOMEPAGE_SECTION_TYPES.length} sections`)
-    .bail()
-    .custom((sections) => new Set(sections.map((section) => section?.type)).size === sections.length)
-    .withMessage("Each homepage section can appear only once"),
-  body("homepageSections.*.type")
-    .isIn(HOMEPAGE_SECTION_TYPES)
-    .withMessage(`Section type must be one of: ${HOMEPAGE_SECTION_TYPES.join(", ")}`),
-  body("homepageSections.*.title")
-    .isString()
-    .withMessage("Each section needs a heading")
-    .bail()
-    .trim()
-    .isLength({ min: 1, max: 120 })
-    .withMessage("Section headings must be 1–120 characters"),
-  body("homepageSections.*.eyebrow")
-    .optional()
-    .isString()
-    .bail()
-    .trim()
-    .isLength({ max: 60 })
-    .withMessage("The small line above a heading can be up to 60 characters"),
-  body("homepageSections.*.image")
-    .optional()
-    .isString()
-    .bail()
-    .trim()
-    .custom((value) => value === "" || /^https:\/\/\S+$/i.test(value) || isUploadedImage(value))
-    .withMessage("The hero photo must be an uploaded image or an https address")
-    .custom((value, { req, path }) => {
-      const index = Number(path.match(/\[(\d+)\]/)[1]);
-      return req.body.homepageSections[index].type === "hero";
-    })
-    .withMessage("Only the hero has a photo"),
-  body("homepageSections.*.isVisible").isBoolean().withMessage("isVisible must be true or false").toBoolean(),
-  body("homepageSections.*.limit")
-    .optional()
-    .isInt({ min: 4, max: 12 })
-    .withMessage("Product sections show 4 to 12 products")
-    .toInt()
-    .custom((value, { req, path }) => {
-      const index = Number(path.match(/\[(\d+)\]/)[1]);
-      return PRODUCT_SECTION_TYPES.includes(req.body.homepageSections[index].type);
-    })
-    .withMessage("Only product sections have a limit"),
+  ...sectionRules("homepageSections", HOMEPAGE_SECTION_TYPES, PRODUCT_SECTION_TYPES),
+  ...sectionRules("rebornHomeSections", REBORN_HOME_SECTION_TYPES, REBORN_PRODUCT_SECTION_TYPES),
 ];
 
 module.exports = { updateSettingsRules };

@@ -13,6 +13,8 @@ import WatchFilters from '../../components/reborn/WatchFilters'
 import { MAX_COMPARE, useWatchCompare } from '../../hooks/useCompare'
 import { usePromoTiles, useRebornBrand, useRebornBrands, useRebornHome, useRebornWatches } from '../../hooks/useReborn'
 import { useSeo } from '../../hooks/useSeo'
+import { useSettings } from '../../hooks/useSettings'
+import { DEFAULT_SETTINGS } from '../../config/site'
 import { formatPrice } from '../../utils/format'
 import { thumbnail } from '../../utils/images'
 import {
@@ -218,14 +220,23 @@ function BrandTiles({ makers, compact = false }) {
     <ul className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${compact ? 'lg:grid-cols-4 xl:grid-cols-8' : 'lg:grid-cols-4'}`}>
       {makers.map((maker) => (
         <li key={maker._id}>
-          <Link to={`/reborn/brand/${maker.slug}`} className="flex h-full flex-col rounded-card border border-line bg-surface p-4 hover:border-ink">
-            {maker.logo ? <img src={thumbnail(maker.logo)} alt="" className="mb-3 h-8 w-auto self-start object-contain" /> : null}
-            <span className={`font-display ${compact ? 'text-lg' : 'text-xl'}`}>{maker.name}</span>
-            <span className={`mt-1 text-xs font-medium ${maker.isAuthorised ? 'text-forest' : 'text-muted'}`}>
-              {maker.isAuthorised ? 'Authorised dealer' : 'Vintage only'}
-            </span>
-            <span className="mt-auto pt-3 text-xs text-muted">
-              {[maker.counts.new ? `${maker.counts.new} new` : null, maker.counts.vintage ? `${maker.counts.vintage} vintage` : null].filter(Boolean).join(' · ')}
+          <Link to={`/reborn/brand/${maker.slug}`} className="flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface hover:border-ink">
+            {/* The brand's tile photo (Watch brands), or its newest watch's. */}
+            {maker.tileImage ? (
+              <img src={thumbnail(maker.tileImage)} alt="" loading="lazy" className="h-24 w-full bg-sand object-cover" />
+            ) : null}
+            <span className="flex flex-1 flex-col p-4">
+              {maker.logo ? (
+                <img src={thumbnail(maker.logo)} alt={maker.name} className="h-6 w-auto max-w-full self-start object-contain object-left" />
+              ) : (
+                <span className={`font-display ${compact ? 'text-lg' : 'text-xl'}`}>{maker.name}</span>
+              )}
+              <span className={`mt-1 text-xs font-medium ${maker.isAuthorised ? 'text-forest' : 'text-muted'}`}>
+                {maker.isAuthorised ? 'Authorised dealer' : 'Vintage only'}
+              </span>
+              <span className="mt-auto pt-3 text-xs text-muted">
+                {[maker.counts.new ? `${maker.counts.new} new` : null, maker.counts.vintage ? `${maker.counts.vintage} vintage` : null].filter(Boolean).join(' · ')}
+              </span>
             </span>
           </Link>
         </li>
@@ -319,24 +330,51 @@ export function RebornBrandPage() {
   return <Listing key={slug} config={config} brand={brand} crumbs={[['Watch Reborn', '/reborn'], [brand.name]]} heading={heading} />
 }
 
-/** /reborn: the Watch Reborn home. */
-export function RebornHomePage() {
-  useSeo({
-    title: 'Watch Reborn: new and vintage watches',
-    description: 'New watches from brands we are an authorised dealer for, and vintage pieces with an honest condition report.',
-  })
-  const { data, isLoading, isError, error, refetch } = useRebornHome()
-
+/** A brand's tile on the home: logo or name, dealer status and counts, its photo on the right. */
+function BrandFeatureTiles({ makers }) {
   return (
-    <div>
-      <section className="bg-brand">
-        <div className="container-page py-14 sm:py-20">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/80">Watch Reborn</p>
-          <h1 className="mt-3 max-w-2xl text-4xl text-white sm:text-5xl">New watches, and vintage ones with a story</h1>
-          <p className="mt-4 max-w-xl text-white/85">
-            Brand-new watches with the official warranty, and pre-owned pieces checked by our watchmaker. Every watch knows its lug width, so the
-            right strap is one tap away.
-          </p>
+    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {makers.map((maker) => (
+        <li key={maker._id}>
+          <Link
+            to={`/reborn/brand/${maker.slug}`}
+            className="group relative flex h-36 overflow-hidden rounded-card border border-line bg-surface shadow-sm transition hover:border-ink"
+          >
+            {maker.tileImage ? (
+              <>
+                <img src={thumbnail(maker.tileImage)} alt="" loading="lazy" className="absolute inset-y-0 right-0 h-full w-1/2 object-cover" />
+                <span aria-hidden="true" className="absolute inset-y-0 right-0 w-1/2 bg-gradient-to-r from-surface via-surface/30 to-transparent" />
+              </>
+            ) : null}
+            <span className="relative flex w-3/5 flex-col p-5">
+              {maker.logo ? (
+                <img src={thumbnail(maker.logo)} alt={maker.name} className="h-7 w-auto max-w-full self-start object-contain object-left" />
+              ) : (
+                <span className="font-display text-2xl leading-none">{maker.name}</span>
+              )}
+              <span className="mt-3 text-sm text-ink-soft">{maker.isAuthorised ? 'Authorised dealer' : 'Vintage only'}</span>
+              <span className="mt-auto flex items-center justify-between gap-2 text-sm text-ink-soft">
+                {[maker.counts.new ? `${maker.counts.new} new` : null, maker.counts.vintage ? `${maker.counts.vintage} vintage` : null].filter(Boolean).join(' · ')}
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-cognac/40 text-cognac transition group-hover:border-accent group-hover:bg-accent group-hover:text-white">
+                  <Icon name="arrowRight" className="size-4" />
+                </span>
+              </span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function RebornHero({ title, eyebrow, text, image }) {
+  return (
+    <section className="bg-brand">
+      <div className={`container-page grid items-center gap-10 py-14 sm:py-20 ${image ? 'lg:grid-cols-2' : ''}`}>
+        <div>
+          {eyebrow ? <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/80">{eyebrow}</p> : null}
+          <h1 className="mt-3 max-w-2xl text-4xl text-white sm:text-5xl">{title}</h1>
+          {text ? <p className="mt-4 max-w-xl text-white/85">{text}</p> : null}
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to="/reborn/new" className="inline-flex h-12 items-center rounded-full bg-white px-6 text-sm font-medium text-ink hover:bg-sand">
               Shop new watches
@@ -349,55 +387,112 @@ export function RebornHomePage() {
             </Link>
           </div>
         </div>
-      </section>
-
-      <div className="container-page space-y-16 py-12 sm:py-16">
-        {isError ? <ErrorState error={error} onRetry={refetch} /> : null}
-
-        <section aria-label="New or vintage" className="grid gap-4 sm:grid-cols-2">
-          {[
-            ['New', '/reborn/new', 'Authorised dealer · Official brand warranty', data?.counts.new],
-            ['Vintage', '/reborn/vintage', 'One of each · Every flaw photographed', data?.counts.vintage],
-          ].map(([label, to, text, count]) => (
-            <Link key={to} to={to} className="group flex items-center justify-between gap-4 rounded-card border border-line bg-surface p-6 hover:border-ink">
-              <span>
-                <span className="block font-display text-2xl">{label}</span>
-                <span className="mt-1 block text-sm text-ink-soft">{text}</span>
-                <span className="mt-3 block text-sm text-muted">{isLoading ? '…' : `${count ?? 0} on sale`}</span>
-              </span>
-              <Icon name="arrowRight" className="size-5 shrink-0 transition group-hover:translate-x-1" />
-            </Link>
-          ))}
-        </section>
-
-        {data?.makers?.length ? (
-          <section>
-            <SectionHeading eyebrow="Brands" title="Shop by brand" action={{ to: '/reborn/watches', label: 'All watches' }} />
-            <BrandTiles makers={data.makers} />
-          </section>
-        ) : null}
-
-        {data?.tiles?.length ? (
-          <section aria-label="Highlights" className="grid gap-4 sm:grid-cols-2">
-            {data.tiles.map((tile) => (
-              <PromoTileCard key={tile._id} tile={tile} className="" />
-            ))}
-          </section>
-        ) : null}
-
-        {[
-          ['Just in', 'New arrivals', data?.newArrivals, { to: '/reborn/new?sort=newest', label: 'All new watches' }],
-          ['Customers love', 'Best sellers', data?.bestSellers, { to: '/reborn/new?sort=best_selling', label: 'All best sellers' }],
-          ['One of each', 'Vintage picks', data?.vintagePicks, { to: '/reborn/vintage', label: 'All vintage' }],
-        ].map(([eyebrow, title, watches, action]) =>
-          isLoading || watches?.length ? (
-            <section key={title}>
-              <SectionHeading eyebrow={eyebrow} title={title} action={action} />
-              <WatchGrid watches={watches || []} loading={isLoading} skeletonCount={4} columns="md:grid-cols-3 lg:grid-cols-4" />
-            </section>
-          ) : null
-        )}
+        {image ? <img src={image} alt="" className="aspect-[4/3] w-full rounded-card object-cover shadow-lg" /> : null}
       </div>
+    </section>
+  )
+}
+
+/** The Watch Reborn home's sections, by type (their order and words come from the admin). */
+const REBORN_HOME = {
+  conditions: ({ title, images = [], home }) => (
+    <section aria-label={title} className="grid gap-4 sm:grid-cols-2">
+      {[
+        ['New', '/reborn/new', 'Authorised dealer · Official brand warranty', home.data?.counts.new, images[0]],
+        ['Vintage', '/reborn/vintage', 'One of each · Every flaw photographed', home.data?.counts.vintage, images[1]],
+      ].map(([label, to, text, count, image]) => (
+        <Link
+          key={to}
+          to={to}
+          className="group relative flex min-h-36 items-center justify-between gap-4 overflow-hidden rounded-card border border-line bg-surface p-6 hover:border-ink"
+        >
+          {/* The admin's photo (Homepage → Watches) on the right, fading into the card. */}
+          {image ? (
+            <>
+              <img src={thumbnail(image)} alt="" loading="lazy" className="absolute inset-y-0 right-0 h-full w-1/2 object-cover" />
+              <span aria-hidden="true" className="absolute inset-y-0 right-0 w-1/2 bg-gradient-to-r from-surface via-surface/30 to-transparent" />
+            </>
+          ) : null}
+          <span className="relative">
+            <span className="block font-display text-2xl">{label}</span>
+            <span className="mt-1 block text-sm text-ink-soft">{text}</span>
+            <span className="mt-3 block text-sm text-muted">{home.isLoading ? '…' : `${count ?? 0} on sale`}</span>
+          </span>
+          <span
+            className={`relative flex shrink-0 items-center justify-center transition ${
+              image ? 'size-9 rounded-full bg-surface/90 text-ink shadow-sm' : 'group-hover:translate-x-1'
+            }`}
+          >
+            <Icon name="arrowRight" className="size-5" />
+          </span>
+        </Link>
+      ))}
+    </section>
+  ),
+  brands: ({ title, eyebrow, text, home }) =>
+    home.data?.makers?.length ? (
+      <section>
+        <SectionHeading large eyebrow={eyebrow} title={title} text={text} action={{ to: '/reborn/watches', label: 'All watches' }} />
+        <BrandFeatureTiles makers={home.data.makers} />
+      </section>
+    ) : null,
+  highlights: ({ title, home }) =>
+    home.data?.tiles?.length ? (
+      <section aria-label={title} className="grid gap-4 lg:grid-cols-2">
+        {home.data.tiles.map((tile) => (
+          <PromoTileCard key={tile._id} tile={tile} className="" feature />
+        ))}
+      </section>
+    ) : null,
+}
+
+const WATCH_ROWS = {
+  new_arrivals: ['newArrivals', { to: '/reborn/new?sort=newest', label: 'All new watches' }],
+  best_sellers: ['bestSellers', { to: '/reborn/new?sort=best_selling', label: 'All best sellers' }],
+  vintage_picks: ['vintagePicks', { to: '/reborn/vintage', label: 'All vintage' }],
+}
+
+function WatchRow({ type, title, eyebrow, text, home }) {
+  const [key, action] = WATCH_ROWS[type]
+  const watches = home.data?.[key]
+  if (!home.isLoading && !watches?.length) return null
+  return (
+    <section>
+      <SectionHeading eyebrow={eyebrow} title={title} text={text} action={action} />
+      <WatchGrid watches={watches || []} loading={home.isLoading} skeletonCount={4} columns="md:grid-cols-3 lg:grid-cols-4" />
+    </section>
+  )
+}
+
+/** /reborn: the Watch Reborn home, in the sections and words chosen on admin Homepage → Watches. */
+export function RebornHomePage() {
+  useSeo({
+    title: 'Watch Reborn: new and vintage watches',
+    description: 'New watches from brands we are an authorised dealer for, and vintage pieces with an honest condition report.',
+  })
+  const { rebornHomeSections = DEFAULT_SETTINGS.rebornHomeSections } = useSettings()
+  const home = useRebornHome()
+  const visible = rebornHomeSections.filter((section) => section.isVisible && (section.type === 'hero' || REBORN_HOME[section.type] || WATCH_ROWS[section.type]))
+
+  return (
+    <div className="pb-8 sm:pb-12">
+      {/* Without the hero the page still needs its one h1. */}
+      {visible.some((section) => section.type === 'hero') ? null : <h1 className="sr-only">Watch Reborn</h1>}
+      {home.isError ? (
+        <div className="container-page pt-10">
+          <ErrorState error={home.error} onRetry={home.refetch} />
+        </div>
+      ) : null}
+      {visible.map((section) => {
+        // The hero runs edge to edge; every other section sits in the page width.
+        if (section.type === 'hero') return <RebornHero key="hero" {...section} />
+        const Section = REBORN_HOME[section.type] || WatchRow
+        return (
+          <div key={section.type} className="container-page pt-12 empty:hidden sm:pt-16">
+            <Section {...section} home={home} />
+          </div>
+        )
+      })}
     </div>
   )
 }

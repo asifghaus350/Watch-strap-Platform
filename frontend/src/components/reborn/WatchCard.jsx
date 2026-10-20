@@ -125,15 +125,29 @@ export default function WatchCard({ watch }) {
   )
 }
 
-/** A promotional tile: two columns wide inside a grid. */
-export function PromoTileCard({ tile, className = 'col-span-2' }) {
+/**
+ * A promotional tile: two columns wide inside a grid. `feature` (Watch
+ * Reborn home) puts its photo on the right, fading into the tile's colour.
+ */
+export function PromoTileCard({ tile, className = 'col-span-2', feature = false }) {
   const dark = tile.tone !== 'light'
   const external = /^https:/i.test(tile.link)
+  const photo = !tile.image ? null : feature ? (
+    <>
+      <img src={thumbnail(tile.image)} alt="" className="absolute inset-y-0 right-0 h-full w-full object-cover sm:w-3/5" loading="lazy" />
+      <span
+        aria-hidden="true"
+        className={`absolute inset-0 bg-gradient-to-r ${dark ? 'from-brand via-brand/85 to-brand/40 sm:via-brand/70 sm:to-transparent' : 'from-sand via-sand/85 to-sand/40 sm:via-sand/70 sm:to-transparent'}`}
+      />
+    </>
+  ) : (
+    <img src={thumbnail(tile.image)} alt="" className="absolute inset-0 size-full object-cover opacity-25" loading="lazy" />
+  )
   const content = (
     <>
-      {tile.image ? <img src={thumbnail(tile.image)} alt="" className="absolute inset-0 size-full object-cover opacity-25" loading="lazy" /> : null}
-      <span className="relative block">
-        <span className={`block font-display text-2xl leading-tight sm:text-3xl ${dark ? 'text-white' : 'text-ink'}`}>{tile.title}</span>
+      {photo}
+      <span className={`relative block ${feature ? 'max-w-sm' : ''}`}>
+        <span className={`block font-display leading-tight ${feature ? 'text-3xl sm:text-4xl' : 'text-2xl sm:text-3xl'} ${dark ? 'text-white' : 'text-ink'}`}>{tile.title}</span>
         {tile.text ? <span className={`mt-2 block max-w-md text-sm ${dark ? 'text-white/85' : 'text-ink-soft'}`}>{tile.text}</span> : null}
         <span className={`mt-5 inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ${dark ? 'bg-white text-ink' : 'bg-ink text-paper'}`}>
           {tile.linkLabel || 'Shop now'}
@@ -142,7 +156,7 @@ export function PromoTileCard({ tile, className = 'col-span-2' }) {
       </span>
     </>
   )
-  const classes = `relative flex min-h-56 items-end overflow-hidden rounded-card p-6 sm:p-8 ${dark ? 'bg-brand' : 'bg-sand'} ${className}`
+  const classes = `relative flex overflow-hidden rounded-card ${feature ? 'min-h-56 items-center p-6 sm:min-h-64 sm:p-10' : 'min-h-56 items-end p-6 sm:p-8'} ${dark ? 'bg-brand' : 'bg-sand'} ${className}`
 
   return external ? (
     <a href={tile.link} className={classes} rel="noopener noreferrer">

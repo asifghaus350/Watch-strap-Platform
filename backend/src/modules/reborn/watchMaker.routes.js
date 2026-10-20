@@ -9,6 +9,7 @@ const watchMakerRules = (partial) => [
   optionalString("description", "Description"),
   optionalString("logo", "Logo"),
   optionalString("banner", "Banner"),
+  optionalString("tileImage", "Tile photo"),
   optionalString("countryOfOrigin", "Country of origin"),
   booleanField("isAuthorised"),
   sortOrderField(),

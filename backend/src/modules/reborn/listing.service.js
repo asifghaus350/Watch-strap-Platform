@@ -8,7 +8,7 @@ const W = require("../../constants/watches");
 const { WATCHES } = require("../../utils/productKind");
 const { searchWords, wordPattern } = require("../../utils/searchTerms");
 const { COUNTED_ORDERS } = require("../admin/salesFilter");
-const { getNewArrivalDays } = require("../settings/settings.service");
+const { getNewArrivalDays, getSettings } = require("../settings/settings.service");
 const { BEST_SELLER_MIN_SOLD } = require("../catalog/productSearch.service");
 const { liveTiles } = require("./promoTile.service");
 const { strapsForWatch } = require("../compatibility/finder.service");
@@ -402,6 +402,11 @@ const makerCard = (maker, entries) => {
     description: maker.description || "",
     logo: maker.logo || null,
     banner: maker.banner || null,
+    // Its own tile photo, else the newest watch of the brand with a photo.
+    tileImage:
+      maker.tileImage ||
+      [...own].sort((a, b) => b.createdAt - a.createdAt).find((entry) => entry.images?.[0])?.images[0] ||
+      null,
     isAuthorised: maker.isAuthorised,
     countryOfOrigin: maker.countryOfOrigin || null,
     counts: countsOf(own),
@@ -410,17 +415,23 @@ const makerCard = (maker, entries) => {
 
 /** GET /api/reborn/home: brands, new arrivals, best sellers, vintage picks and the home tiles. */
 const getHome = async () => {
-  const { makers, entries } = await loadCatalogue();
+  const [{ makers, entries }, { rebornHomeSections }] = await Promise.all([loadCatalogue(), getSettings()]);
   const available = entries.filter((entry) => entry.stock > 0);
   const newOnes = available.filter((entry) => entry.condition === "new");
-  const pick = (list, sorter, size = 8) => [...list].sort(sorter).slice(0, size).map((entry) => cardOf(entry));
+  // As many as the admin chose for that section (Homepage → Watches).
+  const sizeOf = (type) => rebornHomeSections.find((section) => section.type === type)?.limit ?? 8;
+  const pick = (list, sorter, type) => [...list].sort(sorter).slice(0, sizeOf(type)).map((entry) => cardOf(entry));
 
   return {
     counts: countsOf(entries),
     makers: makers.map((maker) => makerCard(maker, entries)).filter((maker) => maker.counts.new + maker.counts.vintage > 0),
-    newArrivals: pick(newOnes, (a, b) => flag(b.isNew) - flag(a.isNew) || b.createdAt - a.createdAt),
-    bestSellers: pick(newOnes.filter((entry) => entry.isBestSeller || entry.recentUnits >= TRENDING_MIN_UNITS), (a, b) => (b.soldCount || 0) - (a.soldCount || 0)),
-    vintagePicks: pick(available.filter((entry) => entry.condition === "vintage"), (a, b) => b.createdAt - a.createdAt),
+    newArrivals: pick(newOnes, (a, b) => flag(b.isNew) - flag(a.isNew) || b.createdAt - a.createdAt, "new_arrivals"),
+    bestSellers: pick(
+      newOnes.filter((entry) => entry.isBestSeller || entry.recentUnits >= TRENDING_MIN_UNITS),
+      (a, b) => (b.soldCount || 0) - (a.soldCount || 0),
+      "best_sellers"
+    ),
+    vintagePicks: pick(available.filter((entry) => entry.condition === "vintage"), (a, b) => b.createdAt - a.createdAt, "vintage_picks"),
     tiles: await liveTiles("reborn-home"),
   };
 };

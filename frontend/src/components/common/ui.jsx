@@ -106,19 +106,24 @@ export function Badge({ tone = 'neutral', children }) {
   )
 }
 
-export function SectionHeading({ eyebrow, title, action }) {
+export function SectionHeading({ eyebrow, title, text, action, large = false }) {
   return (
     <div className="mb-6 flex items-end justify-between gap-4">
       <div>
         {eyebrow ? (
           <p className="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-cognac">{eyebrow}</p>
         ) : null}
-        <h2 className="text-2xl sm:text-3xl">{title}</h2>
+        <h2 className={large ? 'text-3xl sm:text-4xl' : 'text-2xl sm:text-3xl'}>{title}</h2>
+        {text ? <p className="mt-2 max-w-2xl text-ink-soft">{text}</p> : null}
       </div>
       {action ? (
         <Link
           to={action.to}
-          className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-ink-soft hover:text-ink"
+          className={
+            large
+              ? 'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-sm font-medium hover:border-ink'
+              : 'inline-flex shrink-0 items-center gap-1 text-sm font-medium text-ink-soft hover:text-ink'
+          }
         >
           {action.label}
           <Icon name="arrowRight" className="size-4" />
