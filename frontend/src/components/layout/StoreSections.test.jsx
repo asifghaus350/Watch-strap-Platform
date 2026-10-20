@@ -81,8 +81,10 @@ describe('Straps and Watches, one site (M11)', () => {
     expect(screen.getByRole('link', { name: 'Compare' })).toHaveAttribute('href', '/reborn/compare')
 
     await user.hover(within(menu).getByRole('button', { name: 'Brands' }))
-    expect(await screen.findByRole('link', { name: 'Titan' })).toHaveAttribute('href', '/reborn/brand/titan')
+    expect(await screen.findByRole('link', { name: 'Titan, 6 new' })).toHaveAttribute('href', '/reborn/brand/titan')
+    expect(screen.getByRole('link', { name: 'HMT, 3 vintage' })).toHaveAttribute('href', '/reborn/brand/hmt')
     expect(screen.getByText('Vintage makers')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Shop all watches/ })).toHaveAttribute('href', '/reborn/watches')
 
     const [search] = screen.getAllByRole('combobox', { name: 'Search watches' })
     await user.type(search, 'tit')
