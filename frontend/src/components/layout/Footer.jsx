@@ -71,9 +71,15 @@ function EmailText({ email }) {
   );
 }
 
-function Column({ title, children }) {
+// On phones the two short link lists sit side by side first, then the wide ones.
+const PHONE_ORDER = { shop: "order-1", about: "order-2", wide: "order-3" };
+
+function Column({ title, children, wide = false, slot }) {
   return (
-    <div>
+    // Phones show two short columns side by side; `wide` ones take the full row.
+    <div
+      className={`${wide ? "col-span-2 sm:col-span-1" : ""} ${PHONE_ORDER[slot || (wide ? "wide" : "")] || ""} md:order-none`}
+    >
       <h3 className="font-sans text-sm font-semibold uppercase tracking-wider text-white">
         {title}
       </h3>
@@ -81,6 +87,18 @@ function Column({ title, children }) {
     </div>
   );
 }
+
+/** A small grey label over a group of links ("New", "Vintage"). */
+function GroupLabel({ children }) {
+  return (
+    <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-sand/60">
+      {children}
+    </p>
+  );
+}
+
+// Help pages about straps (fitting, leather care) stay out of the Watch Reborn footer.
+const STRAP_TOPIC = /strap|leather|suede|band/i;
 
 function LinkList({ links }) {
   return (
@@ -129,6 +147,10 @@ export default function Footer() {
   const phoneHref = settings.supportPhone
     ? `tel:${settings.supportPhone.replace(/[^+\d]/g, "")}`
     : null;
+  const followUs = social.length > 0 || Boolean(settings.whatsappNumber);
+  const authorised = makers.filter((maker) => maker.isAuthorised);
+  const vintageMakers = makers.filter((maker) => !maker.isAuthorised);
+  const brandLink = (maker) => ({ label: maker.name, to: `/reborn/brand/${maker.slug}` });
   const whatsappHref = settings.whatsappNumber
     ? `https://wa.me/91${settings.whatsappNumber}?text=${encodeURIComponent(`Hi ${settings.storeName}, I need help with`)}`
     : null;
@@ -137,8 +159,14 @@ export default function Footer() {
     <>
       {watches ? <TrustBlocks title="Why buy your watch here" watches /> : null}
       <footer className="theme-fixed bg-ink text-sand">
-        <div className="container-page grid gap-10 py-14 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-[1.2fr_0.85fr_1fr_1.6fr_1fr_1fr] lg:gap-8">
-          <div className="sm:col-span-2 md:col-span-3 lg:col-span-1">
+        <div
+          className={`container-page grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:grid-cols-3 lg:gap-8 ${
+            followUs
+              ? "lg:grid-cols-[1.3fr_1fr_1.25fr_1.4fr_1fr_1fr]"
+              : "lg:grid-cols-[1.3fr_1fr_1.25fr_1.4fr_1fr]"
+          }`}
+        >
+          <div className="col-span-2 md:col-span-3 lg:col-span-1">
             <p className="font-display text-2xl text-white">
               {settings.storeName}
             </p>
@@ -151,6 +179,15 @@ export default function Footer() {
                   New watches from brands we are an authorised dealer for, and
                   vintage pieces with an honest report.
                 </p>
+                {/* Every watch knows its lug width: the strap shop is one step away. */}
+                <Link
+                  to="/find-my-strap"
+                  className="mt-5 inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-white/20 px-4 py-2 text-sm text-white transition hover:border-white/60 hover:bg-white/5"
+                >
+                  <Icon name="strap" className="size-4" />
+                  Find a matching strap
+                  <Icon name="arrowRight" className="size-4" />
+                </Link>
               </>
             ) : settings.tagline ? (
               <p className="mt-3 max-w-xs text-sm text-sand/70">
@@ -161,7 +198,7 @@ export default function Footer() {
 
           {watches ? (
             <>
-              <Column title="Shop watches">
+              <Column title="Shop watches" slot="shop">
                 <LinkList
                   links={[
                     { label: "All watches", to: "/reborn/watches" },
@@ -182,23 +219,24 @@ export default function Footer() {
                 />
               </Column>
 
-              <Column title="Brands">
-                <LinkList
-                  links={[
-                    ...makers.map((maker) => ({
-                      label: maker.isAuthorised
-                        ? maker.name
-                        : `${maker.name} (vintage)`,
-                      to: `/reborn/brand/${maker.slug}`,
-                    })),
-                    { label: "Straps for your watch", to: "/find-my-strap" },
-                  ]}
-                />
+              <Column title="Brands" wide>
+                <div className="grid grid-cols-2 gap-6">
+                  <div>
+                    <GroupLabel>New</GroupLabel>
+                    <LinkList links={authorised.map(brandLink)} />
+                  </div>
+                  {vintageMakers.length ? (
+                    <div>
+                      <GroupLabel>Vintage</GroupLabel>
+                      <LinkList links={vintageMakers.map(brandLink)} />
+                    </div>
+                  ) : null}
+                </div>
               </Column>
             </>
           ) : (
             <>
-              <Column title="Shop">
+              <Column title="Shop" slot="shop">
                 <LinkList
                   links={[
                     { label: "All straps", to: "/shop" },
@@ -212,7 +250,7 @@ export default function Footer() {
                 />
               </Column>
 
-              <Column title="Find your fit">
+              <Column title="Find your fit" slot="about">
                 <LinkList
                   links={[
                     { label: "Find my strap", to: "/find-my-strap" },
@@ -227,7 +265,7 @@ export default function Footer() {
             </>
           )}
 
-          <Column title="Contact us">
+          <Column title="Contact us" wide>
             <ul className="space-y-2.5 text-sm">
               {phoneHref ? (
                 <li>
@@ -249,7 +287,17 @@ export default function Footer() {
                   <EmailText email={settings.supportEmail} />
                 </a>
               </li>
-              <li>
+              {settings.businessHours || settings.supportHours ? (
+                <li className="flex items-start gap-2 text-sand/60">
+                  <Icon name="clock" className="mt-0.5 size-4 shrink-0" />
+                  <span>
+                    {settings.businessHours}
+                    {settings.businessHours && settings.supportHours ? <br /> : null}
+                    {settings.supportHours}
+                  </span>
+                </li>
+              ) : null}
+              <li className="pt-1">
                 <Link to="/faq" className={linkClass}>
                   Help &amp; FAQs
                 </Link>
@@ -275,21 +323,27 @@ export default function Footer() {
             </ul>
           </Column>
 
-          <Column title="About">
+          <Column title="About" slot="about">
             <LinkList
               links={[
                 ...(watches
                   ? [{ label: "Shop straps", to: "/" }]
                   : [{ label: "Shop watches", to: "/reborn" }]),
+                ...(watches
+                  ? pageLinks("help").filter((link) => !STRAP_TOPIC.test(link.label))
+                  : pageLinks("help")),
+                // A watch buyer asks about warranty and returns first.
+                ...(watches
+                  ? pageLinks("policy").filter((link) => /warranty|return/i.test(link.label))
+                  : []),
                 { label: "Journal", to: "/blog" },
                 { label: "Customer gallery", to: "/gallery" },
-                ...pageLinks("help"),
               ]}
             />
           </Column>
 
-          {social.length || whatsappHref ? (
-            <Column title="Follow us">
+          {followUs ? (
+            <Column title="Follow us" wide>
               {social.length ? (
                 <ul className="flex flex-wrap gap-2" aria-label="Follow us">
                   {social.map(([key, label]) => (
