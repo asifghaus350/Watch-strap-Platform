@@ -27,7 +27,7 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
     - `admin/components/` DataTable, fields, PageHeader and StatusPill.
     - `admin/hooks/useListParams` (filters kept in the URL).
   - Watch phone width (390px): content inside a `sr-only` element must not widen the page.
-- Tests: `cd backend && npm test` (618 tests) · `cd frontend && npm test && npm run lint` (339 tests) · `cd e2e && npm test` (Playwright, 54 tests: journeys, 390px widths, axe) and `npm run lighthouse`; they use ports 5055/5180 and the `watch_strap_e2e` database (seeded and dropped by global setup/teardown, refuses names not ending in `_e2e`), so stop any check servers first. CI: `.github/workflows/ci.yml`. The Postman collection is built by `docs/postman/build-collection.js` (263 requests, run with newman; refresh its examples with `record-examples.js`).
+- Tests: `cd backend && npm test` (619 tests) · `cd frontend && npm test && npm run lint` (341 tests) · `cd e2e && npm test` (Playwright, 54 tests: journeys, 390px widths, axe) and `npm run lighthouse`; they use ports 5055/5180 and the `watch_strap_e2e` database (seeded and dropped by global setup/teardown, refuses names not ending in `_e2e`), so stop any check servers first. CI: `.github/workflows/ci.yml`. The Postman collection is built by `docs/postman/build-collection.js` (263 requests, run with newman; refresh its examples with `record-examples.js`).
 - Demo logins after seeding: `admin@watchstrap.local / Admin@12345`, `ops@watchstrap.local / Staff@12345` (operations), `support@watchstrap.local / Staff@12345` (support), `asha@example.com / Customer@123`, `rahul@example.com / Customer@123`.
 
 ## Where the project is (2026-10-16)

@@ -14,6 +14,9 @@ import { thumbnail } from '../../../utils/images'
  * Wishlist items are products, not variants: "Choose options" opens the
  * product page, where colour and size are picked before adding to cart.
  */
+/** Straps open on their product page; Watch Reborn watches on theirs. */
+const pathOf = (item) => (item.kind === 'watch' ? `/reborn/watch/${item.slug}` : `/products/${item.slug}`)
+
 export default function WishlistPage() {
   useDocumentTitle('Wishlist')
   const { items, isLoading, isError, error, refetch, toggle } = useWishlist()
@@ -44,7 +47,7 @@ export default function WishlistPage() {
         <div className="mt-6">
           <EmptyState
             title="Nothing saved yet"
-            text="Tap the heart on any strap to keep it here for later."
+            text="Tap the heart on any strap or watch to keep it here for later."
             action={<Button to="/shop">Browse straps</Button>}
           />
         </div>
@@ -52,7 +55,7 @@ export default function WishlistPage() {
         <ul className="mt-6 grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-3">
           {items.map((item) => (
             <li key={item._id} className="flex flex-col">
-              <Link to={`/products/${item.slug}`} className="relative block aspect-square overflow-hidden rounded-card bg-sand">
+              <Link to={pathOf(item)} className="relative block aspect-square overflow-hidden rounded-card bg-sand">
                 {item.image ? <img src={thumbnail(item.image)} alt={item.name} className="size-full object-cover" /> : null}
                 <span className="absolute left-3 top-3 flex gap-1.5">
                   {!item.available ? <Badge tone="muted">Unavailable</Badge> : null}
@@ -60,12 +63,15 @@ export default function WishlistPage() {
                   {item.available && item.onSale ? <Badge tone="sale">Sale</Badge> : null}
                 </span>
               </Link>
-              <p className="mt-3 text-sm font-medium">{item.name}</p>
+              {item.kind === 'watch' ? (
+                <p className="mt-3 text-xs text-muted">{item.condition === 'vintage' ? 'Vintage watch' : 'Watch'}</p>
+              ) : null}
+              <p className={`${item.kind === 'watch' ? 'mt-0.5' : 'mt-3'} text-sm font-medium`}>{item.name}</p>
               {item.available ? <p className="mt-1 text-sm">From {formatPrice(item.fromPrice)}</p> : null}
               <div className="mt-3 flex items-center gap-2">
                 {item.available ? (
-                  <Button to={`/products/${item.slug}`} size="sm" className="flex-1">
-                    Choose options
+                  <Button to={pathOf(item)} size="sm" className="flex-1">
+                    {item.kind === 'watch' ? 'View watch' : 'Choose options'}
                   </Button>
                 ) : (
                   <span className="flex-1 text-xs text-muted">No longer sold</span>

@@ -74,7 +74,7 @@ const storeDefaults = Object.freeze({
   rebornHomeSections: [
     {
       type: "hero",
-      title: "New watches, and vintage ones with a story",
+      title: "New watches, and vintage ones *with a story*",
       eyebrow: "Watch Reborn",
       text: "Brand-new watches with the official warranty, and pre-owned pieces checked by our watchmaker. Every watch knows its lug width, so the right strap is one tap away.",
     },

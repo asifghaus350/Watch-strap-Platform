@@ -413,6 +413,9 @@ const makerCard = (maker, entries) => {
   };
 };
 
+/** The photo of the newest watch in the list that has one. */
+const newestImage = (list) => [...list].sort((a, b) => b.createdAt - a.createdAt).find((entry) => entry.images?.[0])?.images[0] || null;
+
 /** GET /api/reborn/home: brands, new arrivals, best sellers, vintage picks and the home tiles. */
 const getHome = async () => {
   const [{ makers, entries }, { rebornHomeSections }] = await Promise.all([loadCatalogue(), getSettings()]);
@@ -424,6 +427,11 @@ const getHome = async () => {
 
   return {
     counts: countsOf(entries),
+    // For the New and Vintage cards when the admin has not chosen photos.
+    cardImages: {
+      new: newestImage(newOnes),
+      vintage: newestImage(available.filter((entry) => entry.condition === "vintage")),
+    },
     makers: makers.map((maker) => makerCard(maker, entries)).filter((maker) => maker.counts.new + maker.counts.vintage > 0),
     newArrivals: pick(newOnes, (a, b) => flag(b.isNew) - flag(a.isNew) || b.createdAt - a.createdAt, "new_arrivals"),
     bestSellers: pick(

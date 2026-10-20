@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { adminPromoTileApi, authApi, rebornApi, settingsApi } from '../../api/endpoints'
+import { adminPromoTileApi, authApi, rebornApi, settingsApi, wishlistApi } from '../../api/endpoints'
 import { DEFAULT_SETTINGS } from '../../config/site'
 import PromoTilesPage from '../../admin/pages/PromoTilesPage'
 import CompareBar from '../../components/product/CompareBar'
@@ -18,6 +18,7 @@ vi.mock('../../api/endpoints', () => ({
   cartApi: { get: vi.fn(), preview: vi.fn(), merge: vi.fn() },
   rebornApi: { home: vi.fn(), watches: vi.fn(), watch: vi.fn(), brands: vi.fn(), brand: vi.fn(), tiles: vi.fn() },
   settingsApi: { get: vi.fn() },
+  wishlistApi: { get: vi.fn(), add: vi.fn(), remove: vi.fn() },
   adminPromoTileApi: { list: vi.fn(), create: vi.fn(), update: vi.fn(), setStatus: vi.fn(), remove: vi.fn() },
   adminCatalogApi: { uploadImages: vi.fn() },
 }))
@@ -74,6 +75,34 @@ beforeEach(() => {
   rebornApi.tiles.mockReturnValue(envelope([]))
   rebornApi.brands.mockReturnValue(envelope([]))
   settingsApi.get.mockReturnValue(envelope(DEFAULT_SETTINGS))
+})
+
+describe('Saving a watch from its card', () => {
+  it('saves it to the wishlist when signed in, and sends a visitor to sign in', async () => {
+    const user = userEvent.setup()
+    rebornApi.watches.mockReturnValue(page([card(), card({ _id: 'w9', name: '1982 HMT Pilot', slug: 'hmt-pilot', condition: 'vintage', sold: true, vintage: { grade: 'good', year: 1982 } })]))
+    localStorage.setItem('ws_token', 'jwt')
+    authApi.profile.mockReturnValue(envelope({ user: { name: 'Asha Rao', email: 'asha@example.com', role: 'customer' } }))
+    wishlistApi.get.mockReturnValue(envelope([]))
+    wishlistApi.add.mockReturnValue(envelope([{ _id: 'w1', name: 'Titan Neo Splash', kind: 'watch' }]))
+    renderWithProviders(<RebornNewPage />, { url: '/reborn/new' })
+
+    await user.click(await screen.findByRole('button', { name: 'Save Titan Neo Splash to wishlist' }))
+    expect(wishlistApi.add).toHaveBeenCalledWith('w1')
+    expect(await screen.findByRole('button', { name: 'Remove Titan Neo Splash from wishlist' })).toHaveAttribute('aria-pressed', 'true')
+    // A sold vintage piece has no heart.
+    expect(screen.queryByRole('button', { name: /1982 HMT Pilot to wishlist/ })).not.toBeInTheDocument()
+  })
+
+  it('asks a visitor to sign in first', async () => {
+    const user = userEvent.setup()
+    rebornApi.watches.mockReturnValue(page([card()]))
+    renderWithProviders(<RebornNewPage />, { url: '/reborn/new' })
+
+    await user.click(await screen.findByRole('button', { name: 'Save Titan Neo Splash to wishlist' }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/login'))
+    expect(wishlistApi.add).not.toHaveBeenCalled()
+  })
 })
 
 describe('Watch Reborn filters in the URL', () => {
@@ -277,17 +306,20 @@ describe('Watch Reborn home from the admin (Homepage → Watches)', () => {
 })
 
 describe('New and Vintage card photos', () => {
-  it('shows the photo the admin chose on each card', async () => {
+  it('shows the photo the admin chose on each card, else the newest watch photo', async () => {
     const sections = DEFAULT_SETTINGS.rebornHomeSections.map((section) =>
       section.type === 'conditions' ? { ...section, images: ['', 'https://images.example.com/vintage.webp'] } : section
     )
     settingsApi.get.mockReturnValue(envelope({ ...DEFAULT_SETTINGS, rebornHomeSections: sections }))
-    rebornApi.home.mockReturnValue(envelope({ counts: { new: 3, vintage: 1 }, makers: [], newArrivals: [], bestSellers: [], vintagePicks: [], tiles: [] }))
+    rebornApi.home.mockReturnValue(
+      envelope({ counts: { new: 3, vintage: 1 }, cardImages: { new: 'https://images.example.com/newest.webp', vintage: 'https://images.example.com/old.webp' }, makers: [], newArrivals: [], bestSellers: [], vintagePicks: [], tiles: [] })
+    )
     renderWithProviders(<RebornHomePage />, { url: '/reborn' })
 
     const vintage = await screen.findByRole('link', { name: /^Vintage\s*One of each/ })
     await waitFor(() => expect(vintage.querySelector('img')).toHaveAttribute('src', 'https://images.example.com/vintage.webp'))
-    expect(screen.getByRole('link', { name: /^New\s*Authorised/ }).querySelector('img')).toBeNull()
+    // No admin photo for New: the newest new watch's photo.
+    expect(screen.getByRole('link', { name: /^New\s*Authorised/ }).querySelector('img')).toHaveAttribute('src', 'https://images.example.com/newest.webp')
   })
 })
 

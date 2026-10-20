@@ -8,7 +8,9 @@ import { useRebornBrands } from './useReborn'
  * Navigation built from live catalog data, so new categories, brands or
  * widths appear in the menu without code changes.
  *
- * Each section: { key, label, to?, highlight?, links?: [{ label, to, swatch? }], extra?: { title, links } }
+ * Each section: { key, label, to?, highlight?, links?: [{ label, to, swatch?, image?, logo?, meta? }],
+ *   title?, text?, extra?: { title, text?, links }, feature?: { title, text, to, label } }
+ * Links with `meta` (Watch Reborn brands) show as small cards with a photo.
  *
  * The strap shop and Watch Reborn (M11) have their own menus: `section` is
  * "straps" or "watches" (see useSection).
@@ -32,6 +34,17 @@ export function useMenu(section = 'straps') {
 
   if (section === 'watches') {
     const makers = rebornBrands.data || []
+    // A brand as a menu card: its tile photo (or newest watch), logo and what is on sale.
+    const brandCard = (maker) => ({
+      label: maker.name,
+      to: `/reborn/brand/${maker.slug}`,
+      image: maker.tileImage || null,
+      logo: maker.logo || null,
+      meta: [maker.counts?.new ? `${maker.counts.new} new` : null, maker.counts?.vintage ? `${maker.counts.vintage} vintage` : null]
+        .filter(Boolean)
+        .join(' · '),
+    })
+    const total = makers.reduce((sum, maker) => sum + (maker.counts?.new || 0) + (maker.counts?.vintage || 0), 0)
     return [
       { key: 'w-all', label: 'All watches', to: '/reborn/watches' },
       { key: 'w-new', label: 'New', to: '/reborn/new' },
@@ -39,13 +52,22 @@ export function useMenu(section = 'straps') {
       {
         key: 'w-brands',
         label: 'Brands',
-        links: makers.filter((maker) => maker.isAuthorised).map((maker) => ({ label: maker.name, to: `/reborn/brand/${maker.slug}` })),
+        title: 'Authorised brands',
+        text: 'New watches with the official brand warranty',
+        links: makers.filter((maker) => maker.isAuthorised).map(brandCard),
         extra: makers.some((maker) => !maker.isAuthorised)
           ? {
               title: 'Vintage makers',
-              links: makers.filter((maker) => !maker.isAuthorised).map((maker) => ({ label: maker.name, to: `/reborn/brand/${maker.slug}` })),
+              text: 'Pre-owned pieces, one of each',
+              links: makers.filter((maker) => !maker.isAuthorised).map(brandCard),
             }
           : undefined,
+        feature: {
+          title: 'Every watch, one place',
+          text: total ? `${total} watches on sale, new and vintage, from every brand.` : 'New and vintage watches from every brand.',
+          to: '/reborn/watches',
+          label: 'Shop all watches',
+        },
       },
       { key: 'w-men', label: 'Men', to: '/reborn/watches?gender=men' },
       { key: 'w-women', label: 'Women', to: '/reborn/watches?gender=women' },

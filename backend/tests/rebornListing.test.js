@@ -228,6 +228,15 @@ describe("Watch Reborn listings (M11 Part 2)", () => {
     expect((await api().get("/api/reborn/watches/titan-hidden")).status).toBe(404);
   });
 
+  it("saves a watch to the wishlist as a watch", async () => {
+    const { neo } = await catalogue();
+    const { token } = await createUser();
+
+    expect((await api().post(`/api/wishlist/${neo.product._id}`).set(bearer(token))).status).toBeLessThan(300);
+    const list = (await api().get("/api/wishlist").set(bearer(token))).body.data;
+    expect(list).toEqual([expect.objectContaining({ name: "Titan Neo Splash", slug: "titan-neo-splash", kind: "watch", condition: "new" })]);
+  });
+
   it("builds the Watch Reborn home and brand pages", async () => {
     await catalogue();
     await PromoTile.create([
@@ -247,6 +256,7 @@ describe("Watch Reborn listings (M11 Part 2)", () => {
     expect(home.body.data.newArrivals.map((watch) => watch.name).sort()).toEqual(["Casio Vintage A168", "Titan Neo Splash", "Titan Raga Rose"]);
     expect(home.body.data.vintagePicks.map((watch) => watch.name)).toEqual(["1970s HMT Janata"]);
     expect(home.body.data.tiles.map((tile) => tile.title)).toEqual(["Live tile"]);
+    expect(home.body.data.cardImages).toEqual({ new: expect.stringMatching(/^https:/), vintage: expect.stringMatching(/^https:/) });
     // A brand tile shows its own photo, or else its newest watch's.
     await WatchMaker.updateOne({ slug: "casio" }, { tileImage: "https://images.example.com/casio-tile.webp" });
     await Product.updateOne({ slug: "titan-raga-rose" }, { images: ["https://images.example.com/raga.webp"] });

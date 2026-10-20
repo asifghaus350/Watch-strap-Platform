@@ -81,8 +81,10 @@ describe('Straps and Watches, one site (M11)', () => {
     expect(screen.getByRole('link', { name: 'Compare' })).toHaveAttribute('href', '/reborn/compare')
 
     await user.hover(within(menu).getByRole('button', { name: 'Brands' }))
-    expect(await screen.findByRole('link', { name: 'Titan' })).toHaveAttribute('href', '/reborn/brand/titan')
+    expect(await screen.findByRole('link', { name: 'Titan, 6 new' })).toHaveAttribute('href', '/reborn/brand/titan')
+    expect(screen.getByRole('link', { name: 'HMT, 3 vintage' })).toHaveAttribute('href', '/reborn/brand/hmt')
     expect(screen.getByText('Vintage makers')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Shop all watches/ })).toHaveAttribute('href', '/reborn/watches')
 
     const [search] = screen.getAllByRole('combobox', { name: 'Search watches' })
     await user.type(search, 'tit')
@@ -107,7 +109,9 @@ describe('Straps and Watches, one site (M11)', () => {
     expect(within(watchFooter).getByText('Watch Reborn')).toBeInTheDocument()
     expect(within(watchFooter).getByRole('link', { name: 'Vintage watches' })).toHaveAttribute('href', '/reborn/vintage')
     expect(await within(watchFooter).findByRole('link', { name: 'Titan' })).toHaveAttribute('href', '/reborn/brand/titan')
-    expect(within(watchFooter).getByRole('link', { name: 'HMT (vintage)' })).toHaveAttribute('href', '/reborn/brand/hmt')
+    expect(within(watchFooter).getByRole('link', { name: 'HMT' })).toHaveAttribute('href', '/reborn/brand/hmt')
+    expect(within(watchFooter).getByText('Vintage')).toBeInTheDocument()
+    expect(within(watchFooter).getByRole('link', { name: /Find a matching strap/ })).toHaveAttribute('href', '/find-my-strap')
     expect(within(watchFooter).queryByRole('link', { name: 'All straps' })).not.toBeInTheDocument()
     expect(within(watchFooter).getByText('New arrivals and vintage finds, once a month')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Why buy your watch here' })).toHaveTextContent('Authorised dealer')
