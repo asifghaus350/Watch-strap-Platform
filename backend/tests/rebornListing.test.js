@@ -228,6 +228,15 @@ describe("Watch Reborn listings (M11 Part 2)", () => {
     expect((await api().get("/api/reborn/watches/titan-hidden")).status).toBe(404);
   });
 
+  it("saves a watch to the wishlist as a watch", async () => {
+    const { neo } = await catalogue();
+    const { token } = await createUser();
+
+    expect((await api().post(`/api/wishlist/${neo.product._id}`).set(bearer(token))).status).toBeLessThan(300);
+    const list = (await api().get("/api/wishlist").set(bearer(token))).body.data;
+    expect(list).toEqual([expect.objectContaining({ name: "Titan Neo Splash", slug: "titan-neo-splash", kind: "watch", condition: "new" })]);
+  });
+
   it("builds the Watch Reborn home and brand pages", async () => {
     await catalogue();
     await PromoTile.create([

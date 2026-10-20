@@ -6,6 +6,7 @@ import { formatPrice } from '../../utils/format'
 import { thumbnail } from '../../utils/images'
 import { DIAL_COLOURS, VINTAGE_GRADES, genderLabel, labelOf } from '../../utils/watches'
 import Icon from '../common/Icon'
+import WishlistHeart from '../common/WishlistHeart'
 import { Badge, Skeleton } from '../common/ui'
 import RatingStars from '../product/RatingStars'
 
@@ -78,8 +79,10 @@ export default function WatchCard({ watch }) {
             <Badge tone={BADGE_TONES[watch.badge.type] || 'neutral'}>{watch.badge.label}</Badge>
           </div>
         ) : null}
-        <div className="absolute right-3 top-3">
+        <div className="absolute right-3 top-3 flex flex-col gap-2">
           <WatchCompareToggle watch={watch} compact />
+          {/* A sold one-of-a-kind piece cannot come back, so it is not saved for later. */}
+          {watch.sold ? null : <WishlistHeart item={watch} />}
         </div>
       </div>
 

@@ -28,7 +28,7 @@ const toCards = async (wishlist) => {
 
   const [products, inStockIds] = await Promise.all([
     Product.find({ _id: { $in: ids } })
-      .select("name slug images minPrice onSale isActive ratingAvg ratingCount")
+      .select("name slug images minPrice onSale isActive ratingAvg ratingCount kind condition")
       .lean(),
     ProductVariant.distinct("productId", { productId: { $in: ids }, isActive: true, stock: { $gt: 0 } }),
   ]);
@@ -46,6 +46,9 @@ const toCards = async (wishlist) => {
         _id: product._id,
         name: product.name,
         slug: product.slug,
+        // "watch" (Watch Reborn) or "strap": watches open at /reborn/watch/:slug.
+        kind: product.kind === "watch" ? "watch" : "strap",
+        condition: product.condition || null,
         image: product.images?.[0] || null,
         fromPrice: product.minPrice,
         onSale: product.onSale,

@@ -4,6 +4,7 @@ import { useToast } from '../../context/ToastContext'
 import { MAX_COMPARE, useCompare } from '../../hooks/useCompare'
 import { promotionsFor, useLivePromotions } from '../../hooks/usePromotions'
 import Icon from '../common/Icon'
+import WishlistHeart from '../common/WishlistHeart'
 import { Badge, Skeleton } from '../common/ui'
 import { formatPrice } from '../../utils/format'
 import RatingStars from './RatingStars'
@@ -95,8 +96,9 @@ export default function ProductCard({ product }) {
           ) : null}
         </div>
 
-        <div className="absolute right-3 top-3">
+        <div className="absolute right-3 top-3 flex flex-col gap-2">
           <CompareToggle product={product} compact />
+          <WishlistHeart item={product} />
         </div>
 
         {product.inStock === false ? (
