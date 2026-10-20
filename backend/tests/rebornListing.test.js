@@ -247,6 +247,7 @@ describe("Watch Reborn listings (M11 Part 2)", () => {
     expect(home.body.data.newArrivals.map((watch) => watch.name).sort()).toEqual(["Casio Vintage A168", "Titan Neo Splash", "Titan Raga Rose"]);
     expect(home.body.data.vintagePicks.map((watch) => watch.name)).toEqual(["1970s HMT Janata"]);
     expect(home.body.data.tiles.map((tile) => tile.title)).toEqual(["Live tile"]);
+    expect(home.body.data.cardImages).toEqual({ new: expect.stringMatching(/^https:/), vintage: expect.stringMatching(/^https:/) });
     // A brand tile shows its own photo, or else its newest watch's.
     await WatchMaker.updateOne({ slug: "casio" }, { tileImage: "https://images.example.com/casio-tile.webp" });
     await Product.updateOne({ slug: "titan-raga-rose" }, { images: ["https://images.example.com/raga.webp"] });

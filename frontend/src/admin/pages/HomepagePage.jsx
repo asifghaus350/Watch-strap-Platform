@@ -56,7 +56,8 @@ const STORES = {
     withText: (type) => !['conditions', 'highlights'].includes(type),
     eyebrow: (type) => !['conditions', 'highlights'].includes(type),
     itemWord: 'watches',
-    heroHint: 'Shown on the right of the heading, at least 1600 px across. Without one, the heading uses the full width. Only photos you may use.',
+    heroHint: 'A wide photo, at least 1800 px across, with the watch on the right: it runs to the edge of the page and fades into the green behind the words. Only photos you may use.',
+    headingHint: (type) => (type === 'hero' ? 'Put words between stars to show them in italic gold: vintage ones *with a story*' : undefined),
   },
 }
 
@@ -107,6 +108,7 @@ function SectionRow({ store, section, index, count, error, onChange, onMove }) {
           <TextField
             id={`${id}-title`}
             label={hiddenHeading ? 'Name (read by screen readers)' : 'Heading'}
+            hint={store.headingHint?.(section.type)}
             maxLength={120}
             value={section.title}
             error={error}

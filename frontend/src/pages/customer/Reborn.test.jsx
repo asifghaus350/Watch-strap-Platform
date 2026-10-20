@@ -277,17 +277,20 @@ describe('Watch Reborn home from the admin (Homepage → Watches)', () => {
 })
 
 describe('New and Vintage card photos', () => {
-  it('shows the photo the admin chose on each card', async () => {
+  it('shows the photo the admin chose on each card, else the newest watch photo', async () => {
     const sections = DEFAULT_SETTINGS.rebornHomeSections.map((section) =>
       section.type === 'conditions' ? { ...section, images: ['', 'https://images.example.com/vintage.webp'] } : section
     )
     settingsApi.get.mockReturnValue(envelope({ ...DEFAULT_SETTINGS, rebornHomeSections: sections }))
-    rebornApi.home.mockReturnValue(envelope({ counts: { new: 3, vintage: 1 }, makers: [], newArrivals: [], bestSellers: [], vintagePicks: [], tiles: [] }))
+    rebornApi.home.mockReturnValue(
+      envelope({ counts: { new: 3, vintage: 1 }, cardImages: { new: 'https://images.example.com/newest.webp', vintage: 'https://images.example.com/old.webp' }, makers: [], newArrivals: [], bestSellers: [], vintagePicks: [], tiles: [] })
+    )
     renderWithProviders(<RebornHomePage />, { url: '/reborn' })
 
     const vintage = await screen.findByRole('link', { name: /^Vintage\s*One of each/ })
     await waitFor(() => expect(vintage.querySelector('img')).toHaveAttribute('src', 'https://images.example.com/vintage.webp'))
-    expect(screen.getByRole('link', { name: /^New\s*Authorised/ }).querySelector('img')).toBeNull()
+    // No admin photo for New: the newest new watch's photo.
+    expect(screen.getByRole('link', { name: /^New\s*Authorised/ }).querySelector('img')).toHaveAttribute('src', 'https://images.example.com/newest.webp')
   })
 })
 

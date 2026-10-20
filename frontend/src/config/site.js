@@ -60,7 +60,7 @@ export const DEFAULT_SETTINGS = {
   ].map((item, order) => ({ ...item, order })),
   // The Watch Reborn home (/reborn), edited on admin Homepage → Watches.
   rebornHomeSections: [
-    section('hero', 'New watches, and vintage ones with a story', 'Watch Reborn', {
+    section('hero', 'New watches, and vintage ones *with a story*', 'Watch Reborn', {
       image: '',
       text: 'Brand-new watches with the official warranty, and pre-owned pieces checked by our watchmaker. Every watch knows its lug width, so the right strap is one tap away.',
     }),

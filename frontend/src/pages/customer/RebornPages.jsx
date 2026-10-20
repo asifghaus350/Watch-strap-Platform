@@ -367,27 +367,61 @@ function BrandFeatureTiles({ makers }) {
   )
 }
 
+/** Words between *stars* in the admin's heading show in italic gold ("vintage ones *with a story*"). */
+const accented = (title) =>
+  title.split(/\*([^*]+)\*/).map((part, index) =>
+    index % 2 ? (
+      <em key={index} className="font-display italic text-[#e6c79c]">
+        {part}
+      </em>
+    ) : (
+      part
+    )
+  )
+
 function RebornHero({ title, eyebrow, text, image }) {
   return (
-    <section className="bg-brand">
-      <div className={`container-page grid items-center gap-10 py-14 sm:py-20 ${image ? 'lg:grid-cols-2' : ''}`}>
-        <div>
-          {eyebrow ? <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/80">{eyebrow}</p> : null}
-          <h1 className="mt-3 max-w-2xl text-4xl text-white sm:text-5xl">{title}</h1>
+    <section className="relative overflow-hidden bg-brand">
+      {/* The admin's photo runs to the right edge and fades into the green behind the words. */}
+      {image ? (
+        <>
+          <img src={image} alt="" className="absolute inset-y-0 right-0 h-full w-full object-cover lg:w-[62%]" />
+          {/* Phones: the words sit over the photo, so it is dimmed. Wide screens: it fades in from its left edge. */}
+          <span aria-hidden="true" className="absolute inset-0 bg-brand/75 lg:hidden" />
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-0 right-0 hidden w-[62%] bg-gradient-to-r from-brand via-brand/40 to-transparent lg:block"
+          />
+        </>
+      ) : null}
+      <div className={`container-page relative py-14 sm:py-20 ${image ? 'lg:py-24' : ''}`}>
+        <div className="max-w-2xl">
+          {eyebrow ? (
+            <p className="flex items-center gap-4 text-xs font-semibold uppercase tracking-[0.2em] text-white/80">
+              {eyebrow}
+              <span aria-hidden="true" className="h-px w-24 bg-white/40" />
+            </p>
+          ) : null}
+          <h1 className="mt-3 text-4xl text-white sm:text-5xl">{accented(title)}</h1>
           {text ? <p className="mt-4 max-w-xl text-white/85">{text}</p> : null}
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/reborn/new" className="inline-flex h-12 items-center rounded-full bg-white px-6 text-sm font-medium text-ink hover:bg-sand">
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link to="/reborn/new" className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-medium text-ink hover:bg-sand">
               Shop new watches
+              <Icon name="arrowRight" className="size-4" />
             </Link>
-            <Link to="/reborn/vintage" className="inline-flex h-12 items-center rounded-full border border-white/70 px-6 text-sm font-medium text-white hover:bg-white/10">
+            <Link
+              to="/reborn/vintage"
+              className="inline-flex h-12 items-center gap-2 rounded-full border border-white/70 px-6 text-sm font-medium text-white hover:bg-white/10"
+            >
               See vintage
+              <Icon name="arrowRight" className="size-4" />
             </Link>
-            <Link to="/reborn/watches" className="inline-flex h-12 items-center px-2 text-sm font-medium text-white underline underline-offset-4 hover:text-white/80">
+            <Link to="/reborn/watches" className="inline-flex h-12 items-center gap-2 px-2 text-sm font-medium text-white underline underline-offset-4 hover:text-white/80">
               All watches
+              <Icon name="arrowRight" className="size-4" />
             </Link>
           </div>
         </div>
-        {image ? <img src={image} alt="" className="aspect-[4/3] w-full rounded-card object-cover shadow-lg" /> : null}
       </div>
     </section>
   )
@@ -398,8 +432,9 @@ const REBORN_HOME = {
   conditions: ({ title, images = [], home }) => (
     <section aria-label={title} className="grid gap-4 sm:grid-cols-2">
       {[
-        ['New', '/reborn/new', 'Authorised dealer · Official brand warranty', home.data?.counts.new, images[0]],
-        ['Vintage', '/reborn/vintage', 'One of each · Every flaw photographed', home.data?.counts.vintage, images[1]],
+        // The admin's photo, else the newest watch's.
+        ['New', '/reborn/new', 'Authorised dealer · Official brand warranty', home.data?.counts.new, images[0] || home.data?.cardImages?.new],
+        ['Vintage', '/reborn/vintage', 'One of each · Every flaw photographed', home.data?.counts.vintage, images[1] || home.data?.cardImages?.vintage],
       ].map(([label, to, text, count, image]) => (
         <Link
           key={to}
