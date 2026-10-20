@@ -6,6 +6,7 @@ import { authApi } from '../../../api/endpoints'
 import FormField from '../../../components/common/FormField'
 import { ConfirmDialog } from '../../../components/common/Modal'
 import Avatar from '../../../components/account/Avatar'
+import Icon from '../../../components/common/Icon'
 import { Button } from '../../../components/common/ui'
 import { useAuth } from '../../../context/AuthContext'
 import { useToast } from '../../../context/ToastContext'
@@ -213,7 +214,12 @@ function DetailsSection({ user, hasPassword, onSaved }) {
             {user.phone ? (
               <>
                 {formatPhone(user.phone)}
-                {user.phoneVerifiedAt ? <span className="ml-2 text-xs font-medium text-forest">Verified</span> : null}
+                {user.phoneVerifiedAt ? (
+                  <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-forest-soft px-2 py-0.5 text-xs font-medium text-forest">
+                    <Icon name="check" className="size-3" />
+                    Verified
+                  </span>
+                ) : null}
               </>
             ) : (
               'Not added. Sign in with your mobile number once to add it.'

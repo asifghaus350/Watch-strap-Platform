@@ -711,7 +711,7 @@ export function SubscribersPage() {
   }
 
   const columns = [
-    { key: 'email', header: 'Email', render: (row) => <span className="font-medium [overflow-wrap:anywhere]">{row.email}</span> },
+    { key: 'email', header: 'Email', render: (row) => <span className="whitespace-nowrap font-medium">{row.email}</span> },
     {
       key: 'status',
       header: 'Status',

@@ -46,7 +46,7 @@ export default function WhatsAppUpdates({ order }) {
             WhatsApp updates
           </h3>
           <p className="mt-1 text-sm text-ink-soft">
-            {phone ? `On, to ${formatPhone(phone)}.` : 'Off for this order.'}
+            {phone ? `Sending to ${formatPhone(phone)}.` : 'Off for this order.'}
           </p>
         </div>
         {FINISHED.includes(order.orderStatus) ? null : (

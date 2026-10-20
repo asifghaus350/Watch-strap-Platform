@@ -25,7 +25,7 @@ The link between the two is the store's strength: every watch knows its lug widt
 | Cash on delivery | Up to ₹15,000 per order; above that, online payment only |
 | Branding | Our own design. The reference sites give ideas for layout and content only: no logos, photos, text or colours are copied |
 
-## 3. Still to decide (defaults used until Asif says otherwise)
+## 3. Rules confirmed by Asif (2026-10-20; GST still to confirm with a CA)
 
 | Question | Default in this plan |
 |---|---|

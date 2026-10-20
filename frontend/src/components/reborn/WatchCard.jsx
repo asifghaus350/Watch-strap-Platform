@@ -38,7 +38,7 @@ export function WatchCompareToggle({ watch, compact = false }) {
         aria-label={picked ? `Remove ${watch.name} from compare` : `Compare ${watch.name}`}
         title={picked ? 'Remove from compare' : 'Compare'}
         className={`relative z-10 flex size-9 items-center justify-center rounded-full shadow-sm transition ${
-          picked ? 'bg-ink text-paper' : 'bg-surface/90 text-ink hover:bg-surface'
+          picked ? 'bg-ink text-paper ring-2 ring-white/80' : 'bg-surface/90 text-ink ring-1 ring-ink/10 hover:bg-surface dark:ring-white/40'
         }`}
       >
         <Icon name={picked ? 'check' : 'layers'} className="size-4" />
@@ -74,7 +74,7 @@ export default function WatchCard({ watch }) {
           />
         ) : null}
         {watch.badge ? (
-          <div className="absolute left-3 top-3">
+          <div className="absolute left-3 right-14 top-3">
             <Badge tone={BADGE_TONES[watch.badge.type] || 'neutral'}>{watch.badge.label}</Badge>
           </div>
         ) : null}

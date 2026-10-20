@@ -128,14 +128,18 @@ const setHint = (promotion, lines) => {
 };
 
 /** A nudge for an offer the cart almost qualifies for, or null. */
-const hintFor = (promotion, units, eligibleSubtotal, context, lines = []) => {
+const hintFor = (promotion, units, eligibleSubtotal, context, lines = [], cart = lines) => {
   if (!units.length) return null;
   if (promotion.type === "set") return setHint(promotion, lines);
   // Only a signed-in customer's first order can use a signup offer.
   if (promotion.type === "signup" && (!context.signedIn || !context.isFirstOrder)) return null;
 
   const missingAmount = promotion.minSubtotal - eligibleSubtotal;
-  if (missingAmount > 0) return `Add ${formatRupees(missingAmount)} more to get: ${promotion.title}`;
+  // With a watch and a strap in the cart, say which of them counts (M11).
+  const appliesTo = promotion.appliesTo || "straps";
+  const mixed = appliesTo !== "both" && cart.some((line) => !forKind(promotion, line.kind));
+  const of = mixed ? ` of ${appliesTo}` : "";
+  if (missingAmount > 0) return `Add ${formatRupees(missingAmount)} more${of} to get: ${promotion.title}`;
 
   const needed = unitsNeeded(promotion);
   if (needed && units.length < needed) {
@@ -183,7 +187,7 @@ const evaluate = ({ lines, promotions, context, giftAvailable = () => true }) =>
       (promotion.type === "free_shipping" && meetsMinimum) ||
       (promotion.type === "free_gift" && meetsMinimum);
     if (!qualified) {
-      const message = hintFor(promotion, units, eligibleSubtotal, context, eligible);
+      const message = hintFor(promotion, units, eligibleSubtotal, context, eligible, lines);
       if (message) result.hints.push({ promotionId: summary.promotionId, title: promotion.title, message });
     }
   }

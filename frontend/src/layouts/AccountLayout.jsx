@@ -1,5 +1,5 @@
-import { Suspense } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { Suspense, useEffect, useRef } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 
 import Avatar from '../components/account/Avatar'
 import { PageLoading } from '../components/common/ui'
@@ -20,6 +20,16 @@ const LINKS = [
 
 export default function AccountLayout() {
   const { user, logout } = useAuth()
+  const { pathname } = useLocation()
+  const tabs = useRef(null)
+
+  // On phones the tabs scroll sideways: bring the current one into view.
+  useEffect(() => {
+    const nav = tabs.current
+    const active = nav?.querySelector('[aria-current="page"]')
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return
+    nav.scrollLeft = active.offsetLeft - nav.offsetLeft - (nav.clientWidth - active.clientWidth) / 2
+  }, [pathname])
 
   return (
     <div className="container-page py-10">
@@ -33,7 +43,11 @@ export default function AccountLayout() {
       <VerifyEmailBanner />
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[14rem_1fr]">
-        <nav aria-label="Account" className="flex gap-2 overflow-x-auto lg:flex-col">
+        <nav
+          ref={tabs}
+          aria-label="Account"
+          className="flex gap-2 overflow-x-auto [mask-image:linear-gradient(to_right,black_85%,transparent)] lg:flex-col lg:[mask-image:none]"
+        >
           {LINKS.map((link) => (
             <NavLink
               key={link.to}

@@ -27,7 +27,7 @@ const COLUMNS = [
     render: (order) => (
       <>
         {/* A real link, so the order also opens from the keyboard. */}
-        <Link to={`/admin/orders/${order._id}`} className="font-medium hover:underline">
+        <Link to={`/admin/orders/${order._id}`} className="whitespace-nowrap font-medium hover:underline">
           {order.orderNumber}
         </Link>
         <span className="block text-xs text-muted">{formatDateTime(order.createdAt)}</span>

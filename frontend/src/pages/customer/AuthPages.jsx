@@ -91,7 +91,7 @@ export function LoginPage() {
   return (
     <AuthCard
       title="Sign in"
-      subtitle={`Welcome back to ${storeName}.`}
+      subtitle={`Welcome back to ${storeName.replace(/\.$/, '')}.`}
       footer={
         <>
           New here?{' '}
@@ -111,7 +111,7 @@ export function LoginPage() {
             type="button"
             aria-pressed={method === value}
             onClick={() => setMethod(value)}
-            className={`rounded-full px-3 py-2 font-medium ${method === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft hover:text-ink'}`}
+            className={`rounded-full px-3 py-2 font-medium ${method === value ? 'bg-ink text-paper shadow-sm' : 'text-ink-soft hover:text-ink'}`}
           >
             {label}
           </button>

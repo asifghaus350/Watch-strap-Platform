@@ -184,12 +184,32 @@ const sharedSizes = (products) => {
   return (first || []).filter((size) => rest.every((sizes) => sizes.includes(size)))
 }
 
+/** Every strap of the set at one size, keeping each colour when it is in stock in it. */
+const atSize = (products, current, size) =>
+  Object.fromEntries(
+    products.map((product) => {
+      const now = current[product._id]
+      const same = pickVariant(product.variants, { colorId: colorOf(now)?._id, size }, 'size')
+      const inStock = same?.stock > 0 ? same : product.variants.find((variant) => sizeOf(variant) === size && variant.stock > 0)
+      return [product._id, inStock || same || now]
+    }),
+  )
+
+/** The set as it opens: one shared lug width for all straps when there is one. */
+const initialPicks = (products) => {
+  const picks = Object.fromEntries(products.map((product) => [product._id, initialVariant(product.variants)]))
+  const common = sharedSizes(products)
+  if (!common.length || Object.values(picks).some((variant) => variant?.optionLabel)) return picks
+  const first = sizeOf(picks[products[0]._id])
+  return atSize(products, picks, common.includes(first) ? first : common[0])
+}
+
 function SetDetail({ bundle }) {
   useSeo({ title: bundle.name, description: bundle.description || `${bundle.products.map((product) => product.name).join(' + ')} for one price.`, image: bundle.image || bundle.products[0]?.image })
   const { addItems } = useCart()
   const toast = useToast()
   const [adding, setAdding] = useState(false)
-  const [picks, setPicks] = useState(() => Object.fromEntries(bundle.products.map((product) => [product._id, initialVariant(product.variants)])))
+  const [picks, setPicks] = useState(() => initialPicks(bundle.products))
 
   const chosen = bundle.products.map((product) => picks[product._id])
   const separately = chosen.reduce((sum, variant) => sum + (variant?.price ?? 0), 0)
@@ -198,18 +218,8 @@ function SetDetail({ bundle }) {
   const common = sharedSizes(bundle.products)
   const commonSize = chosen.every((variant) => variant && sizeOf(variant) === sizeOf(chosen[0])) ? sizeOf(chosen[0]) : null
 
-  const pickSizeForAll = (size) =>
-    setPicks((current) =>
-      Object.fromEntries(
-        bundle.products.map((product) => {
-          const now = current[product._id]
-          const same = pickVariant(product.variants, { colorId: colorOf(now)?._id, size }, 'size')
-          // Keep the colour when it is in stock in that size; otherwise another colour that is.
-          const inStock = same?.stock > 0 ? same : product.variants.find((variant) => sizeOf(variant) === size && variant.stock > 0)
-          return [product._id, inStock || same || now]
-        }),
-      ),
-    )
+  // Keep the colour when it is in stock in that size; otherwise another colour that is.
+  const pickSizeForAll = (size) => setPicks((current) => atSize(bundle.products, current, size))
 
   const add = async () => {
     setAdding(true)

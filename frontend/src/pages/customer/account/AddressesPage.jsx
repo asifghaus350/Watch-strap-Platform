@@ -32,7 +32,7 @@ function AddressCard({ address, onEdit }) {
   }
 
   return (
-    <li className={`flex flex-col rounded-card border bg-surface p-5 ${address.isDefault ? 'border-ink' : 'border-line'}`}>
+    <li className={`flex flex-col rounded-card border bg-surface p-5 ${address.isDefault ? 'border-forest/40 ring-1 ring-forest/20' : 'border-line'}`}>
       <div className="flex items-start justify-between gap-3">
         <p className="font-medium">{address.fullName}</p>
         {address.isDefault ? <Badge tone="new">Default</Badge> : null}

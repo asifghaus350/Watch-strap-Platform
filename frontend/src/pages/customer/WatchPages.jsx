@@ -136,7 +136,7 @@ export function WatchesIndexPage() {
 
   return (
     <div className="container-page py-10">
-      <Breadcrumbs trail={[{ label: 'Home', to: '/' }, { label: 'Watches' }]} />
+      <Breadcrumbs trail={[{ label: 'Home', to: '/' }, { label: 'Straps by watch' }]} />
       <h1 className="text-3xl sm:text-4xl">Straps by watch</h1>
       <p className="mt-3 max-w-2xl text-ink-soft">Pick your watch brand to see the straps made to fit it.</p>
       {groups.map(([label, list]) =>
@@ -209,7 +209,7 @@ export function WatchPage() {
   const base = `/watches/${brand.slug}`
   const trail = [
     { label: 'Home', to: '/' },
-    { label: 'Watches', to: '/watches' },
+    { label: 'Straps by watch', to: '/watches' },
     { label: brand.name, to: series ? base : undefined },
   ]
   if (series) trail.push({ label: series.name, to: model ? `${base}/${series.slug}` : undefined })

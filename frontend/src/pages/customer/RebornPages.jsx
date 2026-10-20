@@ -363,7 +363,7 @@ export function RebornHomePage() {
               <span>
                 <span className="block font-display text-2xl">{label}</span>
                 <span className="mt-1 block text-sm text-ink-soft">{text}</span>
-                <span className="mt-3 block text-sm text-muted">{isLoading ? '…' : `${count ?? 0} ${count === 1 ? 'watch' : 'watches'}`}</span>
+                <span className="mt-3 block text-sm text-muted">{isLoading ? '…' : `${count ?? 0} on sale`}</span>
               </span>
               <Icon name="arrowRight" className="size-5 shrink-0 transition group-hover:translate-x-1" />
             </Link>

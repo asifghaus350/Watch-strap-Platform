@@ -196,7 +196,7 @@ export default function FindMyStrapPage() {
               aria-selected={active}
               onClick={() => !active && setMode(mode)}
               className={`rounded-full px-5 py-2 text-sm font-medium transition ${
-                active ? 'bg-surface shadow-sm' : 'text-ink-soft hover:text-ink'
+                active ? 'bg-ink text-paper shadow-sm' : 'text-ink-soft hover:text-ink'
               }`}
             >
               {label}
@@ -224,7 +224,7 @@ export default function FindMyStrapPage() {
               <p className="mt-2 max-w-sm text-sm text-muted">
                 {byWidth
                   ? 'We will show every strap made for that width.'
-                  : 'Pick each step on the left. Straps that fit appear here.'}
+                  : 'Pick your watch step by step. Straps that fit appear here.'}
               </p>
             </div>
           ) : needsMore ? (

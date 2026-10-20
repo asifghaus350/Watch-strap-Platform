@@ -93,7 +93,7 @@ export function ErrorState({ error, onRetry }) {
 
 export function Badge({ tone = 'neutral', children }) {
   const tones = {
-    neutral: 'bg-surface/90 text-ink',
+    neutral: 'bg-surface/90 text-ink ring-1 ring-ink/10 dark:ring-white/40',
     sale: 'bg-sale-deep text-white',
     new: 'bg-brand text-white',
     muted: 'bg-sand text-ink-soft',

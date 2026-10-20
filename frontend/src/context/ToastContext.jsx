@@ -20,7 +20,7 @@ export function ToastProvider({ children }) {
   const show = useCallback(
     (message, { tone = 'success', action } = {}) => {
       const id = nextId.current++
-      setToasts((list) => [...list.slice(-2), { id, message, tone, action }])
+      setToasts((list) => [...list.slice(-1), { id, message, tone, action }])
       setTimeout(() => dismiss(id), DURATION_MS)
     },
     [dismiss]

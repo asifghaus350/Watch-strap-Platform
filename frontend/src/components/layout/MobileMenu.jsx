@@ -68,7 +68,8 @@ export default function MobileMenu({ open, onClose, sections, section = 'straps'
           </Link>
 
           <ul className="divide-y divide-line">
-            {sections.map((section) =>
+            {/* The big button above already opens All watches. */}
+            {sections.filter((item) => item.key !== 'w-all').map((section) =>
               section.to ? (
                 <li key={section.key}>
                   <Link to={section.to} onClick={onClose} className={`block py-3.5 text-sm font-medium ${section.highlight ? 'text-sale' : ''}`}>
@@ -115,6 +116,12 @@ export default function MobileMenu({ open, onClose, sections, section = 'straps'
               <Icon name="heart" className="size-4" />
               Wishlist
             </Link>
+            {section === 'watches' ? (
+              <Link to="/reborn/compare" onClick={onClose} className="col-span-2 flex items-center gap-2 rounded-lg bg-sand px-3 py-3">
+                <Icon name="layers" className="size-4" />
+                Compare watches
+              </Link>
+            ) : null}
           </div>
         </div>
       </div>

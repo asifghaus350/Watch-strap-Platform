@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => {
         output: {
           // Libraries change less often than our code, so browsers keep this
           // file cached across releases.
-          advancedChunks: {
+          codeSplitting: {
             groups: [{ name: 'vendor', test: /node_modules/ }],
           },
         },

@@ -9,7 +9,7 @@ import { Badge, Button, ErrorState, Skeleton } from '../../../components/common/
 import { useToast } from '../../../context/ToastContext'
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle'
 import { useCancelOrder, useOrder } from '../../../hooks/useOrders'
-import { formatPrice, offerTitle } from '../../../utils/format'
+import { formatPhone, formatPrice, offerTitle } from '../../../utils/format'
 import { ORDER_STATUS, PAYMENT_METHOD, formatDateTime, paymentLabel } from '../../../utils/orders'
 import { Modal } from '../../../components/common/Modal'
 import ReviewForm from '../../../components/reviews/ReviewForm'
@@ -281,7 +281,7 @@ export default function OrderDetailPage({ guest = false }) {
         </p>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
         <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
           <h3 className="font-sans text-base font-semibold">Items</h3>
           <ul className="mt-4 divide-y divide-line">
@@ -340,7 +340,7 @@ export default function OrderDetailPage({ guest = false }) {
             <br />
             {address.city}, {address.state} {address.postalCode}
             <br />
-            Mobile: {address.phone}
+            Mobile: {formatPhone(address.phone)}
           </address>
           {order.notes ? <p className="mt-3 text-sm text-ink-soft">Note: {order.notes}</p> : null}
         </section>

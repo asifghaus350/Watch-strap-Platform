@@ -276,20 +276,21 @@ function SettingsForm({ settings, onSaved }) {
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField id="legalName" label="Legal name" maxLength={120} {...text('legalName')} />
               <TextField id="gstin" label="GSTIN" maxLength={15} {...text('gstin')} />
-              <TextField id="sellerState" label="State" hint="Same state as the delivery: CGST + SGST; otherwise IGST" maxLength={40} {...text('sellerState')} />
               <TextField id="hsnStrap" label="HSN for straps" inputMode="numeric" {...text('hsnStrap')} />
-              <TextField id="hsnWatch" label="HSN for watches" inputMode="numeric" {...text('hsnWatch')} />
               <SelectField id="gstRateStrap" label="GST rate for straps" options={GST_RATES} {...text('gstRateStrap')} />
+              <TextField id="hsnWatch" label="HSN for watches" inputMode="numeric" {...text('hsnWatch')} />
               <SelectField id="gstRateWatch" label="GST rate for watches" options={GST_RATES} {...text('gstRateWatch')} />
             </div>
-            <div className="mt-4">
+            <div className="mt-4 grid gap-4">
+              <TextField id="sellerState" label="State" hint="Same state as the delivery: CGST + SGST; otherwise IGST" maxLength={40} {...text('sellerState')} />
               <TextAreaField id="sellerAddress" label="Registered address" rows={3} maxLength={300} {...text('sellerAddress')} />
             </div>
           </Panel>
         </div>
       </div>
 
-      <div className="flex justify-end">
+      {/* Always in reach on this long page. */}
+      <div className="sticky bottom-0 z-10 -mx-4 flex justify-end border-t border-line bg-paper/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-card sm:border">
         <Button type="submit" loading={saving}>
           Save settings
         </Button>

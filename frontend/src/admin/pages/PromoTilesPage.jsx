@@ -171,7 +171,7 @@ export default function PromoTilesPage() {
         </span>
       ),
     },
-    { key: 'placement', header: 'Shown on', render: (tile) => `${labelOf(PROMO_TILE_PLACEMENTS, tile.placement)}, after ${tile.position}` },
+    { key: 'placement', header: 'Shown on', render: (tile) => `${labelOf(PROMO_TILE_PLACEMENTS, tile.placement)}, ${tile.position ? `after ${tile.position} watches` : 'first'}` },
     {
       key: 'dates',
       header: 'Dates',

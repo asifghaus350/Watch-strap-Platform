@@ -90,7 +90,7 @@ describe('WhatsApp updates', () => {
     orderApi.setWhatsApp.mockReturnValue(Promise.resolve({ success: true, message: 'WhatsApp updates turned off', data: order({ whatsapp: { phone: null } }) }))
     renderWithProviders(<WhatsAppUpdates order={order()} />)
 
-    expect(await screen.findByText('On, to +91 98765 43210.')).toBeInTheDocument()
+    expect(await screen.findByText('Sending to +91 98765 43210.')).toBeInTheDocument()
     const sent = screen.getByRole('list', { name: 'Updates sent' })
     expect(within(sent).getAllByRole('listitem')).toHaveLength(1)
     expect(sent).toHaveTextContent('Order placed')

@@ -8,6 +8,7 @@ import { useDocumentTitle } from '../../../hooks/useDocumentTitle'
 import { useSettings } from '../../../hooks/useSettings'
 import { SUPPORT_STATUS, topicLabel } from '../../../utils/community'
 import { formatDateTime } from '../../../utils/orders'
+import Icon from '../../../components/common/Icon'
 
 function StatusBadge({ status }) {
   return <Badge tone={SUPPORT_STATUS[status].tone}>{SUPPORT_STATUS[status].label}</Badge>
@@ -22,6 +23,7 @@ export function MyRequestsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl">My requests</h2>
         <Button to="/contact" size="sm">
+          <Icon name="plus" className="size-4" />
           New request
         </Button>
       </div>

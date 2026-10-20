@@ -197,10 +197,12 @@ export default function MyWatchesPage() {
           <h2 className="text-2xl">My watches</h2>
           <p className="mt-1 text-sm text-muted">Save your watches once, then find straps for each in one click.</p>
         </div>
-        <Button size="sm" onClick={() => setAdding(true)}>
-          <Icon name="plus" className="size-4" />
-          Add a watch
-        </Button>
+        {watches.length ? (
+          <Button size="sm" onClick={() => setAdding(true)}>
+            <Icon name="plus" className="size-4" />
+            Add a watch
+          </Button>
+        ) : null}
       </div>
 
       <div className="mt-6">

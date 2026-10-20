@@ -70,7 +70,7 @@ export default function OrderStatusTimeline({ status, history, showActor = false
                   {showActor && actorOf(event) ? ` · ${actorOf(event)}` : ''}
                 </p>
               ) : null}
-              {event?.note ? <p className="mt-0.5 text-sm text-ink-soft">{event.note}</p> : null}
+              {event?.note && event.note !== 'Order placed' ? <p className="mt-0.5 text-sm text-ink-soft">{event.note}</p> : null}
             </div>
           </li>
         )
