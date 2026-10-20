@@ -3,6 +3,7 @@ const invoiceService = require("./invoice.service");
 const Order = require("../../models/Order");
 const User = require("../../models/User");
 const Payment = require("../../models/Payment");
+const razorpay = require("../payments/razorpay");
 const Product = require("../../models/Product");
 const Coupon = require("../../models/Coupon");
 const AppError = require("../../errors/AppError");
@@ -63,7 +64,7 @@ const assertSerials = (order) => {
 
 const toDetail = async (order, user) => {
   const payment = await Payment.findOne({ orderId: order._id })
-    .select("method provider status transactionId amount paidAt refundedAt failureReason")
+    .select("method provider status transactionId amount paidAt refundedAt refundId failureReason")
     .lean();
 
   const detail = order.toObject();
@@ -320,6 +321,17 @@ const transition = async (order, to, { by, note }) => {
             }
           )
         );
+      }
+
+      // Last, so nothing after it can undo the status while the money is already on its way back:
+      // if Razorpay refuses, the whole change is rolled back and staff see why.
+      if (refunds && before?.provider === "razorpay" && before.transactionId && !before.refundId) {
+        const refundId = await razorpay.refund({
+          gatewayPaymentId: before.transactionId,
+          amount: before.amount,
+          note: `Order ${order.orderNumber} ${to}`,
+        });
+        await Payment.updateOne({ _id: before._id }, { $set: { refundId } });
       }
     }
 

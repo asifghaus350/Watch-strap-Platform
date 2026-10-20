@@ -73,6 +73,17 @@ const checks = {
     record("Shiprocket", "ok", `logged in; pickup "${wanted}"${names.length ? " found" : " (could not list pickups)"}; webhook token ${process.env.SHIPROCKET_WEBHOOK_TOKEN ? "set" : "NOT set"}`);
   },
 
+  async Razorpay() {
+    const { RAZORPAY_KEY_ID: key, RAZORPAY_KEY_SECRET: secret } = process.env;
+    if (!key || !secret) return record("Razorpay", "off", "keys not set: development uses the simulated payment page, production has cash on delivery only");
+    const { ok, body } = await fetchJson("https://api.razorpay.com/v1/orders?count=1", {
+      headers: { Authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString("base64")}` },
+    });
+    if (!ok) return record("Razorpay", "fail", body?.error?.description || "the keys were refused");
+    const mode = key.startsWith("rzp_live_") ? "LIVE keys: real money" : "test keys: no real money";
+    record("Razorpay", "ok", `${mode}; webhook secret ${process.env.RAZORPAY_WEBHOOK_SECRET ? "set" : "NOT set (payments whose tab was closed stay pending)"}`);
+  },
+
   async WhatsApp() {
     if (!process.env.WHATSAPP_TOKEN || !process.env.WHATSAPP_PHONE_NUMBER_ID) return record("WhatsApp", "off", "not set: order updates go by email only");
     const version = process.env.WHATSAPP_API_VERSION || "v21.0";
@@ -85,11 +96,11 @@ const checks = {
   },
 
   async "SMS (MSG91)"() {
-    if (process.env.SMS_PROVIDER !== "msg91") return record("SMS (MSG91)", "off", "SMS_PROVIDER is not msg91: no order SMS");
+    if (process.env.SMS_PROVIDER !== "msg91") return record("SMS (MSG91)", "off", "SMS_PROVIDER is not msg91: no order SMS, and production has no mobile sign-in");
     if (!process.env.MSG91_AUTH_KEY) return record("SMS (MSG91)", "fail", "MSG91_AUTH_KEY is missing");
-    const missing = ["PLACED", "SHIPPED", "DELIVERED", "CANCELLED", "RETURNED"].filter((event) => !process.env[`MSG91_TEMPLATE_${event}`]);
-    if (missing.length) return record("SMS (MSG91)", "fail", `no template id for: ${missing.join(", ")} (MSG91_TEMPLATE_<EVENT>)`);
-    record("SMS (MSG91)", "ok", "auth key and 5 template ids set (not checked with MSG91: send yourself one order to test)");
+    const missing = ["OTP", "PLACED", "SHIPPED", "DELIVERED", "CANCELLED", "RETURNED"].filter((event) => !process.env[`MSG91_TEMPLATE_${event}`]);
+    if (missing.length) return record("SMS (MSG91)", "fail", `no template id for: ${missing.join(", ")} (MSG91_TEMPLATE_<NAME>; OTP is the sign-in code)`);
+    record("SMS (MSG91)", "ok", "auth key and 6 template ids set (not checked with MSG91: sign in with your mobile and place one order to test)");
   },
 
   async Cloudinary() {

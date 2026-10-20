@@ -31,6 +31,39 @@ describe("POST /api/auth/otp/request", () => {
     expect(stored.codeHash).toHaveLength(64);
   });
 
+  describe("with MSG91 (D46)", () => {
+    beforeEach(() => Object.assign(process.env, { SMS_PROVIDER: "msg91", MSG91_AUTH_KEY: "key", MSG91_TEMPLATE_OTP: "otp_template" }));
+    afterEach(() => {
+      for (const name of ["SMS_PROVIDER", "MSG91_AUTH_KEY", "MSG91_TEMPLATE_OTP"]) delete process.env[name];
+      jest.restoreAllMocks();
+    });
+
+    it("sends the code through the OTP flow template", async () => {
+      const fetchMock = jest.spyOn(global, "fetch").mockResolvedValue({ ok: true, json: async () => ({ type: "success", request_id: "r1" }) });
+
+      const res = await askCode();
+
+      expect(res.status).toBe(200);
+      const [url, options] = fetchMock.mock.calls[0];
+      expect(url).toBe("https://control.msg91.com/api/v5/flow");
+      expect(JSON.parse(options.body)).toEqual({
+        template_id: "otp_template",
+        short_url: "0",
+        recipients: [{ mobiles: `91${PHONE}`, var1: res.body.data.devCode }],
+      });
+    });
+
+    it("answers 502 when MSG91 refuses, and the unsent code does not block a retry", async () => {
+      jest.spyOn(global, "fetch").mockResolvedValue({ ok: false, status: 401, json: async () => ({ type: "error", message: "Bad key" }) });
+
+      expect((await askCode()).status).toBe(502);
+      expect(await OtpCode.countDocuments({ phone: PHONE })).toBe(0);
+
+      jest.spyOn(global, "fetch").mockResolvedValue({ ok: true, json: async () => ({ type: "success" }) });
+      expect((await askCode()).status).toBe(200);
+    });
+  });
+
   it("rejects a number that is not a 10-digit Indian mobile", async () => {
     for (const phone of ["12345", "5845012345", "98450123456", ""]) {
       const res = await askCode(phone);

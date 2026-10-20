@@ -102,21 +102,37 @@ Once your order ships, its tracking details appear in [My orders](/account/order
 
 ## Cash on delivery
 
-Cash on delivery is available on every order. Please keep the exact amount ready, or pay the courier by UPI.`,
+Cash on delivery is available on orders up to {codLimit}. Please keep the exact amount ready, or pay the courier by UPI. Larger orders, such as most watches, are paid online when you order.
+
+## Watches
+
+Every watch travels in a sealed, padded parcel, and the courier asks for a signature on delivery. Please open it on camera if you can: it makes any claim about transit damage quick to settle.`,
   },
   {
     title: "Returns and refunds",
     slug: "returns",
     placement: "policy",
     sortOrder: 2,
-    summary: "How to return a strap and when you get your money back.",
-    body: `If a strap does not fit or is not what you expected, you can return it.
+    summary: "How to return a strap or a watch, and when you get your money back.",
+    body: `If a strap or a watch is not right for you, here is how returns work.
 
-## Conditions
+## Straps
 
-- Ask within **7 days** of delivery.
+- Ask within **{returnDaysStrap}** of delivery.
 - The strap must be unworn, with its tags and packaging.
 - Straps damaged by use are not returnable, but a defect is always covered by our 1 year warranty.
+
+## New watches
+
+- Ask within **{returnDaysWatch}** of delivery.
+- The watch must be unworn and unsized, with its protective films, tags, box, manuals and warranty card, and the warranty card must not be filled in or stamped.
+- A fault after that is handled under the brand's warranty: see [Warranty](/pages/warranty).
+
+## Vintage watches
+
+- Each vintage piece is one of a kind and described in detail, flaws included, with its condition report and photos.
+- You can return it within **{returnHoursVintage}** of delivery only if it is not as described.
+- Please tell us what differs, with photos; the piece must come back as it arrived.
 
 ## How to return
 
@@ -129,10 +145,38 @@ Cash on delivery is available on every order. Please keep the exact amount ready
 Online payments are refunded to the original method within 5 to 7 business days. Cash on delivery orders are refunded by bank transfer or UPI.`,
   },
   {
+    title: "Warranty",
+    slug: "warranty",
+    placement: "policy",
+    sortOrder: 3,
+    summary: "What is covered on straps, new watches and vintage watches, and how to claim.",
+    body: `Every strap and every watch we sell is covered. What the cover is depends on what you bought.
+
+## Straps
+
+Our straps carry a **1 year warranty** from delivery against defects in stitching, buckles, spring bars and materials. Normal wear, such as creasing, fading or scratches on the buckle, is not a defect.
+
+## New watches
+
+New watches come with the **official brand warranty**, for the period printed on the warranty card (shown on each watch page). We are an authorised dealer, so the card is filled in and stamped when your watch ships. Brand service centres handle repairs under it; we help you reach the nearest one.
+
+## Vintage watches
+
+Vintage pieces are checked by our watchmaker before sale. Each one carries **our own warranty on the movement** for the months shown on its page. It does not cover water resistance, the crystal, the strap or wear described in the condition report.
+
+## How to claim
+
+1. Write to us from [Contact us](/contact) with your order number and a short description, with photos or a video if you can.
+2. We reply within 1 business day with the next step: a repair, a replacement or the service centre to visit.
+3. If a part is no longer made, we offer a fair alternative or a refund.
+
+The warranty does not cover accidental damage, water damage beyond the stated resistance, or work done by anyone other than us or the brand's service centre.`,
+  },
+  {
     title: "Privacy policy",
     slug: "privacy",
     placement: "policy",
-    sortOrder: 3,
+    sortOrder: 4,
     summary: "What we collect, why, and what you can ask us to do with it.",
     body: `We collect only what we need to run your orders.
 
@@ -154,13 +198,13 @@ You can update your details in [My account](/account) at any time, or write to u
     title: "Terms of use",
     slug: "terms",
     placement: "policy",
-    sortOrder: 4,
+    sortOrder: 5,
     summary: "The rules for using this store.",
     body: `By using this store you agree to these terms.
 
 ## Orders
 
-An order is accepted when we confirm it. We may cancel an order if a strap sells out or a price was shown in error; any payment is then refunded in full.
+An order is accepted when we confirm it. We may cancel an order if an item sells out or a price was shown in error; any payment is then refunded in full. A vintage watch is held for you for a few minutes at checkout; if the hold ends before you pay, another shopper may buy it.
 
 ## Prices
 
@@ -168,7 +212,7 @@ Prices are in Indian rupees and include GST. Offers and coupons apply as describ
 
 ## Reviews
 
-Reviews must be about the strap and written by the person who bought it. We remove reviews that advertise, insult or share personal details.`,
+Reviews must be about the product and written by the person who bought it. We remove reviews that advertise, insult or share personal details.`,
   },
   {
     title: "Apple Watch band guide",

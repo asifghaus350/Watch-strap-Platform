@@ -18,6 +18,7 @@ const { generateToken } = require("../../utils/jwt");
 const commerce = require("../../config/commerce");
 const holdService = require("./hold.service");
 const { getSettings } = require("../settings/settings.service");
+const { onlineMode } = require("../payments/razorpay");
 const { formatRupees } = require("../../utils/money");
 
 /**
@@ -111,14 +112,17 @@ const toShippingAddress = (address) => ({
   country: address.country,
 });
 
-const PROVIDERS = { cod: "cod", mock: "mockpay" };
+const providerFor = (paymentMethod) => (paymentMethod === "cod" ? "cod" : onlineMode() === "razorpay" ? "razorpay" : "mockpay");
 
 /**
  * Cash on delivery up to the store's limit (M11 Part 4: ₹15,000 by
  * default); above it, or when the limit is 0, the order is paid online.
  */
 const assertPaymentAllowed = async (paymentMethod, total) => {
-  if (paymentMethod !== "cod") return;
+  if (paymentMethod !== "cod") {
+    if (!onlineMode()) throw new AppError("Online payment is not available right now. Please choose cash on delivery.", 400);
+    return;
+  }
   const { codLimit } = await getSettings();
   if (!codLimit) throw new AppError("Cash on delivery is not available right now. Please pay online.", 400);
   if (total > codLimit) {
@@ -221,7 +225,7 @@ const createOrder = async ({ userId, guestEmail = null, holder = null, priced, c
     onRollback(() => Order.deleteOne({ _id: orderId }));
 
     const [payment] = await Payment.create([
-      { orderId, userId, method: paymentMethod, provider: PROVIDERS[paymentMethod], amount: summary.total },
+      { orderId, userId, method: paymentMethod, provider: providerFor(paymentMethod), amount: summary.total },
     ]);
     onRollback(() => Payment.deleteOne({ _id: payment._id }));
 

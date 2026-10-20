@@ -25,7 +25,7 @@ const STATUS_OPTIONS = [
 const STATUS_TONE = { draft: 'info', published: 'new', archived: 'muted' }
 const FAQ_CATEGORIES = ['Orders & delivery', 'Fit & sizing', 'Payments', 'Returns & warranty', 'Strap care', 'Account']
 
-const FORMAT_HELP = '## Heading · - list item · 1. step · **bold** · *italic* · [link text](/path or https://…) · ![caption](image address) on its own line · {freeShipping}'
+const FORMAT_HELP = '## Heading · - list item · 1. step · **bold** · *italic* · [link text](/path or https://…) · ![caption](image address) on its own line · {freeShipping} {shippingFee} {codLimit} {returnDaysStrap} {returnDaysWatch} {returnHoursVintage} fill in from Settings'
 
 /** A date as <input type="datetime-local"> in the viewer's time zone. */
 const toLocalInput = (value) => {

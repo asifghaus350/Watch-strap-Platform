@@ -83,11 +83,11 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 ## D. Before going live (mostly not code)
 
 - [ ] D40. Real product photos and verified lug widths and data (today: placeholders).
-- [ ] D41. Real shipping, returns, privacy and terms text, reviewed by someone qualified.
-- [ ] D42. A real payment gateway (Razorpay); today it is a mock.
+- [ ] D41. Real shipping, returns, privacy and terms text, reviewed by someone qualified. (2026-10-20: the demo texts now cover watches, the COD limit and a Warranty page, with numbers filled from Settings; `npm run db:migrate` adds them to a database without wiping it. The review is still to do.)
+- [ ] D42. A real payment gateway (Razorpay). (2026-10-20: code done and tested against a mocked API: checkout, signature and payment check, capture, webhook, refunds on cancel or return. Left: Razorpay account and KYC, test keys in `.env`, one real test payment and refund, then live keys.)
 - [x] D43. Courier integration and order emails and SMS. Done 2026-10-15: every order update emailed (accounts and guests), SMS through MSG91 when set up, courier and tracking number on orders (typed in or booked with Shiprocket), "Track your parcel" for customers, courier webhook moves orders to shipped and delivered. Needs real Shiprocket and MSG91 accounts to go live.
 - [x] D44. Guest checkout. Done 2026-10-15: checkout without an account (email + address), order link kept in the browser for 30 days (pay online, cancel), public Track order page by order number and email or mobile, guests apart in the admin, per-customer limits by email.
 - [x] D45. Staff roles. Done 2026-10-15: `operations` (orders and shipping, catalogue, watches, sets, stock) and `support` (orders and cancelling, customers, reviews, inbox, gallery) next to `admin`; the panel shows each role its screens, the API checks every route (`constants/permissions.js`), demo staff in the seed.
-- [ ] D46. SMS provider for mobile OTP sign-in (Twilio Verify to test, MSG91 or similar with DLT registration for launch). Today the code is only shown on screen in development.
+- [ ] D46. SMS provider for mobile OTP sign-in. (2026-10-20: code done: MSG91 flow template `MSG91_TEMPLATE_OTP`. Left: MSG91 account, DLT sender ID and template registration, then one real sign-in.)
 
 Suggested order: A1 and C28 first (small and quick), then M7 Part 4.

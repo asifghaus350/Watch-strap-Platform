@@ -19,8 +19,8 @@ const formatDate = (value) => (value ? longDate.format(new Date(value)) : '')
 
 /** Placeholders such as {freeShipping} come from the store settings. */
 function useContentValues() {
-  const { freeShippingThreshold, shippingFee } = useSettings()
-  return { freeShippingThreshold, shippingFee }
+  const { freeShippingThreshold, shippingFee, codLimit, returnDaysStrap, returnDaysWatch, returnHoursVintage } = useSettings()
+  return { freeShippingThreshold, shippingFee, codLimit, returnDaysStrap, returnDaysWatch, returnHoursVintage }
 }
 
 function ArticleSkeleton() {

@@ -10457,8 +10457,8 @@
       ]
     },
     {
-      "name": "Payments (mock gateway)",
-      "description": "A simulated gateway with the same create → pay → verify steps as a real one. No real money moves.",
+      "name": "Payments",
+      "description": "Online payment: Razorpay when its keys are set (create gives keyId and a Razorpay order; verify takes gatewayPaymentId and signature), otherwise this simulated gateway with the same create → pay → verify steps. No real money moves in either test mode.",
       "item": [
         {
           "name": "Start payment",
@@ -10971,6 +10971,57 @@
                 }
               ],
               "body": "{\n  \"success\": true,\n  \"message\": \"Payment retrieved\",\n  \"data\": {\n    \"_id\": \"6ad655f56d189af27ac15021\",\n    \"orderId\": \"6ad655f56d189af27ac1501e\",\n    \"method\": \"mock\",\n    \"provider\": \"mockpay\",\n    \"providerOrderId\": \"mockpay_order_5d5289286da5780a\",\n    \"transactionId\": \"mockpay_txn_47687f35d75f7bf1\",\n    \"amount\": 319900,\n    \"currency\": \"INR\",\n    \"status\": \"paid\",\n    \"attempts\": 2,\n    \"failureReason\": null,\n    \"paidAt\": \"2026-10-19T17:40:06.337Z\",\n    \"refundedAt\": null,\n    \"createdAt\": \"2026-10-19T17:40:05.968Z\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Razorpay webhook: bad signature",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/payments/razorpay-webhook",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "payments",
+                "razorpay-webhook"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "X-Razorpay-Signature",
+                "value": "not-a-signature"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Razorpay's webhook (D42). Only a body signed with RAZORPAY_WEBHOOK_SECRET is accepted; payment.captured and order.paid then confirm the order.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"payment.captured\",\n  \"payload\": {\n    \"payment\": {\n      \"entity\": {\n        \"id\": \"pay_x\",\n        \"order_id\": \"order_x\",\n        \"amount\": 100\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.expect([400]).to.include(pm.response.code));"
+                ]
+              }
             }
           ]
         }

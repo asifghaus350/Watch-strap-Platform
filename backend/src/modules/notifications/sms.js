@@ -33,11 +33,19 @@ const sendOrderSms = async ({ to, event, params, text }) => {
   }
   if (!canSendOrderSms() || !templateId(event)) return { status: "skipped" };
 
+  return sendMsg91Flow(templateId(event), to, params);
+};
+
+/**
+ * One SMS through an MSG91 flow template; `params` fill ##var1##, ##var2##…
+ * @throws when MSG91 refuses the message or cannot be reached
+ */
+const sendMsg91Flow = async (template, to, params) => {
   const variables = Object.fromEntries(params.map((value, index) => [`var${index + 1}`, value]));
   const response = await fetch("https://control.msg91.com/api/v5/flow", {
     method: "POST",
     headers: { authkey: process.env.MSG91_AUTH_KEY, "Content-Type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ template_id: templateId(event), short_url: "0", recipients: [{ mobiles: `91${to}`, ...variables }] }),
+    body: JSON.stringify({ template_id: template, short_url: "0", recipients: [{ mobiles: `91${to}`, ...variables }] }),
     signal: AbortSignal.timeout(API_TIMEOUT_MS),
   });
   const body = await response.json().catch(() => ({}));
@@ -45,4 +53,4 @@ const sendOrderSms = async ({ to, event, params, text }) => {
   return { status: "sent", providerMessageId: body.request_id ?? body.message ?? null };
 };
 
-module.exports = { canSendOrderSms, sendOrderSms, outbox };
+module.exports = { canSendOrderSms, sendOrderSms, sendMsg91Flow, outbox };

@@ -11,6 +11,7 @@ import { useOrder } from '../../hooks/useOrders'
 import { useAuth } from '../../context/AuthContext'
 import { formatPrice } from '../../utils/format'
 import { guestOrderToken } from '../../utils/guestOrders'
+import { payWithRazorpay } from '../../utils/razorpay'
 
 const METHODS = [
   { value: 'upi', label: 'UPI' },
@@ -19,13 +20,15 @@ const METHODS = [
 ]
 
 /**
- * Stands in for an online payment gateway (such as Razorpay) in this demo
- * store. It runs the same create → pay → verify steps against the API, and
- * lets you choose whether the payment succeeds or fails.
+ * The online payment step: create → pay → verify against the API.
+ * With Razorpay on the server (D42) it opens Razorpay's checkout; without
+ * it (development), a simulated page lets you choose whether the payment
+ * succeeds or fails.
  */
 export default function MockPaymentPage() {
   useDocumentTitle('Payment')
-  const { storeName } = useSettings()
+  const { storeName, features } = useSettings()
+  const live = features?.onlinePayment === 'razorpay'
   const { orderId } = useParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -47,11 +50,21 @@ export default function MockPaymentPage() {
     setMessage('')
     try {
       const { data: attempt } = await paymentApi.create(orderId)
+      let gateway = {}
+      if (attempt.provider === 'razorpay') {
+        gateway = await payWithRazorpay({ attempt, storeName, description: `Order ${attempt.orderNumber}` })
+        // Closed without paying: the order waits, nothing to report.
+        if (!gateway) {
+          setBusy(null)
+          return
+        }
+      }
       const { data: result } = await paymentApi.verify(
         {
           paymentId: attempt.paymentId,
           providerOrderId: attempt.providerOrderId,
           outcome,
+          ...gateway,
         },
         orderId
       )
@@ -97,11 +110,13 @@ export default function MockPaymentPage() {
 
   return (
     <div className="container-page max-w-lg py-10">
-      <p className="rounded-lg bg-cognac/10 px-4 py-3 text-sm text-cognac-dark">
-        <strong>Demo payment page.</strong> No real payment is taken. Choose whether the payment succeeds or fails.
-      </p>
+      {live ? null : (
+        <p className="mb-6 rounded-lg bg-cognac/10 px-4 py-3 text-sm text-cognac-dark">
+          <strong>Demo payment page.</strong> No real payment is taken. Choose whether the payment succeeds or fails.
+        </p>
+      )}
 
-      <div className="mt-6 overflow-hidden rounded-card border border-line bg-surface shadow-sm">
+      <div className="overflow-hidden rounded-card border border-line bg-surface shadow-sm">
         <div className="flex items-center justify-between gap-4 bg-ink px-6 py-5 text-paper">
           <div>
             <p className="text-xs uppercase tracking-wider text-paper/60">Paying {storeName}</p>
@@ -115,6 +130,11 @@ export default function MockPaymentPage() {
             Order <span className="font-medium text-ink">{order.orderNumber}</span>
           </p>
 
+          {live ? (
+            <p className="mt-5 text-sm text-ink-soft">
+              Pay by UPI, card, net banking or wallet in Razorpay's secure window. We never see your card details.
+            </p>
+          ) : (
           <fieldset className="mt-5">
             <legend className="text-sm font-medium">Pay with</legend>
             <div className="mt-2 grid grid-cols-3 gap-2">
@@ -138,6 +158,7 @@ export default function MockPaymentPage() {
               ))}
             </div>
           </fieldset>
+          )}
 
           {message ? (
             <p role="alert" className="mt-5 rounded-lg bg-sale/10 px-3 py-2.5 text-sm text-sale">
@@ -155,15 +176,17 @@ export default function MockPaymentPage() {
           >
             Pay {formatPrice(order.total)}
           </Button>
-          <Button
-            variant="outline"
-            className="mt-3 w-full"
-            loading={busy === 'failure'}
-            disabled={Boolean(busy)}
-            onClick={() => pay('failure')}
-          >
-            Simulate a failed payment
-          </Button>
+          {live ? null : (
+            <Button
+              variant="outline"
+              className="mt-3 w-full"
+              loading={busy === 'failure'}
+              disabled={Boolean(busy)}
+              onClick={() => pay('failure')}
+            >
+              Simulate a failed payment
+            </Button>
+          )}
         </div>
       </div>
 

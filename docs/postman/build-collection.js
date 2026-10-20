@@ -676,7 +676,7 @@ const collection = {
     ),
 
     folder(
-      "Payments (mock gateway)",
+      "Payments",
       [
         request("Start payment", "POST", "/api/payments/create", {
           auth: "customer",
@@ -702,8 +702,15 @@ const collection = {
           description: "Payment → paid, order → confirmed. Verifying again changes nothing.",
         }),
         request("Get payment", "GET", "/api/payments/{{paymentId}}", { auth: "customer" }),
+        request("Razorpay webhook: bad signature", "POST", "/api/payments/razorpay-webhook", {
+          auth: "none",
+          headers: [["X-Razorpay-Signature", "not-a-signature"]],
+          body: { event: "payment.captured", payload: { payment: { entity: { id: "pay_x", order_id: "order_x", amount: 100 } } } },
+          statusTest: statusIs(400),
+          description: "Razorpay's webhook (D42). Only a body signed with RAZORPAY_WEBHOOK_SECRET is accepted; payment.captured and order.paid then confirm the order.",
+        }),
       ],
-      "A simulated gateway with the same create → pay → verify steps as a real one. No real money moves."
+      "Online payment: Razorpay when its keys are set (create gives keyId and a Razorpay order; verify takes gatewayPaymentId and signature), otherwise this simulated gateway with the same create → pay → verify steps. No real money moves in either test mode."
     ),
 
     folder(

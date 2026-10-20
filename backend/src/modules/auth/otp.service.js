@@ -49,8 +49,14 @@ const requestCode = async (phone) => {
   }
 
   const code = newCode();
-  await OtpCode.create({ phone, codeHash: hashCode(phone, code), expiresAt: new Date(now + OTP.validForMs) });
-  await sendOtpSms(phone, code);
+  const saved = await OtpCode.create({ phone, codeHash: hashCode(phone, code), expiresAt: new Date(now + OTP.validForMs) });
+  try {
+    await sendOtpSms(phone, code);
+  } catch (error) {
+    // Not sent: it must not count against the resend wait or the hourly limit.
+    await OtpCode.deleteOne({ _id: saved._id });
+    throw error;
+  }
 
   return {
     phone,
