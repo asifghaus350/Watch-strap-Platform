@@ -33,10 +33,10 @@ export function MenuLinks({ links, onNavigate, columns = true }) {
 }
 
 /** Watch Reborn brands as small cards: photo, logo or name, and what is on sale. */
-function BrandCards({ links, onNavigate, columns }) {
+function BrandCards({ links, onNavigate, columns, wide = false }) {
   if (!links.length) return <p className="text-sm text-muted">Coming soon</p>
   return (
-    <ul className={columns ? 'grid gap-3 sm:grid-cols-2 xl:grid-cols-3' : 'grid gap-3'}>
+    <ul className={!columns ? 'grid gap-3' : wide ? 'grid gap-3 sm:grid-cols-3 xl:grid-cols-5' : 'grid gap-3 sm:grid-cols-2 xl:grid-cols-3'}>
       {links.map((link) => (
         <li key={link.to}>
           <Link
@@ -48,6 +48,16 @@ function BrandCards({ links, onNavigate, columns }) {
             <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-sand">
               {link.image ? (
                 <img src={thumbnail(link.image)} alt="" loading="lazy" className="size-full object-cover" />
+              ) : link.swatch ? (
+                <span
+                  aria-hidden="true"
+                  className="size-8 rounded-full border border-ink/10 shadow-inner dark:border-ink/40"
+                  style={{ backgroundColor: link.swatch }}
+                />
+              ) : link.badge ? (
+                <span aria-hidden="true" className="font-sans text-sm font-semibold text-ink">
+                  {link.badge}
+                </span>
               ) : link.icon ? (
                 <Icon name={link.icon} className="size-5 text-ink-soft" />
               ) : (
@@ -84,10 +94,18 @@ function PanelHeading({ title, text }) {
 /** A panel with brand cards (Watch Reborn), the makers beside them and a call to shop everything. */
 function CardPanel({ section, onNavigate }) {
   return (
-    <div className={`grid gap-8 ${section.extra ? 'lg:grid-cols-[minmax(0,1fr)_16rem_17rem]' : 'lg:grid-cols-[minmax(0,1fr)_17rem]'}`}>
+    <div
+      className={`grid gap-8 ${
+        section.extra && section.feature
+          ? 'lg:grid-cols-[minmax(0,1fr)_16rem_17rem]'
+          : section.extra || section.feature
+            ? 'lg:grid-cols-[minmax(0,1fr)_17rem]'
+            : ''
+      }`}
+    >
       <div>
         <PanelHeading title={section.title || section.label} text={section.text} />
-        <BrandCards links={section.links} onNavigate={onNavigate} columns />
+        <BrandCards links={section.links} onNavigate={onNavigate} columns wide={section.wide} />
       </div>
       {section.extra ? (
         <div className="lg:border-l lg:border-line lg:pl-8">

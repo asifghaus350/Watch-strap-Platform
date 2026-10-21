@@ -76,10 +76,17 @@ export function useMenu(section = 'straps') {
     ]
   }
 
+  // A watch brand as a menu card: its logo (Watch models) or a watch icon.
   const brandLinks = (type) =>
     (brands.data || [])
       .filter((brand) => brand.type === type)
-      .map((brand) => ({ label: brand.name, to: `/watches/${brand.slug}` }))
+      .map((brand) => ({ label: brand.name, to: `/watches/${brand.slug}`, image: brand.logo || null, icon: 'watch', meta: '' }))
+  const findMyStrap = {
+    title: 'Not sure what fits?',
+    text: 'Pick your watch and see only the straps made for it.',
+    to: '/find-my-strap',
+    label: 'Find my strap',
+  }
 
   return [
     {
@@ -102,46 +109,74 @@ export function useMenu(section = 'straps') {
           { label: 'Strap sets', to: '/sets', icon: 'layers', meta: 'Two straps, one price' },
         ],
       },
-      feature: {
-        title: 'Not sure what fits?',
-        text: 'Pick your watch and see only the straps made for it.',
-        to: '/find-my-strap',
-        label: 'Find my strap',
-      },
+      feature: findMyStrap,
     },
-    { key: 'smartwatch', label: 'Smartwatch', links: brandLinks('smart') },
+    {
+      key: 'smartwatch',
+      label: 'Smartwatch',
+      title: 'Smartwatch straps',
+      text: 'Straps made for each smartwatch, by brand',
+      links: brandLinks('smart'),
+      feature: findMyStrap,
+    },
     {
       // Straps that fit a watch brand (the strap finder), not the watches we sell.
       key: 'brands',
       label: 'Straps by watch',
-      links: [...brandLinks('traditional'), { label: 'All watch brands', to: '/watches' }],
-      extra: guides.length ? { title: 'Brand guides', links: guides } : undefined,
+      title: 'Straps by watch brand',
+      text: 'Choose your brand, then your model',
+      links: brandLinks('traditional'),
+      extra: {
+        // CMS pages placed as "guide" join the brands here.
+        title: guides.length ? 'Brand guides' : 'Browse',
+        links: [
+          { label: 'All watch brands', to: '/watches', icon: 'grid', meta: '' },
+          ...guides.map((guide) => ({ ...guide, icon: 'archive', meta: '' })),
+        ],
+      },
+      feature: findMyStrap,
     },
     {
       key: 'lug-width',
       label: 'Lug width',
+      title: 'Shop by lug width',
+      text: 'The gap between your watch lugs, in millimetres',
       links: (lugWidths.data || []).map((width) => ({
         label: `${width.label} straps`,
         to: `/shop?lugWidth=${width.label}`,
+        badge: width.label,
+        meta: '',
       })),
-      extra: { title: 'Not sure of your size?', links: [{ label: 'Lug width guide', to: '/lug-width-guide' }] },
+      feature: {
+        title: 'Not sure of your size?',
+        text: 'Measure your watch in a minute with the lug width guide.',
+        to: '/lug-width-guide',
+        label: 'Lug width guide',
+      },
     },
     {
       key: 'material',
       label: 'Material',
+      title: 'Shop by material',
       links: (materials.data || []).map((material) => ({
         label: material.name,
         to: `/shop?material=${material.slug}`,
+        icon: 'strap',
+        meta: '',
       })),
+      wide: true,
     },
     {
       key: 'colour',
       label: 'Colour',
+      title: 'Shop by colour',
       links: (colors.data || []).map((color) => ({
         label: color.name,
         to: `/shop?color=${color.slug}`,
         swatch: color.hexCode,
+        meta: '',
       })),
+      wide: true,
     },
     { key: 'sale', label: 'Sale', to: '/shop?onSale=true', highlight: true },
   ]
