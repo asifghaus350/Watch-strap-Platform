@@ -131,6 +131,21 @@ export default function WatchFooter({
 
   return (
     <footer className="theme-fixed relative overflow-hidden bg-[#14211a] text-sand">
+      {/* The admin's photo (Store settings), under a green layer that keeps the links readable. */}
+      {settings.rebornFooterImage ? (
+        <>
+          <img
+            src={settings.rebornFooterImage}
+            alt=""
+            loading="lazy"
+            className="pointer-events-none absolute inset-0 size-full object-cover object-left"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#14211a]/75 via-[#14211a]/90 to-[#14211a]/95"
+          />
+        </>
+      ) : null}
       {/* A soft light from the top left, so the green is not flat. */}
       <span
         aria-hidden="true"

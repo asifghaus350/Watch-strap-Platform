@@ -22,6 +22,7 @@ const section = (type, title, eyebrow, extra = {}) => ({ type, title, eyebrow, i
 export const DEFAULT_SETTINGS = {
   storeName: 'Watch Strap Co.',
   tagline: 'Handcrafted straps, matched to your watch.',
+  rebornFooterImage: '',
   supportEmail: 'support@watchstrap.local',
   supportPhone: '',
   supportHours: 'We reply within 1 business day',

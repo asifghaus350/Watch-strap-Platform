@@ -18,6 +18,7 @@ const KEY = "store";
 const SCALAR_FIELDS = [
   "storeName",
   "tagline",
+  "rebornFooterImage",
   "supportEmail",
   "supportPhone",
   "supportHours",

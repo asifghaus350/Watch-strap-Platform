@@ -40,6 +40,7 @@ const storeSettingsSchema = new mongoose.Schema(
 
     storeName: { type: String, trim: true, minlength: 2, maxlength: 60 },
     tagline: { type: String, trim: true, maxlength: 120 },
+    rebornFooterImage: { type: String, trim: true, maxlength: 500 },
     supportEmail: { type: String, trim: true, lowercase: true, maxlength: 120 },
     supportPhone: { type: String, trim: true, maxlength: 20 },
     supportHours: { type: String, trim: true, maxlength: 80 },
