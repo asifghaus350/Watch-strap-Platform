@@ -8,6 +8,8 @@
 const storeDefaults = Object.freeze({
   storeName: "Watch Strap Co.",
   tagline: "Handcrafted straps, matched to your watch.",
+  // A photo behind the Watch Reborn footer ("" for the plain green).
+  rebornFooterImage: "",
   supportEmail: "support@watchstrap.local",
   supportPhone: "",
   supportHours: "We reply within 1 business day",

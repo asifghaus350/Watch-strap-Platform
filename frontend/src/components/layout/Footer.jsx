@@ -13,6 +13,7 @@ import Icon from "../common/Icon";
 import NewsletterForm from "../common/NewsletterForm";
 import InstallApp from "./InstallApp";
 import { ThemeSelect } from "./ThemeToggle";
+import WatchFooter from "./WatchFooter";
 
 const TRUST_ICONS = ["shield", "truck", "check"];
 const WATCH_TRUST_ICONS = ["shield", "eye", "strap"];
@@ -88,18 +89,6 @@ function Column({ title, children, wide = false, slot }) {
   );
 }
 
-/** A small grey label over a group of links ("New", "Vintage"). */
-function GroupLabel({ children }) {
-  return (
-    <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-sand/60">
-      {children}
-    </p>
-  );
-}
-
-// Help pages about straps (fitting, leather care) stay out of the Watch Reborn footer.
-const STRAP_TOPIC = /strap|leather|suede|band/i;
-
 function LinkList({ links }) {
   return (
     <ul className="space-y-2.5">
@@ -116,7 +105,7 @@ function LinkList({ links }) {
 
 /**
  * The footer follows the section (M11): the strap shop's links, or Watch
- * Reborn's (watches, brands, its promises above it). Help, account and
+ * Reborn's (WatchFooter: watches, brands, its promises inside it). Help, account and
  * policies are the same in both.
  */
 export default function Footer() {
@@ -148,16 +137,28 @@ export default function Footer() {
     ? `tel:${settings.supportPhone.replace(/[^+\d]/g, "")}`
     : null;
   const followUs = social.length > 0 || Boolean(settings.whatsappNumber);
-  const authorised = makers.filter((maker) => maker.isAuthorised);
-  const vintageMakers = makers.filter((maker) => !maker.isAuthorised);
-  const brandLink = (maker) => ({ label: maker.name, to: `/reborn/brand/${maker.slug}` });
   const whatsappHref = settings.whatsappNumber
     ? `https://wa.me/91${settings.whatsappNumber}?text=${encodeURIComponent(`Hi ${settings.storeName}, I need help with`)}`
     : null;
 
+  // Watch Reborn has its own look (WatchFooter); the rest of this is the strap shop's.
+  if (watches) {
+    return (
+      <WatchFooter
+        settings={settings}
+        makers={makers}
+        pageLinks={pageLinks}
+        isAuthenticated={isAuthenticated}
+        social={social}
+        whatsappHref={whatsappHref}
+        phoneHref={phoneHref}
+        EmailText={EmailText}
+      />
+    );
+  }
+
   return (
     <>
-      {watches ? <TrustBlocks title="Why buy your watch here" watches /> : null}
       <footer className="theme-fixed bg-ink text-sand">
         <div
           className={`container-page grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:grid-cols-3 lg:gap-8 ${
@@ -170,72 +171,14 @@ export default function Footer() {
             <p className="font-display text-2xl text-white">
               {settings.storeName}
             </p>
-            {watches ? (
-              <>
-                <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-cognac-soft">
-                  Watch Reborn
-                </p>
-                <p className="mt-3 max-w-xs text-sm text-sand/70">
-                  New watches from brands we are an authorised dealer for, and
-                  vintage pieces with an honest report.
-                </p>
-                {/* Every watch knows its lug width: the strap shop is one step away. */}
-                <Link
-                  to="/find-my-strap"
-                  className="mt-5 inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-white/20 px-4 py-2 text-sm text-white transition hover:border-white/60 hover:bg-white/5"
-                >
-                  <Icon name="strap" className="size-4" />
-                  Find a matching strap
-                  <Icon name="arrowRight" className="size-4" />
-                </Link>
-              </>
-            ) : settings.tagline ? (
+            {settings.tagline ? (
               <p className="mt-3 max-w-xs text-sm text-sand/70">
                 {settings.tagline}
               </p>
             ) : null}
           </div>
 
-          {watches ? (
-            <>
-              <Column title="Shop watches" slot="shop">
-                <LinkList
-                  links={[
-                    { label: "All watches", to: "/reborn/watches" },
-                    { label: "New watches", to: "/reborn/new" },
-                    { label: "Vintage watches", to: "/reborn/vintage" },
-                    { label: "Men", to: "/reborn/watches?gender=men" },
-                    { label: "Women", to: "/reborn/watches?gender=women" },
-                    {
-                      label: "Automatic",
-                      to: "/reborn/watches?movement=automatic",
-                    },
-                    {
-                      label: "Under ₹5,000",
-                      to: "/reborn/watches?price=under-2000,2000-5000",
-                    },
-                    { label: "Compare watches", to: "/reborn/compare" },
-                  ]}
-                />
-              </Column>
-
-              <Column title="Brands" wide>
-                <div className="grid grid-cols-2 gap-6">
-                  <div>
-                    <GroupLabel>New</GroupLabel>
-                    <LinkList links={authorised.map(brandLink)} />
-                  </div>
-                  {vintageMakers.length ? (
-                    <div>
-                      <GroupLabel>Vintage</GroupLabel>
-                      <LinkList links={vintageMakers.map(brandLink)} />
-                    </div>
-                  ) : null}
-                </div>
-              </Column>
-            </>
-          ) : (
-            <>
+          <>
               <Column title="Shop" slot="shop">
                 <LinkList
                   links={[
@@ -263,7 +206,6 @@ export default function Footer() {
                 />
               </Column>
             </>
-          )}
 
           <Column title="Contact us" wide>
             <ul className="space-y-2.5 text-sm">
@@ -326,16 +268,8 @@ export default function Footer() {
           <Column title="About" slot="about">
             <LinkList
               links={[
-                ...(watches
-                  ? [{ label: "Shop straps", to: "/" }]
-                  : [{ label: "Shop watches", to: "/reborn" }]),
-                ...(watches
-                  ? pageLinks("help").filter((link) => !STRAP_TOPIC.test(link.label))
-                  : pageLinks("help")),
-                // A watch buyer asks about warranty and returns first.
-                ...(watches
-                  ? pageLinks("policy").filter((link) => /warranty|return/i.test(link.label))
-                  : []),
+                { label: "Shop watches", to: "/reborn" },
+                ...pageLinks("help"),
                 { label: "Journal", to: "/blog" },
                 { label: "Customer gallery", to: "/gallery" },
               ]}
@@ -383,9 +317,7 @@ export default function Footer() {
           <div className="container-page grid grid-cols-1 gap-4 py-8 md:grid-cols-[1fr_minmax(0,26rem)] md:items-center">
             <div>
               <p className="font-medium text-white">
-                {watches
-                  ? "New arrivals and vintage finds, once a month"
-                  : "Get new straps and offers, once a month"}
+                Get new straps and offers, once a month
               </p>
               <p className="mt-1 text-sm text-sand/60">
                 No spam. Leave any time with the link in every email.

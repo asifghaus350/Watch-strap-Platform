@@ -10,6 +10,7 @@ import { formatPrice } from '../../utils/format'
 import { SelectField, TextAreaField, TextField, ToggleField } from '../components/fields'
 import PageHeader, { Panel } from '../components/PageHeader'
 import { inputToPaise, paiseToInput } from '../format'
+import ImageUploader from '../components/ImageUploader'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHONE = /^$|^\+?[0-9 -]{8,20}$/
@@ -35,6 +36,7 @@ const tenDigits = (value) => value.replace(/[\s()-]/g, '').replace(/^(\+91|91|0)
 const toForm = (settings) => ({
   storeName: settings.storeName,
   tagline: settings.tagline,
+  rebornFooterImage: settings.rebornFooterImage ? [settings.rebornFooterImage] : [],
   supportEmail: settings.supportEmail,
   supportPhone: settings.supportPhone,
   supportHours: settings.supportHours,
@@ -98,6 +100,7 @@ const validate = (values) => {
 const toPayload = (values) => ({
   storeName: values.storeName.trim(),
   tagline: values.tagline.trim(),
+  rebornFooterImage: values.rebornFooterImage[0] ?? '',
   supportEmail: values.supportEmail.trim(),
   supportPhone: values.supportPhone.trim(),
   supportHours: values.supportHours.trim(),
@@ -171,6 +174,16 @@ function SettingsForm({ settings, onSaved }) {
               <TextField id="storeName" label="Store name" maxLength={60} {...text('storeName')} />
               <TextField id="tagline" label="Tagline (optional)" hint="Shown in the footer" maxLength={120} {...text('tagline')} />
             </div>
+          </Panel>
+
+          <Panel title="Watch Reborn footer">
+            <ImageUploader
+              label="Background photo (optional)"
+              hint="Shown softly behind the Watch Reborn footer, under a dark green layer so the links stay readable. A wide photo with the subject on the left works best. Only photos you may use."
+              value={values.rebornFooterImage}
+              onChange={(images) => set('rebornFooterImage', images)}
+              max={1}
+            />
           </Panel>
 
           <Panel title="Customer support">

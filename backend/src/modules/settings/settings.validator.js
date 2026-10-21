@@ -105,6 +105,13 @@ const socialUrl = (network) =>
 const updateSettingsRules = [
   text("storeName", "Store name", { min: 2, max: 60 }),
   text("tagline", "Tagline", { max: 120 }),
+  body("rebornFooterImage")
+    .optional()
+    .isString()
+    .bail()
+    .trim()
+    .custom((value) => value === "" || /^https:\/\/\S+$/i.test(value) || isUploadedImage(value))
+    .withMessage("The footer photo must be an uploaded image or an https address"),
   body("supportEmail")
     .optional()
     .isString()

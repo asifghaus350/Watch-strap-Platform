@@ -30,6 +30,17 @@ describe("hero photo", () => {
   });
 });
 
+describe("Watch Reborn footer photo", () => {
+  it("starts empty, keeps an uploaded or https photo, and refuses anything else", async () => {
+    expect((await api().get("/api/settings")).body.data.rebornFooterImage).toBe("");
+    const saved = await saveSettings({ rebornFooterImage: "https://images.example.com/footer.webp" });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.rebornFooterImage).toBe("https://images.example.com/footer.webp");
+    expect((await saveSettings({ rebornFooterImage: "javascript:alert(1)" })).status).toBe(400);
+    expect((await saveSettings({ rebornFooterImage: "" })).body.data.rebornFooterImage).toBe("");
+  });
+});
+
 describe("Watch Reborn homepage", () => {
   const rebornSections = () =>
     storeDefaults.rebornHomeSections.map(({ type, title, eyebrow, text, isVisible, limit }) => ({ type, title, eyebrow, text, isVisible, ...(limit ? { limit } : {}) }));
