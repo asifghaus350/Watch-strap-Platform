@@ -99,6 +99,17 @@ export default function MobileMenu({ open, onClose, sections, section = 'straps'
                           <MenuLinks links={section.extra.links} onNavigate={onClose} columns={false} />
                         </>
                       ) : null}
+                      {/* The desktop panel's call to action (Lug width guide, Find my strap, Shop all watches). */}
+                      {section.feature ? (
+                        <Link
+                          to={section.feature.to}
+                          onClick={onClose}
+                          className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-forest underline-offset-4 hover:underline"
+                        >
+                          {section.feature.label}
+                          <Icon name="arrowRight" className="size-4" />
+                        </Link>
+                      ) : null}
                     </div>
                   ) : null}
                 </li>
