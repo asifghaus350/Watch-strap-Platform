@@ -48,6 +48,8 @@ function BrandCards({ links, onNavigate, columns }) {
             <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-sand">
               {link.image ? (
                 <img src={thumbnail(link.image)} alt="" loading="lazy" className="size-full object-cover" />
+              ) : link.icon ? (
+                <Icon name={link.icon} className="size-5 text-ink-soft" />
               ) : (
                 <span aria-hidden="true" className="font-display text-lg text-ink-soft">
                   {link.label.charAt(0)}
@@ -58,9 +60,9 @@ function BrandCards({ links, onNavigate, columns }) {
               {link.logo ? (
                 <img src={thumbnail(link.logo)} alt={link.label} className="h-5 w-auto max-w-full object-contain object-left" />
               ) : (
-                <span className="block truncate font-display text-base leading-tight">{link.label}</span>
+                <span className="block font-display text-base leading-tight">{link.label}</span>
               )}
-              {link.meta ? <span className="mt-0.5 block text-xs text-muted">{link.meta}</span> : null}
+              {link.meta ? <span className="mt-0.5 line-clamp-1 block text-xs text-muted">{link.meta}</span> : null}
             </span>
             <Icon name="arrowRight" className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-ink" />
           </Link>

@@ -117,6 +117,20 @@ describe('Straps and Watches, one site (M11)', () => {
     expect(screen.getByRole('region', { name: 'Why buy your watch here' })).toHaveTextContent('Authorised dealer')
   })
 
+  it('shows strap types as cards with their description, the browse links and Find my strap', async () => {
+    const user = userEvent.setup()
+    catalogApi.categories.mockImplementation((params) =>
+      envelope(params?.type === 'strapType' ? [{ _id: 'c1', name: 'Leather Straps', slug: 'leather', description: 'Full-grain and padded' }] : [])
+    )
+    renderWithProviders(<Header />, { url: '/shop' })
+
+    await user.hover(within(mainMenu()).getByRole('button', { name: 'Strap type' }))
+    expect(await screen.findByRole('link', { name: 'Leather Straps, Full-grain and padded' })).toHaveAttribute('href', '/shop?category=leather')
+    expect(screen.getByRole('link', { name: 'Shop all straps, Every strap in one place' })).toHaveAttribute('href', '/shop')
+    expect(screen.getByRole('link', { name: 'Strap sets, Two straps, one price' })).toHaveAttribute('href', '/sets')
+    expect(screen.getByRole('link', { name: /Not sure what fits/ })).toHaveAttribute('href', '/find-my-strap')
+  })
+
   it('keeps the watch menu on the cart after shopping watches', () => {
     sessionStorage.setItem('ws_section', 'watches')
     renderWithProviders(<Header />, { url: '/cart' })

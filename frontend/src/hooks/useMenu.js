@@ -85,14 +85,29 @@ export function useMenu(section = 'straps') {
     {
       key: 'strap-type',
       label: 'Strap type',
-      links: [
-        { label: 'Shop all straps', to: '/shop' },
-        { label: 'Strap sets', to: '/sets' },
-        ...(strapTypes.data || []).map((category) => ({
-          label: category.name,
-          to: `/shop?category=${category.slug}`,
-        })),
-      ],
+      // Desktop: cards with the category photo (Catalog settings) and its description.
+      title: 'Shop by strap type',
+      text: 'Pick the material, then the colour and width',
+      links: (strapTypes.data || []).map((category) => ({
+        label: category.name,
+        to: `/shop?category=${category.slug}`,
+        image: category.image || null,
+        icon: 'strap',
+        meta: category.description || '',
+      })),
+      extra: {
+        title: 'Browse',
+        links: [
+          { label: 'Shop all straps', to: '/shop', icon: 'grid', meta: 'Every strap in one place' },
+          { label: 'Strap sets', to: '/sets', icon: 'layers', meta: 'Two straps, one price' },
+        ],
+      },
+      feature: {
+        title: 'Not sure what fits?',
+        text: 'Pick your watch and see only the straps made for it.',
+        to: '/find-my-strap',
+        label: 'Find my strap',
+      },
     },
     { key: 'smartwatch', label: 'Smartwatch', links: brandLinks('smart') },
     {
