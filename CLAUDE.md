@@ -55,6 +55,7 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
 | M10 Part 2: dark mode, strap-on-watch preview | Done |
 | M10 Part 3: WhatsApp order updates | Done |
 | Backlog (2026-10-16): C40 header labels, D44 guest checkout and Track order, D45 staff roles, D43 order emails/SMS and courier (Shiprocket), C39 search, C35 Redis rate limits, C38 e2e tests, axe, Lighthouse and CI | Done |
+| Launch preparation (2026-10-20/21): UI sweep, Razorpay code (D42), MSG91 sign-in codes (D46), watch policy pages, Watch Reborn home edited from admin, Brands menu, footer, wishlist hearts | Done, see `docs/QA_REPORT.md`; accounts, photos and reviews are Asif's (see `docs/BACKLOG.md`) |
 | **M10 Part 4: live deployment and launch QA** | **Next** |
 | M11 Part 1: Watch Reborn data and admin (watches, dial-colour variants, vintage report, brands, demo data; watches kept out of every strap list) | Done |
 | M11 Part 2: Watch Reborn listings (`/reborn` home, New, Vintage, brand pages, filters with counts, badges, promo tiles, watch compare, menu) | Done |
