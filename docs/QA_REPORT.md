@@ -1,5 +1,51 @@
 # QA report
 
+## Launch preparation QA (UI sweep, payments, Watch Reborn admin)
+
+Run on 20 and 21 October 2026 on the `watch-strap-dev` branch, against freshly seeded separate databases (one per check, each dropped afterwards) and `watch_strap_e2e`.
+
+What was added in this round:
+
+- **Online payment with Razorpay** (D42): Razorpay checkout on the payment page, signature and payment check on the server, capture of authorised payments, a signed webhook for payments whose tab was closed, refunds through Razorpay when a paid order is cancelled or returned. Without keys, development keeps the simulated page and production offers cash on delivery only.
+- **Mobile sign-in codes by SMS** (D46): MSG91 flow template `MSG91_TEMPLATE_OTP`; an unsent code no longer blocks a retry.
+- **Policy pages for watches** (D41, text still to be reviewed): returns by kind (straps, new watches, vintage), a Warranty page, the COD limit on Shipping, numbers filled from Settings; `npm run db:migrate` adds them to an existing database without touching pages an admin has edited.
+- **Watch Reborn home edited from the admin**: Homepage has a Straps | Watches switch; every Watch Reborn section can be shown, hidden, reordered and renamed, with a line under its heading, a hero photo running to the page edge, gold accent words (`*with a story*`), photos on the New and Vintage cards and how many watches each grid shows. Brand tiles take a tile photo (Watch brands), else the brand's newest watch photo, on the home and on All watches.
+- **Brands menu, footer and wishlist**: the Watch Reborn Brands menu shows brand cards (photo, count) with the vintage makers beside them and a "Shop all watches" panel; the Watch Reborn footer groups brands by new and vintage, links to a matching strap, puts Returns and Warranty under About and shows the store hours; hearts on strap and watch cards save to the wishlist.
+
+| Check | How | Result |
+|---|---|---|
+| Automated tests | `npm test` in `backend/` (619 API tests, new: `razorpay.test.js`, MSG91 sign-in codes, Watch Reborn sections, card and tile photos, watches in the wishlist) and `frontend/` (341 component tests), `npm run lint` | Pass |
+| Browser journeys | `cd e2e && npm test`: 54 tests with axe (light and dark) and 390px widths, run again after every visual change | Pass after fix 18 |
+| API contract | The Postman collection with newman on fresh data: 263 requests (new: Razorpay webhook), 270 assertions; examples recorded again, no tokens in them | Pass |
+| Dependencies | `npm audit --omit=dev` in `backend/` and `frontend/`, `npm audit` in `e2e/` | 0 known vulnerabilities after fix 19 |
+| UI sweep | Screenshots of every storefront, account and admin page at 1440px and 390px, light and dark, plus open menus, drawers, search, compare, cart and checkout; a script counting landmarks (one header, footer, main and h1), duplicate ids, console errors and phone overflow on every page | 40 findings checked against the code; the real ones fixed (below) |
+| Payments | Simulated payment end to end in the browser; Razorpay against a mocked API: order creation, forged signature, wrong amount, capture, webhook (bad and good signature, sent twice), refund on cancel, refused refund rolling the cancel back, production without keys | Pass |
+| Watch Reborn admin home | A heading changed and a section moved in the admin, then checked on `/reborn`; a test hero photo (our own drawing) at 1440px, 1900px and 390px | Pass after fix 17 |
+
+### Bugs found and fixed
+
+| # | Problem | Fix |
+|---|---|---|
+| 1 | On phones the home page newsletter box collapsed to nothing | It takes the full width on phones |
+| 2 | The home page had two newsletter sign-ups | The footer one is hidden on the home page while its own section shows |
+| 3 | A strap set opened with different lug widths for its straps | It opens with one width shared by every strap |
+| 4 | Card badges ran under the compare button, and the button disappeared on dark photos | Badges stop before it; buttons and badges have an edge |
+| 5 | Sign-in and Find My Strap tabs: the chosen tab was hard to see in dark mode | The chosen tab is dark on light (light on dark) |
+| 6 | "Welcome back to Watch Strap Co.." (two full stops) | One full stop |
+| 7 | The compare bar showed straps on Watch Reborn pages reached from the cart, and covered the last buttons of a page | It follows the section and leaves room under the footer |
+| 8 | The "Need help?" menu stayed light in dark mode | `theme-follow` gives it the dark tokens again |
+| 9 | Watch Reborn's announcement bar promised "1 year warranty on every strap" | Strap promises become the watch warranty there |
+| 10 | A sold vintage piece still offered the wishlist and warranty list; vintage pieces asked for reviews | Hidden for sold pieces; no review section on vintage |
+| 11 | "Add ₹X more" offer hints did not say that only straps (or only watches) count when the cart has both | "Add ₹500 more of straps" |
+| 12 | Admin: order numbers and newsletter emails broke across lines, the FAQ list showed formatting marks, promo tiles read "after 0", the settings Save button was far below | Kept on one line, plain text, "first", a sticky save bar; GST fields paired; the sidebar keeps the open screen in view |
+| 13 | Account: order lists repeated product names, the tabs did not show the open one on phones, the default address looked like a focus ring | "Name ×2", the open tab scrolls into view, a quiet accent |
+| 14 | A watch saved to the wishlist opened at `/products/…` | Wishlist entries carry `kind`; watches open at `/reborn/watch/…` |
+| 15 | The Watch Reborn Brands menu was a bare list of names | Brand cards with photo and count, vintage makers beside them, a "Shop all watches" panel |
+| 16 | The Watch Reborn footer listed "Seiko (vintage)", strap care pages, and left a gap where an empty column had been | Brands by new and vintage, watch policies under About, store hours, columns sized to what is shown, two columns on phones |
+| 17 | The hero photo showed a hard edge where it met the green | The fade is drawn over the photo itself |
+| 18 | axe: the footer's "New" and "Vintage" labels were too faint | Stronger colour |
+| 19 | New advisories in `follow-redirects` (through axios) and `vite` | `npm audit fix` (follow-redirects 1.16.1, vite 8.3.5, no breaking changes) |
+
 ## M11 QA (Watch Reborn)
 
 M11 Part 5, run on 19 October 2026 on the `watch-reborn` branch, against freshly seeded separate databases (`watch_strap_m11_check` and `watch_strap_e2e`, both dropped afterwards).
