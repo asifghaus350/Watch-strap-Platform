@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 
 import { contentApi } from "../../api/endpoints";
 
@@ -10,10 +10,7 @@ import { useRebornBrands } from "../../hooks/useReborn";
 import { useSection } from "../../hooks/useSection";
 import { useSettings } from "../../hooks/useSettings";
 import Icon from "../common/Icon";
-import NewsletterForm from "../common/NewsletterForm";
-import InstallApp from "./InstallApp";
-import { ThemeSelect } from "./ThemeToggle";
-import WatchFooter from "./WatchFooter";
+import SiteFooter from "./SiteFooter";
 
 const TRUST_ICONS = ["shield", "truck", "check"];
 const WATCH_TRUST_ICONS = ["shield", "eye", "strap"];
@@ -54,8 +51,6 @@ const SOCIAL = [
   ["youtube", "YouTube"],
 ];
 
-const linkClass = "text-sm text-sand/75 hover:text-white";
-
 /**
  * An email address that, when the column is too narrow, wraps after the
  * "@" ("name@" / "domain.com") instead of splitting a word.
@@ -72,52 +67,16 @@ function EmailText({ email }) {
   );
 }
 
-// On phones the two short link lists sit side by side first, then the wide ones.
-const PHONE_ORDER = { shop: "order-1", about: "order-2", wide: "order-3" };
-
-function Column({ title, children, wide = false, slot }) {
-  return (
-    // Phones show two short columns side by side; `wide` ones take the full row.
-    <div
-      className={`${wide ? "col-span-2 sm:col-span-1" : ""} ${PHONE_ORDER[slot || (wide ? "wide" : "")] || ""} md:order-none`}
-    >
-      <h3 className="font-sans text-sm font-semibold uppercase tracking-wider text-white">
-        {title}
-      </h3>
-      <div className="mt-4">{children}</div>
-    </div>
-  );
-}
-
-function LinkList({ links }) {
-  return (
-    <ul className="space-y-2.5">
-      {links.map((link) => (
-        <li key={link.to}>
-          <Link to={link.to} className={linkClass}>
-            {link.label}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /**
  * The footer follows the section (M11): the strap shop's links, or Watch
- * Reborn's (WatchFooter: watches, brands, its promises inside it). Help, account and
- * policies are the same in both.
+ * Reborn's (watches, brands). Both are drawn by SiteFooter; help, account
+ * and policies are the same in both.
  */
 export default function Footer() {
   const settings = useSettings();
   const section = useSection();
   const watches = section === "watches";
-  // The strap home page has its own big sign-up; one is enough there.
-  const homeHasSignUp =
-    useLocation().pathname === "/" &&
-    (settings.homepageSections || []).some(
-      (item) => item.type === "newsletter" && item.isVisible,
-    );
+  const { pathname } = useLocation();
   const social = SOCIAL.filter(([key]) => settings.social?.[key]);
   const { data: strapTypes = [] } = useStrapTypes();
   const { data: makers = [] } = useRebornBrands({ enabled: watches });
@@ -136,229 +95,28 @@ export default function Footer() {
   const phoneHref = settings.supportPhone
     ? `tel:${settings.supportPhone.replace(/[^+\d]/g, "")}`
     : null;
-  const followUs = social.length > 0 || Boolean(settings.whatsappNumber);
   const whatsappHref = settings.whatsappNumber
     ? `https://wa.me/91${settings.whatsappNumber}?text=${encodeURIComponent(`Hi ${settings.storeName}, I need help with`)}`
     : null;
 
-  // Watch Reborn has its own look (WatchFooter); the rest of this is the strap shop's.
-  if (watches) {
-    return (
-      <WatchFooter
-        settings={settings}
-        makers={makers}
-        pageLinks={pageLinks}
-        isAuthenticated={isAuthenticated}
-        social={social}
-        whatsappHref={whatsappHref}
-        phoneHref={phoneHref}
-        EmailText={EmailText}
-      />
-    );
-  }
+  // The strap home page already shows the promises and a sign-up as its own sections.
+  const onHome = pathname === "/";
+  const homeShows = (type) => onHome && (settings.homepageSections || []).some((item) => item.type === type && item.isVisible);
 
   return (
-    <>
-      <footer className="theme-fixed bg-ink text-sand">
-        <div
-          className={`container-page grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:grid-cols-3 lg:gap-8 ${
-            followUs
-              ? "lg:grid-cols-[1.3fr_1fr_1.25fr_1.4fr_1fr_1fr]"
-              : "lg:grid-cols-[1.3fr_1fr_1.25fr_1.4fr_1fr]"
-          }`}
-        >
-          <div className="col-span-2 md:col-span-3 lg:col-span-1">
-            <p className="font-display text-2xl text-white">
-              {settings.storeName}
-            </p>
-            {settings.tagline ? (
-              <p className="mt-3 max-w-xs text-sm text-sand/70">
-                {settings.tagline}
-              </p>
-            ) : null}
-          </div>
-
-          <>
-              <Column title="Shop" slot="shop">
-                <LinkList
-                  links={[
-                    { label: "All straps", to: "/shop" },
-                    { label: "Strap sets", to: "/sets" },
-                    ...strapTypes.map((category) => ({
-                      label: category.name,
-                      to: `/shop?category=${category.slug}`,
-                    })),
-                    { label: "Sale", to: "/shop?onSale=true" },
-                  ]}
-                />
-              </Column>
-
-              <Column title="Find your fit" slot="about">
-                <LinkList
-                  links={[
-                    { label: "Find my strap", to: "/find-my-strap" },
-                    { label: "Straps by watch", to: "/watches" },
-                    { label: "Lug width guide", to: "/lug-width-guide" },
-                    { label: "Apple Watch straps", to: "/watches/apple" },
-                    { label: "20mm straps", to: "/shop?lugWidth=20mm" },
-                    { label: "22mm straps", to: "/shop?lugWidth=22mm" },
-                  ]}
-                />
-              </Column>
-            </>
-
-          <Column title="Contact us" wide>
-            <ul className="space-y-2.5 text-sm">
-              {phoneHref ? (
-                <li>
-                  <a
-                    href={phoneHref}
-                    className="inline-flex items-center gap-2 text-sand/75 hover:text-white"
-                  >
-                    <Icon name="phone" className="size-4 shrink-0" />
-                    {settings.supportPhone}
-                  </a>
-                </li>
-              ) : null}
-              <li>
-                <a
-                  href={`mailto:${settings.supportEmail}`}
-                  className="inline-flex items-start gap-2 [overflow-wrap:anywhere] text-sand/75 hover:text-white"
-                >
-                  <Icon name="mail" className="mt-0.5 size-4 shrink-0" />
-                  <EmailText email={settings.supportEmail} />
-                </a>
-              </li>
-              {settings.businessHours || settings.supportHours ? (
-                <li className="flex items-start gap-2 text-sand/60">
-                  <Icon name="clock" className="mt-0.5 size-4 shrink-0" />
-                  <span>
-                    {settings.businessHours}
-                    {settings.businessHours && settings.supportHours ? <br /> : null}
-                    {settings.supportHours}
-                  </span>
-                </li>
-              ) : null}
-              <li className="pt-1">
-                <Link to="/faq" className={linkClass}>
-                  Help &amp; FAQs
-                </Link>
-              </li>
-              <li>
-                <Link to="/track-order" className={linkClass}>
-                  Track my order
-                </Link>
-              </li>
-              <li>
-                <Link to="/contact" className={linkClass}>
-                  Send us a message
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to={isAuthenticated ? "/account" : "/login"}
-                  className={linkClass}
-                >
-                  {isAuthenticated ? "My account" : "Sign in"}
-                </Link>
-              </li>
-            </ul>
-          </Column>
-
-          <Column title="About" slot="about">
-            <LinkList
-              links={[
-                { label: "Shop watches", to: "/reborn" },
-                ...pageLinks("help"),
-                { label: "Journal", to: "/blog" },
-                { label: "Customer gallery", to: "/gallery" },
-              ]}
-            />
-          </Column>
-
-          {followUs ? (
-            <Column title="Follow us" wide>
-              {social.length ? (
-                <ul className="flex flex-wrap gap-2" aria-label="Follow us">
-                  {social.map(([key, label]) => (
-                    <li key={key}>
-                      <a
-                        href={settings.social[key]}
-                        target="_blank"
-                        rel="noreferrer"
-                        aria-label={`${settings.storeName} on ${label}`}
-                        className="flex size-10 items-center justify-center rounded-full bg-white/10 text-sand transition hover:bg-white hover:text-ink"
-                      >
-                        <Icon name={key} className="size-[18px]" />
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {whatsappHref ? (
-                <a
-                  href={whatsappHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={`${social.length ? "mt-5" : ""} inline-flex items-center gap-2 text-sm font-medium text-white hover:underline`}
-                >
-                  <span className="flex size-8 items-center justify-center rounded-full bg-[#25D366] text-white">
-                    <Icon name="whatsapp" className="size-[18px]" />
-                  </span>
-                  Chat with us on WhatsApp
-                </a>
-              ) : null}
-            </Column>
-          ) : null}
-        </div>
-
-        {homeHasSignUp ? null : (
-        <div className="border-t border-white/10">
-          <div className="container-page grid grid-cols-1 gap-4 py-8 md:grid-cols-[1fr_minmax(0,26rem)] md:items-center">
-            <div>
-              <p className="font-medium text-white">
-                Get new straps and offers, once a month
-              </p>
-              <p className="mt-1 text-sm text-sand/60">
-                No spam. Leave any time with the link in every email.
-              </p>
-            </div>
-            <NewsletterForm
-              id="footer-newsletter-email"
-              source="footer"
-              compact
-            />
-          </div>
-        </div>
-        )}
-
-        <div className="border-t border-white/10">
-          <div className="container-page flex flex-col gap-3 py-5 text-xs text-sand/60 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
-              <p>
-                © {new Date().getFullYear()} {settings.storeName} · Prices in
-                INR, inclusive of taxes
-              </p>
-              <ThemeSelect />
-              <InstallApp />
-            </div>
-            {pageLinks("policy").length ? (
-              <ul
-                className="flex flex-wrap gap-x-5 gap-y-2"
-                aria-label="Policies"
-              >
-                {pageLinks("policy").map((link) => (
-                  <li key={link.to}>
-                    <Link to={link.to} className="hover:text-white">
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        </div>
-      </footer>
-    </>
+    <SiteFooter
+      variant={watches ? "watches" : "straps"}
+      settings={settings}
+      makers={makers}
+      strapTypes={strapTypes}
+      pageLinks={pageLinks}
+      isAuthenticated={isAuthenticated}
+      social={social}
+      whatsappHref={whatsappHref}
+      phoneHref={phoneHref}
+      EmailText={EmailText}
+      showPromises={watches || !homeShows("trust")}
+      showNewsletter={watches || !homeShows("newsletter")}
+    />
   );
 }

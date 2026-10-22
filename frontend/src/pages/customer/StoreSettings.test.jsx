@@ -78,10 +78,11 @@ describe('store settings on the storefront', () => {
     expect(within(follow).getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual([
       'Watch Strap Co. on Instagram',
       'Watch Strap Co. on X',
+      'Chat with us on WhatsApp',
     ])
     expect(screen.getByRole('link', { name: 'Chat with us on WhatsApp' }).getAttribute('href')).toMatch(/^https:\/\/wa\.me\/919845012345\?text=/)
-    // Opening hours are not shown in the footer any more.
-    expect(screen.queryByText('10 AM to 8 PM, every day')).not.toBeInTheDocument()
+    // The store's hours sit under the email.
+    expect(screen.getByText(/10 AM to 8 PM, every day/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Contact us' })).toBeInTheDocument()
   })
 

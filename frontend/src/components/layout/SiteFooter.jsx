@@ -8,15 +8,38 @@ import InstallApp from "./InstallApp";
 import { ThemeSelect } from "./ThemeToggle";
 
 /**
- * Watch Reborn's footer (M11): deep green, a heading line under each column,
- * an icon before every link, the store's promises in a strip and the
- * newsletter in a card. The links are the same data as the strap footer
- * uses (settings, brands, published pages); nothing here is made up.
+ * The site footer for both sections: a heading line under each column, an
+ * icon before every link, the section's promises in a strip and the
+ * newsletter in a card. The strap shop sits on dark charcoal, Watch Reborn
+ * on deep green (with an optional photo from Store settings). The links are
+ * the store's own data (settings, catalogue, brands, published pages).
  */
 
-const PROMISE_ICONS = ["shield", "eye", "strap"];
 // Help pages about straps (fitting, leather care) stay out of the watch footer.
 const STRAP_TOPIC = /strap|leather|suede|band/i;
+
+const LOOKS = {
+  straps: {
+    background: "bg-[#1a1815]",
+    glow: "bg-[radial-gradient(ellipse_at_top_left,rgba(150,85,42,0.22),transparent_55%)]",
+    photoLayer: "",
+    promises: () => site.trustBlocks,
+    promiseIcons: ["shield", "truck", "check"],
+    promiseTitle: "Why shop with us",
+    promiseId: "footer-trust-heading",
+    newsletter: "Get new straps and offers, once a month",
+  },
+  watches: {
+    background: "bg-[#14211a]",
+    glow: "bg-[radial-gradient(ellipse_at_top_left,rgba(64,104,80,0.45),transparent_55%)]",
+    photoLayer: "from-[#14211a]/75 via-[#14211a]/90 to-[#14211a]/95",
+    promises: () => site.watchTrustBlocks,
+    promiseIcons: ["shield", "eye", "strap"],
+    promiseTitle: "Why buy your watch here",
+    promiseId: "watch-trust-heading",
+    newsletter: "New arrivals and vintage finds, once a month",
+  },
+};
 
 const linkClass =
   "group inline-flex items-center gap-3 text-sm text-sand/80 transition hover:text-white";
@@ -108,6 +131,8 @@ function Column({ title, children, className = "" }) {
 
 const ABOUT_ICONS = [
   [/about/i, "users"],
+  [/fit|guide/i, "sparkle"],
+  [/care|leather|suede/i, "heart"],
   [/return/i, "box"],
   [/warrant/i, "shield"],
   [/ship|deliver/i, "truck"],
@@ -115,24 +140,35 @@ const ABOUT_ICONS = [
 const iconForPage = (label) =>
   ABOUT_ICONS.find(([pattern]) => pattern.test(label))?.[1] || "link";
 
-export default function WatchFooter({
+/**
+ * @param {"straps" | "watches"} variant
+ * @param {boolean} showPromises / showNewsletter: off on the strap home page,
+ *   which already shows them as its own sections
+ */
+export default function SiteFooter({
+  variant,
   settings,
-  makers,
+  makers = [],
+  strapTypes = [],
   pageLinks,
   isAuthenticated,
   social,
   whatsappHref,
   phoneHref,
   EmailText,
+  showPromises = true,
+  showNewsletter = true,
 }) {
+  const watches = variant === "watches";
+  const look = LOOKS[variant];
   const authorised = makers.filter((maker) => maker.isAuthorised);
   const vintageMakers = makers.filter((maker) => !maker.isAuthorised);
   const policies = pageLinks("policy");
 
   return (
-    <footer className="theme-fixed relative overflow-hidden bg-[#14211a] text-sand">
+    <footer className={`theme-fixed relative overflow-hidden ${look.background} text-sand`}>
       {/* The admin's photo (Store settings), under a green layer that keeps the links readable. */}
-      {settings.rebornFooterImage ? (
+      {watches && settings.rebornFooterImage ? (
         <>
           <img
             src={settings.rebornFooterImage}
@@ -142,28 +178,28 @@ export default function WatchFooter({
           />
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#14211a]/75 via-[#14211a]/90 to-[#14211a]/95"
+            className={`pointer-events-none absolute inset-0 bg-gradient-to-r ${look.photoLayer}`}
           />
         </>
       ) : null}
-      {/* A soft light from the top left, so the green is not flat. */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(64,104,80,0.45),transparent_55%)]"
-      />
+      {/* A soft light from the top left, so the colour is not flat. */}
+      <span aria-hidden="true" className={`pointer-events-none absolute inset-0 ${look.glow}`} />
 
       <div className="container-page relative grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:grid-cols-3 xl:grid-cols-[1.3fr_1.05fr_1.2fr_1.35fr_1.15fr] xl:gap-x-7">
         <div className="col-span-2 md:col-span-3 xl:col-span-1">
           <p className="font-display text-3xl text-white">{settings.storeName}</p>
-          <p className="mt-2 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.25em] text-cognac-soft">
+          <p className="mt-2 flex items-center gap-3 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.22em] text-cognac-soft">
             <span aria-hidden="true" className="h-px w-6 bg-cognac-soft/60" />
-            Watch Reborn
+            {watches ? "Watch Reborn" : "Premium watch straps"}
             <span aria-hidden="true" className="h-px w-6 bg-cognac-soft/60" />
           </p>
-          <p className="mt-4 max-w-xs text-sm leading-relaxed text-sand/75">
-            New watches from brands we are an authorised dealer for, and vintage
-            pieces with an honest report.
-          </p>
+          {watches || settings.tagline ? (
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-sand/75">
+              {watches
+                ? "New watches from brands we are an authorised dealer for, and vintage pieces with an honest report."
+                : settings.tagline}
+            </p>
+          ) : null}
           {social.length || whatsappHref ? (
             <ul className="mt-5 flex flex-wrap gap-2.5" aria-label="Follow us">
               {social.map(([key, label]) => (
@@ -194,17 +230,19 @@ export default function WatchFooter({
               ) : null}
             </ul>
           ) : null}
-          {/* Every watch knows its lug width: the strap shop is one step away. */}
+          {/* Watch Reborn: every watch knows its lug width. Straps: the core feature. */}
           <Link
             to="/find-my-strap"
             className="mt-6 inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-white/20 px-4 py-2 text-sm text-white transition hover:border-white/60 hover:bg-white/5"
           >
-            <Icon name="strap" className="size-4" />
-            Find a matching strap
+            <Icon name={watches ? "strap" : "watch"} className="size-4" />
+            {watches ? "Find a matching strap" : "Find my strap"}
             <Icon name="arrowRight" className="size-4" />
           </Link>
         </div>
 
+        {watches ? (
+          <>
         <Column title="Shop watches" className="order-1 md:order-none">
           <IconLinks
             links={[
@@ -234,6 +272,40 @@ export default function WatchFooter({
             ) : null}
           </div>
         </Column>
+
+          </>
+        ) : (
+          <>
+        <Column title="Shop" className="order-1 md:order-none">
+          <IconLinks
+            links={[
+              { label: "All straps", to: "/shop", icon: "grid" },
+              { label: "Strap sets", to: "/sets", icon: "layers" },
+              ...strapTypes.map((category) => ({
+                label: category.name,
+                to: `/shop?category=${category.slug}`,
+                icon: "strap",
+              })),
+              { label: "Sale", to: "/shop?onSale=true", icon: "tag" },
+            ]}
+          />
+        </Column>
+
+        <Column title="Find your fit" className="order-3 col-span-2 sm:col-span-1 md:order-none">
+          <IconLinks
+            links={[
+              { label: "Find my strap", to: "/find-my-strap", icon: "search" },
+              { label: "Straps by watch", to: "/watches", icon: "watch" },
+              { label: "Lug width guide", to: "/lug-width-guide", icon: "sparkle" },
+              { label: "Apple Watch straps", to: "/watches/apple", icon: "watch" },
+              { label: "20mm straps", to: "/shop?lugWidth=20mm", icon: "strap" },
+              { label: "22mm straps", to: "/shop?lugWidth=22mm", icon: "strap" },
+            ]}
+          />
+        </Column>
+
+          </>
+        )}
 
         <Column title="Contact us" className="order-3 col-span-2 sm:col-span-1 md:order-none">
           <ul className="space-y-3 text-sm">
@@ -284,14 +356,17 @@ export default function WatchFooter({
         <Column title="About" className="order-2 md:order-none">
           <IconLinks
             links={[
-              { label: "Shop straps", to: "/", icon: "bag" },
+              watches
+                ? { label: "Shop straps", to: "/", icon: "bag" }
+                : { label: "Shop watches", to: "/reborn", icon: "watch" },
               ...pageLinks("help")
-                .filter((link) => !STRAP_TOPIC.test(link.label))
+                .filter((link) => !watches || !STRAP_TOPIC.test(link.label))
                 .map((link) => ({ ...link, icon: iconForPage(link.label) })),
               // A watch buyer asks about warranty and returns first.
-              ...policies
-                .filter((link) => /warranty|return/i.test(link.label))
-                .map((link) => ({ ...link, icon: iconForPage(link.label) })),
+              ...(watches ? policies.filter((link) => /warranty|return/i.test(link.label)) : []).map((link) => ({
+                ...link,
+                icon: iconForPage(link.label),
+              })),
               { label: "Journal", to: "/blog", icon: "edit" },
               { label: "Customer gallery", to: "/gallery", icon: "grid" },
             ]}
@@ -299,22 +374,23 @@ export default function WatchFooter({
         </Column>
       </div>
 
-      {/* The store's promises (the same three as before, now inside the footer). */}
+      {/* The section's promises. */}
+      {showPromises ? (
       <section
-        aria-labelledby="watch-trust-heading"
+        aria-labelledby={look.promiseId}
         className="relative border-t border-white/10"
       >
-        <h2 id="watch-trust-heading" className="sr-only">
-          Why buy your watch here
+        <h2 id={look.promiseId} className="sr-only">
+          {look.promiseTitle}
         </h2>
         <div className="container-page grid gap-6 py-7 sm:grid-cols-3 sm:gap-0">
-          {site.watchTrustBlocks.map((block, index) => (
+          {look.promises().map((block, index) => (
             <div
               key={block.title}
               className={`flex items-start gap-4 ${index ? "sm:border-l sm:border-white/10 sm:pl-6" : ""} sm:pr-6`}
             >
               <span className="flex size-11 shrink-0 items-center justify-center rounded-full border border-white/15 text-cognac-soft">
-                <Icon name={PROMISE_ICONS[index]} />
+                <Icon name={look.promiseIcons[index]} />
               </span>
               <div>
                 <h3 className="font-sans text-sm font-semibold text-white">{block.title}</h3>
@@ -324,17 +400,17 @@ export default function WatchFooter({
           ))}
         </div>
       </section>
+      ) : null}
 
-      <div className="container-page relative pb-8">
+      {showNewsletter ? (
+      <div className={`container-page relative pb-8 ${showPromises ? "" : "border-t border-white/10 pt-8"}`}>
         <div className="flex flex-col gap-5 rounded-card border border-white/10 bg-white/[0.04] p-5 sm:p-7 md:flex-row md:items-center md:justify-between">
           <div className="flex items-start gap-4">
             <span className="hidden size-14 shrink-0 items-center justify-center rounded-full bg-white/10 text-white sm:flex">
               <Icon name="mail" className="size-6" />
             </span>
             <div>
-              <p className="font-display text-2xl text-white">
-                New arrivals and vintage finds, once a month
-              </p>
+              <p className="font-display text-2xl text-white">{look.newsletter}</p>
               <p className="mt-1 text-sm text-sand/70">
                 No spam. Leave any time with the link in every email.
               </p>
@@ -345,6 +421,7 @@ export default function WatchFooter({
           </div>
         </div>
       </div>
+      ) : null}
 
       <div className="relative border-t border-white/10">
         <div className="container-page flex flex-col gap-4 py-5 text-xs text-sand/65 xl:flex-row xl:items-center xl:justify-between">
