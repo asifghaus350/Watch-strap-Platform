@@ -8,9 +8,13 @@ import { Modal } from '../common/Modal'
  * Watch photos (M11 Part 3): thumbnails beside the large photo on wide
  * screens, under it on phones. Hovering the large photo magnifies the spot
  * under the pointer; "Zoom" opens it full size.
+ *
+ * `onPick(image)` lets the page take over a thumbnail click (a photo of
+ * another dial colour selects that colour; it returns true then), and
+ * `initialImage` opens the gallery on that photo.
  */
-export default function WatchGallery({ images, name }) {
-  const [index, setIndex] = useState(0)
+export default function WatchGallery({ images, name, onPick, initialImage, labelFor }) {
+  const [index, setIndex] = useState(() => Math.max(0, images.indexOf(initialImage)))
   const [zoomOpen, setZoomOpen] = useState(false)
   const [origin, setOrigin] = useState(null)
   const current = images[Math.min(index, images.length - 1)]
@@ -28,8 +32,10 @@ export default function WatchGallery({ images, name }) {
             <li key={image}>
               <button
                 type="button"
-                onClick={() => setIndex(i)}
-                aria-label={`Show photo ${i + 1} of ${images.length}`}
+                onClick={() => {
+                  if (!onPick?.(image)) setIndex(i)
+                }}
+                aria-label={labelFor?.(image) || `Show photo ${i + 1} of ${images.length}`}
                 aria-current={i === index}
                 className={`block aspect-square w-full overflow-hidden rounded-lg border-2 ${i === index ? 'border-ink' : 'border-transparent opacity-70 hover:opacity-100'}`}
               >
