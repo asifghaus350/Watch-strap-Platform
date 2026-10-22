@@ -8,6 +8,7 @@ const { CASE_INSENSITIVE } = require("../../utils/collation");
 const { escapeRegex } = require("../../utils/regex");
 const { WATCHES } = require("../../utils/productKind");
 const variantService = require("../catalog/productVariant.service");
+const { soldDates } = require("./listing.service");
 
 /**
  * Watch Reborn (M11), the back office: watches are products of kind
@@ -79,6 +80,11 @@ const updateWatch = async (id, { watch, ...fields }) => {
   const product = await findWatch(id);
   await assertUnique(fields, id);
   await assertReferences(watch);
+  // No watch photos is fine while a dial colour has its own.
+  if (Array.isArray(fields.images) && fields.images.length === 0) {
+    const dialPhoto = await ProductVariant.exists({ productId: id, isActive: true, "images.0": { $exists: true } });
+    if (!dialPhoto) throw new AppError("Add a photo here, or on at least one dial colour", 400);
+  }
 
   Object.assign(product, defined(fields));
   if (watch) {
@@ -106,6 +112,11 @@ const getWatch = async (id) => {
   const product = await Product.findOne({ _id: id, ...WATCHES }).populate(POPULATE).lean();
   if (!product) throw new AppError("Watch not found", 404);
   product.variants = await ProductVariant.find({ productId: product._id }).sort({ createdAt: 1 }).lean();
+  // A vintage piece at stock 0 is "Sold" only after a sale; else it was taken off sale by hand.
+  if (product.condition === "vintage") {
+    const sold = await soldDates(product.variants.filter((variant) => variant.stock === 0).map((variant) => variant._id));
+    for (const variant of product.variants) variant.sold = sold.has(String(variant._id));
+  }
   return product;
 };
 
@@ -133,16 +144,28 @@ const listWatches = async ({ condition, makerId, search, isActive, page = 1, lim
 
   const stock = await ProductVariant.aggregate([
     { $match: { productId: { $in: items.map((item) => item._id) }, isActive: true } },
-    { $group: { _id: "$productId", stock: { $sum: "$stock" }, variants: { $sum: 1 } } },
+    {
+      $group: {
+        _id: "$productId",
+        stock: { $sum: "$stock" },
+        variants: { $sum: 1 },
+        ids: { $push: "$_id" },
+        photos: { $push: { $arrayElemAt: ["$images", 0] } },
+      },
+    },
   ]);
   const byId = new Map(stock.map((row) => [String(row._id), row]));
+  // Vintage pieces at stock 0: sold (a sale in the ledger), or taken off sale by hand.
+  const soldOut = items.filter((item) => item.condition === "vintage" && !byId.get(String(item._id))?.stock);
+  const sold = await soldDates(soldOut.flatMap((item) => byId.get(String(item._id))?.ids || []));
+  const wasSold = (item) => (byId.get(String(item._id))?.ids || []).some((id) => sold.has(String(id)));
 
   return {
     items: items.map((item) => ({
       _id: item._id,
       name: item.name,
       slug: item.slug,
-      image: item.images?.[0] ?? null,
+      image: item.images?.[0] ?? byId.get(String(item._id))?.photos?.find(Boolean) ?? null,
       condition: item.condition,
       isActive: item.isActive,
       maker: item.watch?.makerId ?? null,
@@ -152,6 +175,7 @@ const listWatches = async ({ condition, makerId, search, isActive, page = 1, lim
       fromPrice: item.minPrice,
       stock: byId.get(String(item._id))?.stock ?? 0,
       variantCount: byId.get(String(item._id))?.variants ?? 0,
+      sold: item.condition === "vintage" && wasSold(item),
       createdAt: item.createdAt,
     })),
     meta: { page, limit, total, totalPages: Math.ceil(total / limit) },

@@ -44,7 +44,11 @@ const useMakers = () =>
 
 function stockLabel(watch) {
   if (!watch.variantCount) return <span className="text-sale">No variants yet</span>
-  if (!watch.stock) return <span className="text-sale">{watch.condition === 'vintage' ? 'Sold' : 'Sold out'}</span>
+  if (!watch.stock) {
+    if (watch.condition !== 'vintage') return <span className="text-sale">Sold out</span>
+    // Stock set to 0 without a sale (a repair, say): the piece is hidden from the shop, not sold.
+    return watch.sold ? <span className="text-sale">Sold</span> : <span className="text-muted" title="Stock is 0 without a sale: hidden from the shop">Off sale</span>
+  }
   return watch.condition === 'vintage' ? 'Available' : `${watch.stock} in stock`
 }
 
@@ -256,13 +260,16 @@ const toPayload = (values, creating) => ({
   },
 })
 
-/** Checked in the browser before saving; the API checks everything again. */
-const checkForm = (values) => {
+/**
+ * Checked in the browser before saving; the API checks everything again.
+ * Watch photos may be left empty once a dial colour has its own photos.
+ */
+const checkForm = (values, dialHasPhotos = false) => {
   const errors = {}
   if (!values.name.trim()) errors.name = 'Enter the watch name'
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(values.slug)) errors.slug = 'Use lowercase letters, numbers and hyphens'
   if (!values.description.trim()) errors.description = 'Write a description'
-  if (!values.images.length) errors.images = 'Add at least one photo'
+  if (!values.images.length && !dialHasPhotos) errors.images = 'Add at least one photo here, or on a dial colour below'
   if (!values.makerId) errors.makerId = 'Choose the brand'
   if (!values.gender) errors.gender = 'Choose men, women or unisex'
   if (!values.movement) errors.movement = 'Choose the movement'
@@ -299,7 +306,7 @@ function WatchForm({ watch, onSaved }) {
   const submit = async (event) => {
     event.preventDefault()
     setFormError('')
-    const found = checkForm(values)
+    const found = checkForm(values, Boolean(watch?.variants?.some((variant) => variant.images?.length)))
     setErrors(found)
     if (Object.keys(found).length) return setFormError('Please fix the highlighted fields.')
 
@@ -371,7 +378,13 @@ function WatchForm({ watch, onSaved }) {
           </Panel>
 
           <Panel title="Photos">
-            <ImageUploader label="Watch photos" value={values.images} onChange={(images) => set('images', images)} error={errors.images} />
+            <ImageUploader
+              label="Watch photos"
+              hint="Photos shared by every dial colour (box, case back). A dial's own photos go on the dial colour below; then these can stay empty."
+              value={values.images}
+              onChange={(images) => set('images', images)}
+              error={errors.images}
+            />
           </Panel>
 
           <Panel title="Specifications">
@@ -577,7 +590,7 @@ function VariantsPanel({ watch, onChanged }) {
                   <span className="font-medium">{dial?.label ?? 'No dial colour'}</span>
                   <span className="block text-xs text-muted">
                     {variant.sku} · {formatPrice(variant.price)}
-                    {variant.compareAtPrice ? ` (MRP ${formatPrice(variant.compareAtPrice)})` : ''} · {vintage ? (variant.stock ? 'Available' : 'Sold') : `${variant.stock} in stock`}
+                    {variant.compareAtPrice ? ` (MRP ${formatPrice(variant.compareAtPrice)})` : ''} · {vintage ? (variant.stock ? 'Available' : variant.sold ? 'Sold' : 'Off sale, hidden from the shop') : `${variant.stock} in stock`}
                   </span>
                 </span>
                 <StatusPill active={variant.isActive} />

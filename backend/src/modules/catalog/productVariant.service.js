@@ -150,6 +150,17 @@ const updateProductVariant = async (id, { stock, ...data }, { performedBy = null
     wristSizeMax: data.wristSizeMax !== undefined ? data.wristSizeMax : variant.wristSizeMax,
   });
 
+  // A watch with no watch photos keeps at least one dial photo.
+  if (kind === "watch" && Array.isArray(data.images) && data.images.length === 0) {
+    const [product, otherDial] = await Promise.all([
+      Product.findById(variant.productId).select("images").lean(),
+      ProductVariant.exists({ productId: variant.productId, _id: { $ne: variant._id }, isActive: true, "images.0": { $exists: true } }),
+    ]);
+    if (!product?.images?.length && !otherDial) {
+      throw new AppError("This watch needs a photo: add one under Watch photos or keep one on a dial colour", 400);
+    }
+  }
+
   const previousProductId = variant.productId.toString();
 
   Object.assign(variant, data);

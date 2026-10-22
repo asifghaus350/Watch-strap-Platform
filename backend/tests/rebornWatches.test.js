@@ -96,6 +96,33 @@ describe("Watch Reborn back office (M11 Part 1)", () => {
     expect(list.body.data).toEqual([expect.objectContaining({ name: "Titan Neo Splash Blue", stock: 11, variantCount: 2, fromPrice: 529500, maker: expect.objectContaining({ name: "Titan" }) })]);
   });
 
+  it("lets every photo live on the dial colours, but never leaves a watch with none", async () => {
+    const { token } = await createAdmin();
+    const titan = (await maker(token)).body.data;
+    const watch = (await newWatch(token, titan._id)).body.data;
+    // A new watch has no dials yet, so it needs a photo.
+    expect((await newWatch(token, titan._id, { slug: "no-photo", name: "No photo", images: [] })).status).toBe(400);
+
+    const blue = (
+      await api().post(`${ADMIN}/watches/${watch._id}/variants`).set(bearer(token)).send({ sku: "NEO-BLU", dialColour: "blue", price: 549500, stock: 4 })
+    ).body.data.variants[0];
+    // No dial photo yet: the watch photos cannot be cleared.
+    expect((await api().put(`${ADMIN}/watches/${watch._id}`).set(bearer(token)).send({ images: [] })).status).toBe(400);
+
+    expect((await api().put(`${ADMIN}/variants/${blue._id}`).set(bearer(token)).send({ images: ["https://images.example.com/blue.webp"] })).status).toBe(200);
+    const cleared = await api().put(`${ADMIN}/watches/${watch._id}`).set(bearer(token)).send({ images: [] });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.data.images).toEqual([]);
+
+    // The dial photo stands in wherever the watch shows one.
+    const card = (await api().get("/api/reborn/watches")).body.data.find((item) => item._id === watch._id);
+    expect(card.image).toBe("https://images.example.com/blue.webp");
+    expect((await api().get(`${ADMIN}/watches`).set(bearer(token))).body.data[0].image).toBe("https://images.example.com/blue.webp");
+
+    // ...and the last photo cannot be taken off the only dial.
+    expect((await api().put(`${ADMIN}/variants/${blue._id}`).set(bearer(token)).send({ images: [] })).status).toBe(400);
+  });
+
   it("keeps a vintage watch to one piece and requires its grade", async () => {
     const { token } = await createAdmin();
     const seiko = (await maker(token, { name: "Seiko", slug: "seiko", isAuthorised: false })).body.data;
@@ -115,6 +142,16 @@ describe("Watch Reborn back office (M11 Part 1)", () => {
     expect(piece.body.data.variants[0]).toMatchObject({ stock: 1, lowStockThreshold: 0 });
     const second = await api().post(`${ADMIN}/watches/${watch._id}/variants`).set(bearer(token)).send({ sku: "VS5-1978-B", price: 1850000, stock: 1 });
     expect(second.status).toBe(400);
+
+    // Taken off sale by hand (stock 0, no sale): "Off sale", not "Sold"; a sale in the ledger makes it Sold.
+    const pieceId = piece.body.data.variants[0]._id;
+    await api().put(`${ADMIN}/variants/${pieceId}`).set(bearer(token)).send({ stock: 0 });
+    const listed = async () => (await api().get(`${ADMIN}/watches`).set(bearer(token))).body.data.find((item) => item._id === watch._id);
+    expect(await listed()).toMatchObject({ stock: 0, sold: false });
+    expect((await api().get(`${ADMIN}/watches/${watch._id}`).set(bearer(token))).body.data.variants[0].sold).toBe(false);
+    await InventoryTransaction.create({ variantId: pieceId, type: "sale", quantity: -1, previousStock: 1, newStock: 0, reason: "Order WS-TEST" });
+    expect(await listed()).toMatchObject({ stock: 0, sold: true });
+    expect((await api().get(`${ADMIN}/watches/${watch._id}`).set(bearer(token))).body.data.variants[0].sold).toBe(true);
 
     // A partial edit of the report keeps the rest of it.
     const edited = await api().put(`${ADMIN}/watches/${watch._id}`).set(bearer(token)).send({ watch: { vintage: { grade: "excellent" }, caseThicknessMm: 11 } });

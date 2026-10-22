@@ -229,6 +229,12 @@ const loadCatalogue = async () => {
   return { makers, entries };
 };
 
+/** A watch's main photo: its own first photo, else a dial colour's (in stock first). */
+const photoOf = (entry) =>
+  entry.images?.[0] ||
+  [...(entry.variants || [])].sort((a, b) => (b.stock > 0) - (a.stock > 0)).find((variant) => variant.images?.[0])?.images[0] ||
+  null;
+
 /** One badge at most, and only true ones: sold, stock, sales, newness. */
 const badgeOf = (entry) => {
   if (entry.sold) return { type: "sold", label: "Sold" };
@@ -253,7 +259,7 @@ const cardOf = (entry, matching = entry.variants, { pickDial = false } = {}) => 
     name: entry.name,
     slug: entry.slug,
     condition: entry.condition,
-    image: (pickDial && shown.images?.[0]) || entry.images?.[0] || null,
+    image: (pickDial && shown.images?.[0]) || entry.images?.[0] || shown.images?.[0] || photoOf(entry),
     maker: { _id: entry.maker._id, name: entry.maker.name, slug: entry.maker.slug, isAuthorised: entry.maker.isAuthorised },
     gender: entry.watch.gender,
     referenceNumber: entry.watch.referenceNumber || "",
@@ -405,7 +411,7 @@ const makerCard = (maker, entries) => {
     // Its own tile photo, else the newest watch of the brand with a photo.
     tileImage:
       maker.tileImage ||
-      [...own].sort((a, b) => b.createdAt - a.createdAt).find((entry) => entry.images?.[0])?.images[0] ||
+      [...own].sort((a, b) => b.createdAt - a.createdAt).map(photoOf).find(Boolean) ||
       null,
     isAuthorised: maker.isAuthorised,
     countryOfOrigin: maker.countryOfOrigin || null,
@@ -414,7 +420,7 @@ const makerCard = (maker, entries) => {
 };
 
 /** The photo of the newest watch in the list that has one. */
-const newestImage = (list) => [...list].sort((a, b) => b.createdAt - a.createdAt).find((entry) => entry.images?.[0])?.images[0] || null;
+const newestImage = (list) => [...list].sort((a, b) => b.createdAt - a.createdAt).map(photoOf).find(Boolean) || null;
 
 /** GET /api/reborn/home: brands, new arrivals, best sellers, vintage picks and the home tiles. */
 const getHome = async () => {
@@ -573,6 +579,7 @@ module.exports = {
   DIAL_SIZES,
   SOLD_SHOWN_DAYS,
   TRENDING_MIN_UNITS,
+  soldDates,
   listWatches,
   getHome,
   listBrands,
