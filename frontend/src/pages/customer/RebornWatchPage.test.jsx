@@ -106,6 +106,36 @@ describe('Watch page (M11 Part 3)', () => {
     expect(specs).toHaveTextContent('Country of originIndia')
   })
 
+  it('selects the dial colour of a photo picked in the gallery, and opens on that photo', async () => {
+    const user = userEvent.setup()
+    rebornApi.watch.mockReturnValue(
+      envelope(
+        newWatch({
+          images: ['https://example.com/blue-1.png', 'https://example.com/black-1.png', 'https://example.com/box.png'],
+          variants: [
+            { _id: 'v-blue', sku: 'NEO-BLU', dialColour: 'blue', price: 549500, compareAtPrice: 599500, stock: 4, images: ['https://example.com/blue-1.png'] },
+            { _id: 'v-black', sku: 'NEO-BLK', dialColour: 'black', price: 529500, compareAtPrice: null, stock: 2, images: ['https://example.com/black-1.png'] },
+          ],
+        })
+      )
+    )
+    open()
+
+    const photos = await screen.findByRole('list', { name: 'Photos' })
+    // A photo shared by every dial (the box) only changes the photo.
+    await user.click(within(photos).getByRole('button', { name: 'Show photo 3 of 3' }))
+    expect(screen.getByTestId('location')).not.toHaveTextContent('variant=')
+
+    // The cheaper black dial opens first; the blue dial's photo selects blue.
+    expect(screen.getByRole('button', { name: 'Black' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(photos).getByRole('button', { name: 'Show the Blue dial' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('variant=v-blue')
+    expect(screen.getByRole('button', { name: 'Blue' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('₹5,495')).toBeInTheDocument()
+    const shown = within(await screen.findByRole('list', { name: 'Photos' })).getByRole('button', { current: true })
+    expect(shown.querySelector('img')).toHaveAttribute('src', 'https://example.com/blue-1.png')
+  })
+
   it('leads to the straps that fit, and Buy now goes to checkout', async () => {
     const user = userEvent.setup()
     rebornApi.watch.mockReturnValue(envelope(newWatch()))

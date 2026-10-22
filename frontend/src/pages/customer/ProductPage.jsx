@@ -26,10 +26,16 @@ import { colorOf, colorOptions, initialVariant, isAvailable, pickVariant, sizeOf
 import NotFoundPage from './NotFoundPage'
 import { thumbnail } from '../../utils/images'
 
-/** Product photos, plus the strap drawn on a watch ("On a watch") when a variant is selected. */
-function Gallery({ images, name, preview, onWatch = false, onWatchChange = () => {} }) {
+/**
+ * Product photos, plus the strap drawn on a watch ("On a watch") when a variant is selected.
+ * `onPick(image)` takes over a thumbnail click (a photo of another colour selects that colour)
+ * and `initialImage` opens the gallery on that photo.
+ */
+function Gallery({ images, name, preview, onWatch = false, onWatchChange = () => {}, onPick, initialImage, labelFor }) {
   // The gallery restarts for each variant; "On a watch" stays open across colours and sizes.
-  const [index, setIndexState] = useState(onWatch && preview ? images.length : 0)
+  const [index, setIndexState] = useState(() =>
+    images.includes(initialImage) ? images.indexOf(initialImage) : onWatch && preview ? images.length : 0
+  )
   const setIndex = (next) => {
     setIndexState(next)
     onWatchChange(next === images.length)
@@ -49,8 +55,10 @@ function Gallery({ images, name, preview, onWatch = false, onWatchChange = () =>
             <button
               key={image}
               type="button"
-              onClick={() => setIndex(i)}
-              aria-label={`Show image ${i + 1}`}
+              onClick={() => {
+                if (!onPick?.(image)) setIndex(i)
+              }}
+              aria-label={labelFor?.(image) || `Show image ${i + 1}`}
               aria-current={i === index}
               className={`aspect-square overflow-hidden rounded-lg border-2 ${
                 i === index ? 'border-ink' : 'border-transparent opacity-70 hover:opacity-100'
@@ -278,6 +286,20 @@ function ProductDetail({ product }) {
   const colors = colorOptions(variants)
   const sizes = sizeOptions(variants)
   const images = [...new Set([...(variant?.images || []), ...product.images])]
+  // A photo of another colour selects that colour (keeping the size when it can), and the gallery opens on it.
+  const [shownImage, setShownImage] = useState(null)
+  const otherColourOf = (image) => {
+    if ((variant?.images || []).includes(image)) return null
+    const owner = variants.find((item) => (item.images || []).includes(image))
+    return owner && colorOf(owner)?._id !== colorOf(variant)?._id ? colorOf(owner) : null
+  }
+  const pickImage = (image) => {
+    const colour = otherColourOf(image)
+    if (!colour) return false
+    setShownImage(image)
+    select({ colorId: colour._id }, 'color')
+    return true
+  }
   const strapType = product.categoryIds?.find((category) => category.type === 'strapType')
 
   return (
@@ -312,6 +334,9 @@ function ProductDetail({ product }) {
           preview={variant ? <StrapPreview product={product} variant={variant} /> : null}
           onWatch={onWatch}
           onWatchChange={setOnWatch}
+          initialImage={shownImage}
+          onPick={pickImage}
+          labelFor={(image) => (otherColourOf(image) ? `Show the ${otherColourOf(image).name} strap` : null)}
         />
 
         <div>
@@ -361,7 +386,10 @@ function ProductDetail({ product }) {
                     <button
                       key={color._id}
                       type="button"
-                      onClick={() => select({ colorId: color._id }, 'color')}
+                      onClick={() => {
+                        setShownImage(null)
+                        select({ colorId: color._id }, 'color')
+                      }}
                       aria-pressed={active}
                       aria-label={color.name}
                       title={color.name}

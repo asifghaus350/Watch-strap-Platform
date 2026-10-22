@@ -328,8 +328,25 @@ function WatchDetail({ watch }) {
   const variant = pickVariant(watch.variants, searchParams.get('variant'))
   useSeo(watchSeo(watch))
 
+  // A thumbnail that belongs to another dial colour selects that colour, and the gallery opens on it.
+  const [shownImage, setShownImage] = useState(null)
   const vintage = watch.condition === 'vintage'
   const images = [...new Set([...(variant?.images || []), ...watch.images])]
+  const otherDialOf = (image) =>
+    (variant?.images || []).includes(image)
+      ? null
+      : watch.variants.find((item) => item._id !== variant?._id && (item.images || []).includes(image)) || null
+  const pickImage = (image) => {
+    const other = otherDialOf(image)
+    if (!other) return false
+    setShownImage(image)
+    setSearchParams({ variant: other._id }, { replace: true })
+    return true
+  }
+  const pickDial = (item) => {
+    setShownImage(null)
+    setSearchParams({ variant: item._id }, { replace: true })
+  }
   const listing = vintage ? ['Vintage', '/reborn/vintage'] : ['New watches', '/reborn/new']
   const discount = discountOf(variant)
   const prices = new Set(watch.variants.map((item) => item.price))
@@ -358,7 +375,17 @@ function WatchDetail({ watch }) {
       </nav>
 
       <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
-        <WatchGallery key={variant?._id} images={images} name={watch.name} />
+        <WatchGallery
+          key={variant?._id}
+          images={images}
+          name={watch.name}
+          initialImage={shownImage}
+          onPick={pickImage}
+          labelFor={(image) => {
+            const other = otherDialOf(image)
+            return other ? `Show the ${W.labelOf(W.DIAL_COLOURS, other.dialColour) || 'other'} dial` : null
+          }}
+        />
 
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 text-sm">
@@ -414,7 +441,7 @@ function WatchDetail({ watch }) {
                     <button
                       key={item._id}
                       type="button"
-                      onClick={() => setSearchParams({ variant: item._id }, { replace: true })}
+                      onClick={() => pickDial(item)}
                       aria-pressed={active}
                       aria-label={label}
                       title={label}

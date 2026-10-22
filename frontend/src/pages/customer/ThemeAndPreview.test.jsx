@@ -170,6 +170,37 @@ describe('strap on a watch', () => {
   })
 })
 
+describe('strap gallery', () => {
+  it('selects the colour of a photo picked in the gallery', async () => {
+    const user = userEvent.setup()
+    productApi.bySlug.mockReturnValue(
+      envelope({
+        _id: 'p1',
+        slug: 'heritage',
+        name: 'Heritage Leather',
+        description: 'Leather',
+        images: ['https://example.com/tan.jpg', 'https://example.com/black.jpg'],
+        categoryIds: [],
+        variants: [
+          { ...variant('v1', 'Tan', '#C68E57', 20), images: ['https://example.com/tan.jpg'] },
+          { ...variant('v2', 'Black', '#1C1C1C', 20), images: ['https://example.com/black.jpg'] },
+        ],
+      })
+    )
+    productApi.list.mockReturnValue(envelope([], { total: 0 }))
+    productApi.variantFits.mockReturnValue(envelope({ lugWidth: null, watches: [] }))
+    promotionApi.live.mockReturnValue(envelope([]))
+    bundleApi.list.mockReturnValue(envelope([]))
+    reviewApi.forProduct.mockReturnValue(envelope({ reviews: [], summary: { average: 0, count: 0, breakdown: {} } }, { total: 0 }))
+    renderWithProviders(<ProductPage />, { url: '/products/heritage', path: '/products/:slug' })
+
+    await user.click(await screen.findByRole('button', { name: 'Show the Black strap' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('variant=v2')
+    expect(screen.getByRole('button', { name: 'Black' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('img', { name: 'Heritage Leather' })).toHaveAttribute('src', 'https://example.com/black.jpg')
+  })
+})
+
 describe('a watch opened at a strap address (M11)', () => {
   it('goes to its Watch Reborn page', async () => {
     productApi.bySlug.mockReturnValue(envelope({ _id: 'w1', kind: 'watch', name: 'Titan Neo', slug: 'titan-neo', images: [], variants: [] }))
