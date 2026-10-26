@@ -129,8 +129,12 @@ const productSchema = new mongoose.Schema(
 
     images: {
       type: [{ type: String, trim: true }],
+      // Straps need one; a watch may keep its photos on its dial colours
+      // instead (the watch service checks that one exists somewhere).
       validate: {
-        validator: (images) => images.length > 0,
+        validator: function (images) {
+          return images.length > 0 || this.kind === "watch";
+        },
         message: "At least one product image is required",
       },
     },

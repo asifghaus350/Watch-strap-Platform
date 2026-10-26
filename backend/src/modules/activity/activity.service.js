@@ -40,16 +40,21 @@ const RESOURCES = {
   "/api/blog": { type: "blogPost", noun: "blog post" },
   "/api/faqs": { type: "faq", noun: "question" },
   "/api/orders": { type: "order", noun: "order", routes: ["/:id/status", "/:id/cancel", "/:id/shipment", "/:id/shipment/book", "/:id/serials"] },
-  "/api/inventory": { type: "inventory", noun: "stock" },
+  "/api/inventory": { type: "inventory", noun: "stock", skip: ["/bulk-update/preview"] },
   "/api/reviews": { type: "review", noun: "review", routes: ["/:id/status"] },
   "/api/gallery": { type: "galleryPhoto", noun: "gallery photo", routes: ["/:id/status"] },
+  "/api/returns": { type: "returnRequest", noun: "return request", routes: ["/:id/approve", "/:id/reject", "/:id/complete"] },
   "/api/support": { type: "supportRequest", noun: "support request", routes: ["/:id/replies", "/:id/status"] },
   "/api/newsletter": { type: "subscriber", noun: "subscriber", routes: ["/subscribers/:id/status"] },
   "/api/newsletters": { type: "newsletter", noun: "newsletter", routes: ["/", "/:id", "/:id/send"], hardDelete: true },
   "/api/users": { type: "user", noun: "account" },
   "/api/settings": { type: "settings", noun: "store settings" },
   "/api/uploads": { type: "upload", noun: "images", routes: ["/"] },
-  "/api/auth": { type: "account", noun: "own account", routes: ["/profile", "/change-password", "/logout-all"] },
+  "/api/auth": {
+    type: "account",
+    noun: "own account",
+    routes: ["/profile", "/change-password", "/logout-all", "/2fa/enable", "/2fa/disable", "/2fa/recovery-codes"],
+  },
 };
 
 // "export" entries are written by recordExport, not from RESOURCES.
@@ -97,11 +102,18 @@ const describe = async (seen) => {
     const ACCOUNT_ACTIONS = {
       "/change-password": ["account.change_password", "Changed their password"],
       "/logout-all": ["account.logout_all", "Signed out on every device"],
+      "/2fa/enable": ["account.two_factor_on", "Turned on two-step sign-in"],
+      "/2fa/disable": ["account.two_factor_off", "Turned off two-step sign-in"],
+      "/2fa/recovery-codes": ["account.recovery_codes", "Made new recovery codes"],
     };
     [action, summary] = ACCOUNT_ACTIONS[seen.routePath] ?? ["account.update_profile", "Updated their profile"];
   } else if (type === "upload") {
     action = "upload.create";
     summary = `Uploaded ${Array.isArray(seen.data) ? seen.data.length : 0} image(s)`;
+  } else if (type === "inventory" && seen.routePath === "/bulk-update") {
+    action = "inventory.bulk_update";
+    summary = `Updated ${seen.data?.updated ?? 0} variant(s) from a CSV file`;
+    details = { rows: seen.data?.summary?.rows ?? 0 };
   } else if (type === "galleryPhoto") {
     action = `galleryPhoto.${sent.status}`;
     summary = `${GALLERY_VERBS[sent.status] ?? "Updated"} a gallery photo`;
@@ -117,6 +129,16 @@ const describe = async (seen) => {
     }
     details = sent.status ? { status: sent.status } : undefined;
     return { action, type, entityId: seen.data?._id ?? seen.params.id ?? null, label: number, summary, details };
+  } else if (type === "returnRequest") {
+    const number = seen.data?.returnNumber ?? "";
+    const verb = seen.routePath.split("/").pop();
+    action = `returnRequest.${verb}`;
+    summary = {
+      approve: `Approved return ${number}`,
+      reject: `Rejected return ${number}`,
+      complete: `Completed return ${number} (order ${seen.data?.orderNumber ?? ""}), refund ${seen.data?.refundAmount ? `Rs. ${seen.data.refundAmount / 100}` : "none"}`,
+    }[verb];
+    return { action, type, entityId: seen.data?._id ?? seen.params.id ?? null, label: number, summary };
   } else if (type === "subscriber") {
     action = `subscriber.${sent.status}`;
     summary = `${sent.status === "unsubscribed" ? "Unsubscribed" : "Subscribed again"} ${seen.data?.email ?? "a subscriber"}`;

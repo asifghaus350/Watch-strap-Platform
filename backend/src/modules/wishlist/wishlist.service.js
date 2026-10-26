@@ -26,12 +26,18 @@ const getOrCreate = async (userId) => {
 const toCards = async (wishlist) => {
   const ids = wishlist.items.map((item) => item.productId);
 
-  const [products, inStockIds] = await Promise.all([
+  const [products, inStockIds, dialPhotos] = await Promise.all([
     Product.find({ _id: { $in: ids } })
       .select("name slug images minPrice onSale isActive ratingAvg ratingCount kind condition")
       .lean(),
     ProductVariant.distinct("productId", { productId: { $in: ids }, isActive: true, stock: { $gt: 0 } }),
+    // A watch may keep its photos on its dial colours.
+    ProductVariant.find({ productId: { $in: ids }, isActive: true, "images.0": { $exists: true } }).select("productId images").lean(),
   ]);
+  const dialPhotoOf = new Map();
+  for (const variant of dialPhotos) {
+    if (!dialPhotoOf.has(String(variant.productId))) dialPhotoOf.set(String(variant.productId), variant.images[0]);
+  }
 
   const byId = new Map(products.map((product) => [String(product._id), product]));
   const inStock = new Set(inStockIds.map(String));
@@ -49,7 +55,7 @@ const toCards = async (wishlist) => {
         // "watch" (Watch Reborn) or "strap": watches open at /reborn/watch/:slug.
         kind: product.kind === "watch" ? "watch" : "strap",
         condition: product.condition || null,
-        image: product.images?.[0] || null,
+        image: product.images?.[0] || dialPhotoOf.get(String(product._id)) || null,
         fromPrice: product.minPrice,
         onSale: product.onSale,
         ratingAvg: product.ratingAvg,

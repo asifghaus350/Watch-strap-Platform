@@ -1,10 +1,10 @@
 const crypto = require("crypto");
+const { sessionOrChallenge } = require("./twoFactor.service");
 const jwt = require("jsonwebtoken");
 
 const User = require("../../models/User");
 const { claimGuestOrdersQuietly } = require("../orders/guestClaim.service");
 const AppError = require("../../errors/AppError");
-const { generateToken } = require("../../utils/jwt");
 
 /**
  * "Sign in with Google". The storefront shows Google's button, which hands
@@ -117,7 +117,7 @@ const signInWithGoogle = async ({ credential }) => {
 
   // Google vouches for the email: guest orders placed with it move in (D44).
   const claimedOrders = await claimGuestOrdersQuietly(user);
-  return { user: user.toJSON(), token: generateToken(user), created, claimedOrders };
+  return sessionOrChallenge(user, { created, claimedOrders });
 };
 
 module.exports = { isEnabled, clientId, verifyIdToken, signInWithGoogle, resetKeyCache, GOOGLE_CERTS_URL };

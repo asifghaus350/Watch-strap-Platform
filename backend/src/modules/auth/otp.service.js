@@ -1,10 +1,10 @@
 const crypto = require("crypto");
+const { sessionOrChallenge } = require("./twoFactor.service");
 
 const OtpCode = require("../../models/OtpCode");
 const User = require("../../models/User");
 const { claimGuestOrdersQuietly } = require("../orders/guestClaim.service");
 const AppError = require("../../errors/AppError");
-const { generateToken } = require("../../utils/jwt");
 const { canSendSms, sendOtpSms, isDevelopment } = require("./sms");
 
 /** Rules for sign-in codes. */
@@ -106,7 +106,7 @@ const verifyCode = async ({ phone, code, name }) => {
 
   // An account that also has a verified email gets its guest orders (D44).
   const claimedOrders = await claimGuestOrdersQuietly(user);
-  return { user: user.toJSON(), token: generateToken(user), created, claimedOrders };
+  return sessionOrChallenge(user, { created, claimedOrders });
 };
 
 module.exports = { OTP, requestCode, verifyCode };

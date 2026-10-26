@@ -1,10 +1,10 @@
 const crypto = require("crypto");
+const { sessionOrChallenge } = require("./twoFactor.service");
 
 const AuthToken = require("../../models/AuthToken");
 const User = require("../../models/User");
 const { claimGuestOrdersQuietly } = require("../orders/guestClaim.service");
 const AppError = require("../../errors/AppError");
-const { generateToken } = require("../../utils/jwt");
 const { appUrl, canSendEmail, isDevelopment, sendEmail } = require("../email/mailer");
 const { passwordResetEmail, verifyEmailEmail } = require("../email/templates");
 const { getSettings } = require("../settings/settings.service");
@@ -106,7 +106,8 @@ const resetPassword = async ({ token, password }) => {
 
   // The link proved the email, so guest orders placed with it move in (D44).
   const claimedOrders = await claimGuestOrdersQuietly(user);
-  return { user: user.toJSON(), token: generateToken(user), claimedOrders };
+  // A reset link alone never opens an account with two-step sign-in.
+  return sessionOrChallenge(user, { claimedOrders });
 };
 
 /* ---------- Email verification ---------- */

@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 
 import { onUnauthorized, tokenStorage } from '../api/client'
 import { authApi } from '../api/endpoints'
+import TwoFactorPrompt from '../components/auth/TwoFactorPrompt'
 import { isStaff } from '../utils/permissions'
 import { clearRecent } from '../utils/recentlyViewed'
 
@@ -67,13 +68,52 @@ export function AuthProvider({ children }) {
     setClaimedOrders(moved)
   }, [])
 
+  /**
+   * Two-step sign-in (staff): a sign-in that answers { twoFactorRequired,
+   * challenge } opens the code prompt, and the caller's promise settles once
+   * the code is accepted (or rejects if the prompt is closed). Every way in
+   * goes through `finishSignIn`, so none of them skips the code.
+   */
+  const [challenge, setChallenge] = useState(null)
+  const waiting = useRef(null)
+
+  const finishSignIn = useCallback(
+    (data) => {
+      if (!data.twoFactorRequired) {
+        startSession(data)
+        return Promise.resolve(data)
+      }
+      setChallenge(data.challenge)
+      return new Promise((resolve, reject) => {
+        waiting.current = { resolve, reject }
+      })
+    },
+    [startSession]
+  )
+
+  const submitTwoFactor = useCallback(
+    async (code) => {
+      const { data } = await authApi.completeTwoFactor(challenge, code)
+      startSession(data)
+      setChallenge(null)
+      waiting.current?.resolve(data)
+      waiting.current = null
+    },
+    [challenge, startSession]
+  )
+
+  const cancelTwoFactor = useCallback(() => {
+    setChallenge(null)
+    waiting.current?.reject(new Error('Sign-in was not finished. Enter your code to sign in.'))
+    waiting.current = null
+  }, [])
+
   const login = useCallback(
     async (credentials) => {
       const { data } = await authApi.login(credentials)
-      startSession(data)
-      return data.user
+      return (await finishSignIn(data)).user
     },
-    [startSession]
+    [finishSignIn]
   )
 
   const register = useCallback(
@@ -93,20 +133,20 @@ export function AuthProvider({ children }) {
     async (details) => {
       const { data } = await authApi.verifyOtp(details)
       if (data.needsName) return { needsName: true }
-      startSession(data)
-      return { user: data.user, created: data.created }
+      const session = await finishSignIn(data)
+      return { user: session.user, created: data.created }
     },
-    [startSession]
+    [finishSignIn]
   )
 
   /** Signs in (or up) with the ID token from Google's button. */
   const signInWithGoogle = useCallback(
     async (credential) => {
       const { data } = await authApi.google(credential)
-      startSession(data)
-      return { user: data.user, created: data.created }
+      const session = await finishSignIn(data)
+      return { user: session.user, created: data.created }
     },
-    [startSession]
+    [finishSignIn]
   )
 
   /** Signs out every device. The server ends all sessions, then this one forgets its token. */
@@ -114,6 +154,16 @@ export function AuthProvider({ children }) {
     await authApi.logoutAll()
     clearSession()
   }, [clearSession])
+
+  /** Closes the account (customer item 7); the server ends every session, then this browser forgets it. */
+  const closeAccount = useCallback(
+    async (password) => {
+      const { data } = await authApi.deleteAccount(password)
+      clearSession()
+      return data
+    },
+    [clearSession]
+  )
 
   const logout = useCallback(async () => {
     try {
@@ -138,17 +188,25 @@ export function AuthProvider({ children }) {
       signInWithGoogle,
       logout,
       logoutEverywhere,
+      closeAccount,
       // After a profile change: the server's copy of the user.
       setUser,
       // After a password change: the new token replaces the old one.
       startSession,
+      // A sign-in answer that may need the two-step code (password reset link).
+      finishSignIn,
       claimedOrders,
       setClaimedOrders,
     }),
-    [user, status, login, register, verifyOtp, signInWithGoogle, logout, logoutEverywhere, startSession, claimedOrders]
+    [user, status, login, register, verifyOtp, signInWithGoogle, logout, logoutEverywhere, closeAccount, startSession, finishSignIn, claimedOrders]
   )
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      <TwoFactorPrompt open={Boolean(challenge)} onSubmit={submitTwoFactor} onCancel={cancelTwoFactor} />
+    </AuthContext.Provider>
+  )
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

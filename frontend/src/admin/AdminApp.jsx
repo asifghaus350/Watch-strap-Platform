@@ -5,6 +5,7 @@ import { can } from '../utils/permissions'
 
 import AdminLayout from './AdminLayout'
 import ActivityPage from './pages/ActivityPage'
+import SecurityPage from './pages/SecurityPage'
 import CatalogSettingsPage from './pages/CatalogSettingsPage'
 import { GalleryAdminPage, SubscribersPage, SupportInboxPage, SupportRequestAdminPage } from './pages/CommunityAdminPages'
 import CompatibilityPage from './pages/CompatibilityPage'
@@ -22,6 +23,7 @@ import ProductsPage from './pages/ProductsPage'
 import PromotionsPage from './pages/PromotionsPage'
 import BundlesPage from './pages/BundlesPage'
 import ReportsPage from './pages/ReportsPage'
+import { ReturnDetailPage, ReturnsPage } from './pages/ReturnsPages'
 import ReviewsPage from './pages/ReviewsPage'
 import StoreSettingsPage from './pages/StoreSettingsPage'
 import WatchesPage from './pages/WatchesPage'
@@ -67,6 +69,8 @@ export default function AdminApp() {
         <Route path="reports" element={<Allowed area="admin"><ReportsPage /></Allowed>} />
         <Route path="orders" element={<Allowed area="orders"><OrdersPage /></Allowed>} />
         <Route path="orders/:id" element={<Allowed area="orders"><OrderDetailPage /></Allowed>} />
+        <Route path="returns" element={<Allowed area="orders"><ReturnsPage /></Allowed>} />
+        <Route path="returns/:id" element={<Allowed area="orders"><ReturnDetailPage /></Allowed>} />
         <Route path="customers" element={<Allowed area="customers"><CustomersPage /></Allowed>} />
         <Route path="customers/:id" element={<Allowed area="customers"><CustomerDetailPage /></Allowed>} />
         <Route path="coupons" element={<Allowed area="admin"><CouponsPage /></Allowed>} />
@@ -93,6 +97,8 @@ export default function AdminApp() {
         <Route path="settings" element={<Allowed area="admin"><StoreSettingsPage /></Allowed>} />
         <Route path="homepage" element={<Allowed area="admin"><HomepagePage /></Allowed>} />
         <Route path="activity" element={<Allowed area="admin"><ActivityPage /></Allowed>} />
+        {/* Every staff member: their own two-step sign-in. */}
+        <Route path="security" element={<Allowed area="dashboard"><SecurityPage /></Allowed>} />
         <Route path="*" element={<AdminNotFound />} />
       </Route>
     </Routes>

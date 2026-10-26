@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 
 import { orderApi } from '../../api/endpoints'
 import OrderStatusTimeline from '../../components/account/OrderStatusTimeline'
@@ -18,6 +18,7 @@ import { ConfirmDialog } from '../components/Modal'
 import PageHeader, { Panel } from '../components/PageHeader'
 import { thumbnail } from '../../utils/images'
 import { saveBlob } from '../../utils/download'
+import { RETURN_STATUS } from '../../utils/returns'
 
 /**
  * Each watch unit's serial number (M11 Part 4): needed before the order
@@ -106,6 +107,31 @@ function InvoiceButton({ order }) {
     <Button size="sm" variant="outline" className="mt-3" onClick={download} loading={busy}>
       <Icon name="archive" className="size-4" />
       {order.invoice.number ? `Invoice ${order.invoice.number}` : 'Issue and download invoice'}
+    </Button>
+  )
+}
+
+/** The packing slip: what goes in the box, where it goes, what the courier collects (confirmed orders on). */
+function PackingSlipButton({ order }) {
+  const toast = useToast()
+  const { user } = useAuth()
+  const [busy, setBusy] = useState(false)
+  if (!can(user, 'fulfilment') || !['confirmed', 'processing', 'shipped', 'delivered'].includes(order.orderStatus)) return null
+  const download = async () => {
+    setBusy(true)
+    try {
+      const { blob, filename } = await orderApi.packingSlip(order._id)
+      saveBlob(blob, filename)
+    } catch (error) {
+      toast.show(error.message, { tone: 'error' })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Button size="sm" variant="outline" className="mt-3" onClick={download} loading={busy}>
+      <Icon name="box" className="size-4" />
+      Packing slip
     </Button>
   )
 }
@@ -573,6 +599,7 @@ export default function OrderDetailPage() {
                     <p className="text-muted">{[item.variantName, item.attributes?.material].filter(Boolean).join(' · ')}</p>
                     <p className="text-xs text-muted">SKU {item.sku}</p>
                     {item.serialNumbers?.length ? <p className="text-xs text-muted">Serial {item.serialNumbers.join(', ')}</p> : null}
+                    {item.returnedQuantity ? <p className="text-xs font-medium text-sale">{item.returnedQuantity} returned</p> : null}
                   </div>
                   <div className="shrink-0 text-right text-sm">
                     <p className="font-medium">{formatPrice(item.lineTotal)}</p>
@@ -598,6 +625,7 @@ export default function OrderDetailPage() {
                 <dt>Total</dt>
                 <dd>{formatPrice(order.total)}</dd>
               </div>
+              {order.refundedAmount > 0 ? <Row label="Refunded for returns">−{formatPrice(order.refundedAmount)}</Row> : null}
             </dl>
           </Panel>
 
@@ -661,8 +689,26 @@ export default function OrderDetailPage() {
                 </Row>
               ) : null}
             </dl>
-            <InvoiceButton order={order} />
+            <div className="flex flex-wrap gap-2">
+              <InvoiceButton order={order} />
+              <PackingSlipButton order={order} />
+            </div>
           </Panel>
+
+          {order.returns?.length ? (
+            <Panel title="Return requests">
+              <ul className="space-y-2">
+                {order.returns.map((request) => (
+                  <li key={request._id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <Link to={`/admin/returns/${request._id}`} className="font-medium underline-offset-2 hover:underline">
+                      {request.returnNumber}
+                    </Link>
+                    <Badge tone={RETURN_STATUS[request.status].tone}>{RETURN_STATUS[request.status].staffLabel}</Badge>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          ) : null}
 
           <SerialsPanel key={order.updatedAt} order={order} onSave={saveSerials} />
 

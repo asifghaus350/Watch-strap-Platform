@@ -1,0 +1,81 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { authApi, settingsApi } from '../../../api/endpoints'
+import { ApiError } from '../../../api/client'
+import { useAuth } from '../../../context/AuthContext'
+import { envelope, renderWithProviders } from '../../../test/render'
+import ProfilePage from './ProfilePage'
+
+vi.mock('../../../api/endpoints', () => ({
+  authApi: { profile: vi.fn(), logout: vi.fn(), deleteAccount: vi.fn() },
+  cartApi: { get: vi.fn(), preview: vi.fn(), merge: vi.fn() },
+  settingsApi: { get: vi.fn() },
+}))
+
+// The profile page lives inside the signed-in account area.
+function SignedInProfile() {
+  const { user } = useAuth()
+  return user ? <ProfilePage /> : null
+}
+
+const signIn = (user) => {
+  localStorage.setItem('ws_token', 'jwt')
+  authApi.profile.mockReturnValue(envelope({ user: { _id: 'u1', name: 'Asha Rao', email: 'asha@example.com', role: 'customer', hasPassword: true, ...user } }))
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  settingsApi.get.mockReturnValue(envelope({ storeName: 'Watch Strap Co.', announcement: { isVisible: false, messages: [] }, social: {}, homepageSections: [] }))
+})
+afterEach(() => localStorage.clear())
+
+describe('closing the account (customer item 7)', () => {
+  it('asks for DELETE and the password, then signs out and goes home', async () => {
+    const user = userEvent.setup()
+    signIn()
+    authApi.deleteAccount
+      .mockRejectedValueOnce(new ApiError('The password is not right', 400, { password: 'The password is not right' }))
+      .mockResolvedValueOnce({ success: true, data: { keptOrders: 2 } })
+    renderWithProviders(<SignedInProfile />, { url: '/account/profile' })
+
+    await user.click(await screen.findByRole('button', { name: 'Close my account' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Close your account?' })
+    await user.type(within(dialog).getByLabelText('Your password'), 'wrong-one')
+    await user.click(within(dialog).getByRole('button', { name: 'Close my account' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Type DELETE to confirm')
+    expect(authApi.deleteAccount).not.toHaveBeenCalled()
+
+    await user.type(within(dialog).getByLabelText('Type DELETE to confirm'), 'delete')
+    await user.click(within(dialog).getByRole('button', { name: 'Close my account' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The password is not right')
+
+    await user.clear(within(dialog).getByLabelText('Your password'))
+    await user.type(within(dialog).getByLabelText('Your password'), 'Customer@123')
+    await user.click(within(dialog).getByRole('button', { name: 'Close my account' }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/))
+    expect(authApi.deleteAccount).toHaveBeenLastCalledWith('Customer@123')
+    expect(localStorage.getItem('ws_token')).toBeNull()
+  })
+
+  it('needs no password for a mobile-only account, and is not offered to staff', async () => {
+    const user = userEvent.setup()
+    signIn({ email: undefined, phone: '9876543210', hasPassword: false })
+    authApi.deleteAccount.mockResolvedValue({ success: true, data: { keptOrders: 0 } })
+    const { unmount } = renderWithProviders(<SignedInProfile />, { url: '/account/profile' })
+
+    await user.click(await screen.findByRole('button', { name: 'Close my account' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Close your account?' })
+    expect(within(dialog).queryByLabelText('Your password')).not.toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText('Type DELETE to confirm'), 'DELETE')
+    await user.click(within(dialog).getByRole('button', { name: 'Close my account' }))
+    await waitFor(() => expect(authApi.deleteAccount).toHaveBeenCalledWith(undefined))
+    unmount()
+
+    signIn({ role: 'support' })
+    renderWithProviders(<SignedInProfile />, { url: '/account/profile' })
+    expect(await screen.findByRole('button', { name: 'Sign out of all devices' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Close my account' })).not.toBeInTheDocument()
+  })
+})

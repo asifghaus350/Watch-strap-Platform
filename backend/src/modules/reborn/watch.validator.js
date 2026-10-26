@@ -46,7 +46,10 @@ const watchRules = (partial) => [
   slugField(partial, "Watch address (slug)"),
   requiredString("description", partial, "Description"),
   optionalString("shortDescription", "Short description"),
-  field("images", partial, "Add at least one photo").isArray({ min: 1, max: 12 }).withMessage("Add 1 to 12 photos"),
+  // On update the photos may all live on the dial colours (checked by the service).
+  partial
+    ? body("images").optional().isArray({ max: 12 }).withMessage("Add up to 12 photos")
+    : field("images", partial, "Add at least one photo").isArray({ min: 1, max: 12 }).withMessage("Add 1 to 12 photos"),
   body("images.*")
     .isString()
     .bail()

@@ -27,6 +27,8 @@ const orderItemSchema = new mongoose.Schema(
     lineTotal: { type: Number, required: true, min: 0 },
     // A free gift from a promotion: price 0, not counted as a sale.
     isGift: { type: Boolean, default: false },
+    // Units that came back through a completed return request (partial returns).
+    returnedQuantity: { type: Number, default: 0, min: 0 },
     attributes: {
       material: { type: String, default: null },
       colour: { type: String, default: null },
@@ -142,6 +144,8 @@ const orderSchema = new mongoose.Schema(
     shippingFee: { type: Number, default: 0, min: 0 },
     tax: { type: Number, default: 0, min: 0 }, // prices are GST-inclusive
     total: { type: Number, required: true, min: 0 },
+    // Paid back through completed partial returns (a full return refunds `total` instead).
+    refundedAmount: { type: Number, default: 0, min: 0 },
 
     couponCode: {
       type: String,
@@ -188,6 +192,9 @@ const orderSchema = new mongoose.Schema(
     },
 
     statusHistory: [statusEventSchema],
+
+    // When the store team was emailed about this new order (sent once).
+    staffAlertedAt: { type: Date, default: null },
 
     // Optional delivery instructions from the customer.
     notes: {

@@ -112,6 +112,15 @@ const updateSettingsRules = [
     .trim()
     .custom((value) => value === "" || /^https:\/\/\S+$/i.test(value) || isUploadedImage(value))
     .withMessage("The footer photo must be an uploaded image or an https address"),
+  body("alertEmail")
+    .optional()
+    .isString()
+    .bail()
+    .trim()
+    .custom((value) => value === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
+    .withMessage("Enter a valid email for alerts, or leave it empty")
+    .customSanitizer((value) => value.toLowerCase()),
+  body(["alertNewOrders", "alertLowStock"]).optional().isBoolean().withMessage("Alerts are on or off").toBoolean(),
   body("supportEmail")
     .optional()
     .isString()

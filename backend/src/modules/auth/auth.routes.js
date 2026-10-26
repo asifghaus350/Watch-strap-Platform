@@ -1,4 +1,5 @@
 const express = require("express");
+const { body } = require("express-validator");
 
 const authController = require("./auth.controller");
 const {
@@ -73,6 +74,48 @@ router.put(
   authenticate,
   validate(changePasswordRules),
   authController.changePassword
+);
+
+/* ---------- Two-step sign-in (staff) ---------- */
+const codeRule = body("code").isString().withMessage("Enter the code").bail().trim().isLength({ min: 6, max: 20 }).withMessage("Enter the 6-digit code or a recovery code");
+
+// POST /api/auth/login/2fa — { challenge, code }: the second step of a staff sign-in
+router.post(
+  "/login/2fa",
+  authLimiter,
+  validate([body("challenge").isString().withMessage("Sign in again").bail().isLength({ max: 2000 }), codeRule]),
+  authController.completeTwoFactor
+);
+
+// GET /api/auth/2fa — on or off, recovery codes left (staff)
+router.get("/2fa", authenticate, authController.twoFactorStatus);
+
+// POST /api/auth/2fa/setup — a new key for the authenticator app (not on until confirmed)
+router.post("/2fa/setup", authenticate, authController.twoFactorSetup);
+
+// POST /api/auth/2fa/enable — { code }: the first code turns it on; returns the recovery codes once
+router.post("/2fa/enable", authenticate, authLimiter, validate([codeRule]), authController.twoFactorEnable);
+
+// POST /api/auth/2fa/disable — { password?, code }
+router.post(
+  "/2fa/disable",
+  authenticate,
+  authLimiter,
+  validate([body("password").optional().isString().isLength({ max: 200 }), codeRule]),
+  authController.twoFactorDisable
+);
+
+// POST /api/auth/2fa/recovery-codes — { code }: a new set (the old ones stop working)
+router.post("/2fa/recovery-codes", authenticate, authLimiter, validate([codeRule]), authController.twoFactorRecoveryCodes);
+
+// DELETE /api/auth/account — { password? }: the customer closes their own account (customer item 7).
+// A password account sends its password; one without a password must have signed in recently.
+router.delete(
+  "/account",
+  authenticate,
+  authLimiter,
+  validate([body("password").optional({ values: "falsy" }).isString().isLength({ max: 200 })]),
+  authController.deleteAccount
 );
 
 module.exports = router;

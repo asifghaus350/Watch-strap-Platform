@@ -40,17 +40,19 @@ const watchSeo = (watch) => {
   const prices = watch.variants.map((variant) => variant.price)
   const available = !watch.sold && watch.variants.some((variant) => variant.stock > 0)
   const description = watch.shortDescription || watch.description
+  // The watch's photos, else its dial colours' (an admin may keep them there only).
+  const photos = watch.images?.length ? watch.images : watch.variants.flatMap((variant) => variant.images || [])
   return {
     title: watch.name,
     description,
-    image: watch.images?.[0],
+    image: photos[0],
     type: 'product',
     jsonLd: {
       '@context': 'https://schema.org',
       '@type': 'Product',
       name: watch.name,
       description,
-      image: watch.images?.slice(0, 4),
+      image: photos.slice(0, 4),
       brand: { '@type': 'Brand', name: watch.maker?.name },
       ...(watch.watch.referenceNumber ? { mpn: watch.watch.referenceNumber, model: watch.watch.referenceNumber } : {}),
       ...(watch.variants.length === 1 ? { sku: watch.variants[0].sku } : {}),

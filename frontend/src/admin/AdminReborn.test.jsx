@@ -77,7 +77,7 @@ describe('Watch Reborn admin (M11 Part 1)', () => {
       envelope(
         [
           { _id: 'w1', name: 'Titan Neo Splash Blue', slug: 'neo', condition: 'new', maker: { name: 'Titan' }, fromPrice: 549500, stock: 6, variantCount: 2, isActive: true },
-          { _id: 'w2', name: '1970s HMT Janata', slug: 'janata', condition: 'vintage', grade: 'good', maker: { name: 'HMT' }, fromPrice: 650000, stock: 0, variantCount: 1, isActive: true },
+          { _id: 'w2', name: '1970s HMT Janata', slug: 'janata', condition: 'vintage', grade: 'good', maker: { name: 'HMT' }, fromPrice: 650000, stock: 0, variantCount: 1, sold: true, isActive: true },
         ],
         { page: 1, limit: 20, total: 2, totalPages: 1 }
       )

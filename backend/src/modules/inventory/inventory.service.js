@@ -5,6 +5,7 @@ const Product = require("../../models/Product");
 const InventoryTransaction = require("../../models/InventoryTransaction");
 const AppError = require("../../errors/AppError");
 const { scheduleBackInStock, waitingCounts } = require("../stockAlerts/stockAlerts.service");
+const { alertLowStock } = require("../notifications/staffAlerts.service");
 
 const noRollback = () => {};
 
@@ -58,6 +59,8 @@ const moveStock = async (
 
   // Sold out until now: tell the customers waiting for it.
   if (change > 0 && entry.previousStock <= 0 && entry.newStock > 0) scheduleBackInStock(variantId);
+  // Fell to its low-stock level: tell the store team (once per crossing).
+  if (change < 0) alertLowStock(variantId, entry.previousStock, entry.newStock);
 
   return entry;
 };

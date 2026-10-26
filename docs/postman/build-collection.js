@@ -57,6 +57,7 @@ const VARIABLES = [
   ["providerOrderId", ""],
   ["couponId", ""],
   ["reviewId", ""],
+  ["returnId", ""],
   ["promotionId", ""],
   ["galleryPhotoId", ""],
   ["supportRequestId", ""],
@@ -173,6 +174,14 @@ const collection = {
           save("customerId", "pm.response.json().data.user._id"),
         ],
       }),
+      request("Two-step sign-in: status (staff)", "GET", "/api/auth/2fa", {
+        description: "Staff accounts can turn on a 6-digit code from an authenticator app (POST /api/auth/2fa/setup, then /enable with the first code). With it on, sign-in answers { twoFactorRequired, challenge } and POST /api/auth/login/2fa gives the session.",
+      }),
+      request("Two-step sign-in: expired challenge", "POST", "/api/auth/login/2fa", {
+        auth: "none",
+        body: { challenge: "not-a-challenge", code: "123456" },
+        statusTest: statusIs(401),
+      }),
       request("Register customer", "POST", "/api/auth/register", {
         auth: "none",
         body: {
@@ -249,6 +258,13 @@ const collection = {
         statusTest: statusIs(401, 503),
         description:
           "credential is the ID token from Google's button. The account is found by Google id, then linked by email, or created. 503 when Google sign-in is not set up.",
+      }),
+      request("Close account: wrong password", "DELETE", "/api/auth/account", {
+        auth: "customer",
+        body: { password: "not-my-password" },
+        statusTest: statusIs(400),
+        description:
+          "Customer item 7: with the right password (or, for an account without one, a sign-in from the last 15 minutes) the account is closed: personal details deleted, orders and invoices kept, every session ended. 409 while an order is on its way or a return is open; 403 for staff.",
       }),
       request("Logout", "POST", "/api/auth/logout", {
         auth: "customer",
@@ -631,6 +647,10 @@ const collection = {
           statusTest: 'pm.test("same order, not a new one", () => pm.response.to.have.status(200));',
           description: "Same Idempotency-Key → returns the first order with 200 instead of placing another.",
         }),
+        request("Packing slip before confirmation", "GET", "/api/orders/{{orderId}}/packing-slip", {
+          statusTest: statusIs(400),
+          description: "Staff who pack orders (fulfilment area): a PDF with what goes in the box, the address and what the courier collects. A pending order has nothing to pack yet; once confirmed this answers application/pdf.",
+        }),
         request("Invoice before confirmation", "GET", "/api/orders/{{orderId}}/invoice", {
           auth: "customer",
           statusTest: statusIs(400),
@@ -939,9 +959,37 @@ const collection = {
           tests: [save("reviewId", "pm.response.json().data._id")],
           description: "Only the buyer of a delivered order can review, once per item. It waits for moderation.",
         }),
+        request("Customer asks for a return", "POST", "/api/orders/{{mockOrderId}}/returns", {
+          auth: "customer",
+          body: { items: [{ index: 0, quantity: 1 }], reason: "does_not_fit", details: "Too short for my wrist" },
+          tests: [save("returnId", "pm.response.json().data._id")],
+          description:
+            "Customer item 6: items of a delivered order still inside their return window (order.returnable lists them, with index and left). One open request per order; PATCH /api/orders/:id/returns/:returnId/cancel withdraws it before the team answers.",
+        }),
+        request("Return requests", "GET", "/api/returns", {
+          query: [["status", "requested"]],
+          description: "Staff (orders area). meta.statusCounts gives the count per status.",
+        }),
+        request("Return request detail", "GET", "/api/returns/{{returnId}}", {
+          description: "With the order and completion: { wholeOrder, refund (suggested, paise), maxRefund, byRazorpay }.",
+        }),
+        request("Approve the return", "PATCH", "/api/returns/{{returnId}}/approve", {
+          body: { message: "Our courier picks it up on Monday. Pack it with the box." },
+          description: "The message is emailed to the customer. PATCH /api/returns/:id/reject needs a message too.",
+        }),
+        request("Reject without a reason", "PATCH", "/api/returns/{{returnId}}/reject", {
+          body: {},
+          statusTest: statusIs(400),
+        }),
         request("Mark returned", "PATCH", "/api/orders/{{mockOrderId}}/status", {
           body: { status: "returned", note: "Strap too short" },
-          description: "Stock goes back and the payment is marked refunded.",
+          description: "Stock goes back and the payment is marked refunded. An open return request of the order is closed as completed.",
+        }),
+        request("Complete a closed return", "PATCH", "/api/returns/{{returnId}}/complete", {
+          body: { note: "Refunded by UPI" },
+          statusTest: statusIs(400),
+          description:
+            "Operations (fulfilment area), once the parcel is back: { refundAmount? (paise), note? }. Every unit back → the order is returned with its full refund; some → those units go back into stock and refundAmount is refunded (Razorpay or by hand) and kept on order.refundedAmount. This request was already closed by Mark returned.",
         }),
       ],
       "Lifecycle: pending → confirmed → processing → shipped → delivered → returned, with cancelled possible until shipped."
@@ -1033,6 +1081,11 @@ const collection = {
         body: { variantId: "{{variantId}}", change: -1, reason: "Damaged in storage" },
       }),
       request("Stock history", "GET", "/api/inventory/{{variantId}}/history"),
+      request("Bulk update from a CSV: preview", "POST", "/api/inventory/bulk-update/preview", {
+        body: { csv: "SKU,Low-stock alert at,Active\nPWL-41-BLACK,5,yes\n" },
+        description:
+          "The inventory CSV export is the template: edit Stock, Low-stock alert at, Price (INR), Was price (INR) or Active and send its text. The preview saves nothing; POST /api/inventory/bulk-update applies a file with no problems.",
+      }),
     ]),
 
     folder("Coupons (admin)", [

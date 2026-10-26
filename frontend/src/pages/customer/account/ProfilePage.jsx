@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 
 import { authApi } from '../../../api/endpoints'
 import FormField from '../../../components/common/FormField'
-import { ConfirmDialog } from '../../../components/common/Modal'
+import { ConfirmDialog, Modal } from '../../../components/common/Modal'
 import Avatar from '../../../components/account/Avatar'
 import Icon from '../../../components/common/Icon'
 import { Button } from '../../../components/common/ui'
@@ -13,6 +13,7 @@ import { useToast } from '../../../context/ToastContext'
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle'
 import { useSettings } from '../../../hooks/useSettings'
 import { formatPhone } from '../../../utils/format'
+import { isStaff } from '../../../utils/permissions'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
@@ -380,6 +381,78 @@ function SessionsSection() {
   )
 }
 
+/**
+ * Close the account (customer item 7). Personal details go; order records
+ * and invoices stay, as tax law asks. A password account confirms with its
+ * password; one without (mobile or Google sign-in) needs a recent sign-in.
+ */
+function CloseAccountSection({ hasPassword }) {
+  const { closeAccount } = useAuth()
+  const toast = useToast()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const [password, setPassword] = useState('')
+  const [typed, setTyped] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const close = () => {
+    if (busy) return
+    setOpen(false)
+    setPassword('')
+    setTyped('')
+    setError('')
+  }
+
+  const confirm = async (event) => {
+    event.preventDefault()
+    if (typed.trim().toUpperCase() !== 'DELETE') return setError('Type DELETE to confirm')
+    if (hasPassword && !password) return setError('Enter your password')
+    setBusy(true)
+    setError('')
+    try {
+      await closeAccount(hasPassword ? password : undefined)
+      toast.show('Your account is closed. Thank you for shopping with us.')
+      navigate('/', { replace: true })
+    } catch (err) {
+      setError(err.fieldErrors?.password || err.message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Section title="Close your account" description="Deletes your name, email, mobile number, addresses, wishlist and saved watches. Your orders and their invoices are kept, as tax law asks.">
+      <Button type="button" variant="outline" className="border-sale/40 text-sale hover:border-sale" onClick={() => setOpen(true)}>
+        Close my account
+      </Button>
+      <Modal open={open} title="Close your account?" onClose={close}>
+        <form onSubmit={confirm} noValidate className="space-y-4">
+          <ul className="list-disc space-y-1 pl-5 text-sm text-ink-soft">
+            <li>You are signed out on every device and cannot sign in to this account again.</li>
+            <li>Your reviews stay on the store as a verified buyer, without your name.</li>
+            <li>An order still on its way or an open return must finish first.</li>
+          </ul>
+          {hasPassword ? (
+            <FormField id="close-password" label="Your password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+          ) : (
+            <p className="text-sm text-muted">For your safety, this works within 15 minutes of signing in. If it asks, sign out and sign in again first.</p>
+          )}
+          <FormField id="close-confirm" label="Type DELETE to confirm" autoComplete="off" value={typed} onChange={(event) => setTyped(event.target.value)} />
+          <FormError message={error} />
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" onClick={close} disabled={busy}>
+              Keep my account
+            </Button>
+            <Button type="submit" variant="accent" loading={busy}>
+              Close my account
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </Section>
+  )
+}
+
 export default function ProfilePage() {
   useDocumentTitle('Profile')
   const { user, setUser, startSession } = useAuth()
@@ -406,6 +479,8 @@ export default function ProfilePage() {
       />
       <WhatsAppSection user={user} onSaved={saved} />
       <SessionsSection />
+      {/* Staff accounts are closed by the owner, not from here. */}
+      {isStaff(user) ? null : <CloseAccountSection hasPassword={hasPassword} />}
     </div>
   )
 }

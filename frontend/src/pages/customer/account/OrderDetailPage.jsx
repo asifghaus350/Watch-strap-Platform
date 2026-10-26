@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 
 import OrderStatusTimeline from '../../../components/account/OrderStatusTimeline'
 import ParcelInfo from '../../../components/account/ParcelInfo'
+import { ReturnRequestCard, ReturnRequestForm } from '../../../components/account/ReturnRequests'
 import WhatsAppUpdates from '../../../components/account/WhatsAppUpdates'
 import Icon from '../../../components/common/Icon'
 import { Badge, Button, ErrorState, Skeleton } from '../../../components/common/ui'
@@ -48,36 +50,65 @@ function InvoiceLink({ order, guest }) {
   )
 }
 
-/** Return windows by kind once delivered (M11 Part 4), and the way to ask for one. */
-function ReturnsPanel({ order }) {
+/**
+ * Return windows by kind once delivered (M11 Part 4), the return requests
+ * of this order and the way to ask for one (customer item 6).
+ */
+function ReturnsPanel({ order, guest }) {
   const settings = useSettings()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [asking, setAsking] = useState(false)
   const windows = returnWindows(order, settings)
-  if (!windows.length) return null
-  const anyOpen = windows.some((window) => window.open)
-  const subject = encodeURIComponent(`Return: order ${order.orderNumber}`)
+  const requests = order.returns ?? []
+  if (!windows.length && !requests.length) return null
   const when = (date) => date.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['order', order._id] })
 
   return (
     <section className="rounded-card border border-line bg-surface p-5 sm:p-6" aria-labelledby="returns-heading">
       <h3 id="returns-heading" className="font-sans text-base font-semibold">
         Returns
       </h3>
-      <ul className="mt-3 space-y-2 text-sm">
-        {windows.map((window) => (
-          <li key={window.key} className="flex flex-wrap justify-between gap-x-4 gap-y-1">
-            <span>
-              <span className="font-medium">{window.label}</span>
-              <span className="text-ink-soft"> · {window.until ? `${window.length}, ${window.terms}` : 'not returnable'}</span>
-            </span>
-            {window.until ? <span className={window.open ? 'text-forest' : 'text-muted'}>{window.open ? `Until ${when(window.until)}` : `Closed ${when(window.until)}`}</span> : null}
-          </li>
-        ))}
-      </ul>
-      {anyOpen ? (
-        <Button to={`/contact?topic=return&order=${order._id}&subject=${subject}`} size="sm" variant="outline" className="mt-4">
+      {windows.length ? (
+        <ul className="mt-3 space-y-2 text-sm">
+          {windows.map((window) => (
+            <li key={window.key} className="flex flex-wrap justify-between gap-x-4 gap-y-1">
+              <span>
+                <span className="font-medium">{window.label}</span>
+                <span className="text-ink-soft"> · {window.until ? `${window.length}, ${window.terms}` : 'not returnable'}</span>
+              </span>
+              {window.until ? <span className={window.open ? 'text-forest' : 'text-muted'}>{window.open ? `Until ${when(window.until)}` : `Closed ${when(window.until)}`}</span> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {requests.length ? (
+        <ul className="mt-4 space-y-3">
+          {requests.map((request) => (
+            <ReturnRequestCard key={request._id} request={request} orderId={order._id} onChanged={refresh} />
+          ))}
+        </ul>
+      ) : null}
+      {order.actions.canRequestReturn ? (
+        <Button size="sm" variant="outline" className="mt-4" onClick={() => setAsking(true)}>
           Request a return
         </Button>
       ) : null}
+      <Modal open={asking} size="lg" title={`Return items from order ${order.orderNumber}`} onClose={() => setAsking(false)}>
+        {asking ? (
+          <ReturnRequestForm
+            order={order}
+            guest={guest}
+            onCancel={() => setAsking(false)}
+            onSent={(_request, message) => {
+              toast.show(message)
+              setAsking(false)
+              refresh()
+            }}
+          />
+        ) : null}
+      </Modal>
     </section>
   )
 }
@@ -220,6 +251,12 @@ function Totals({ order }) {
         <dt>Total</dt>
         <dd>{formatPrice(order.total)}</dd>
       </div>
+      {order.refundedAmount > 0 ? (
+        <div className="flex justify-between text-forest">
+          <dt>Refunded for returns</dt>
+          <dd>−{formatPrice(order.refundedAmount)}</dd>
+        </div>
+      ) : null}
     </dl>
   )
 }
@@ -304,7 +341,7 @@ export default function OrderDetailPage({ guest = false }) {
                     <p className="font-medium">{item.productName}</p>
                   )}
                   <p className="text-muted">
-                    {[item.variantName, `Qty ${item.quantity}`].filter(Boolean).join(' · ')}
+                    {[item.variantName, `Qty ${item.quantity}`, item.returnedQuantity ? `${item.returnedQuantity} returned` : null].filter(Boolean).join(' · ')}
                   </p>
                   <p className="text-xs text-muted">SKU {item.sku}</p>
                   {item.serialNumbers?.length ? <p className="text-xs text-muted">Serial {item.serialNumbers.join(', ')}</p> : null}
@@ -356,7 +393,7 @@ export default function OrderDetailPage({ guest = false }) {
         </section>
       </div>
 
-      <ReturnsPanel order={order} />
+      <ReturnsPanel order={order} guest={guest} />
 
       <WhatsAppUpdates order={order} />
 

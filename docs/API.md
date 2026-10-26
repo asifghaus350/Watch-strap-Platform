@@ -237,6 +237,23 @@ Signs in with email and password and records `lastLoginAt`.
 | `Invalid email or password` (same message for an unknown email) | 401 |
 | `Your account is inactive` | 401 |
 
+**Two-step sign-in:** a staff account with two-step sign-in on gets no session here. The answer is `200 Enter the 6-digit code from your authenticator app` with `data: { twoFactorRequired: true, challenge }`. The same happens after `POST /auth/reset-password`, `POST /auth/google` and `POST /auth/otp/verify`, so no way in skips the code.
+
+### Two-step sign-in (staff)
+
+A time-based code (RFC 6238: HMAC-SHA1, 30 s, 6 digits) from an authenticator app. The secret is stored encrypted (AES-256-GCM, key derived from `JWT_SECRET`), each code is accepted once, and the 10 recovery codes are stored as hashes, each usable once.
+
+| Route | Access | Body | Answer |
+|---|---|---|---|
+| `POST /auth/login/2fa` | Public, auth rate limit | `{ challenge, code }`: the challenge from the sign-in (5 minutes) and a 6-digit code or a recovery code | `{ user, token }`. `401 That code is not right`, `401 This sign-in has expired. Please sign in again.` The challenge is signed with its own key, so it never works as a session token |
+| `GET /auth/2fa` | Staff | | `{ enabled, enabledAt, recoveryCodesLeft }` |
+| `POST /auth/2fa/setup` | Staff | | `{ secret (grouped by 4), otpauthUrl }`. Not active until confirmed. `409` when already on; `403 Two-step sign-in is for staff accounts` |
+| `POST /auth/2fa/enable` | Staff, auth rate limit | `{ code }` | `{ enabled: true, recoveryCodes: [10 × "xxxxx-xxxxx"] }`, shown this once. `400 That code is not right…`, `400 Start the set-up first` |
+| `POST /auth/2fa/disable` | Staff, auth rate limit | `{ password?, code }` (password when the account has one; a code or a recovery code) | `{ enabled: false }`. `400 The password is not right`, `400 That code is not right` |
+| `POST /auth/2fa/recovery-codes` | Staff, auth rate limit | `{ code }` | `{ recoveryCodes }`: a new set; the old ones stop working |
+
+The profile (`GET /auth/profile`) shows only `twoFactor: { enabled }`. Turning it on or off and new recovery codes are written to the activity log.
+
 ### Emailed links: password reset and email verification
 
 Links are `APP_URL` (or the first `CLIENT_URL`) + `/reset-password?token=...` or `/verify-email?token=...`. A token is 64 hex characters; only its SHA-256 hash is stored (`AuthToken`), and it works **once**. A new link of the same kind makes the older ones stop working. One link of a kind per account per minute, five an hour.
@@ -334,6 +351,24 @@ Returns `Logout successful`. Every token carries its own id (`jti`); signing out
 **Access:** Signed in.
 
 Ends **every** session of the account, this one included, by raising `tokenVersion` (the same mechanism as a password change). Returns `Signed out on every device`. An admin doing this is written to the activity log.
+
+### DELETE /auth/account
+
+**Access:** Signed in (customers; staff get `403 Staff accounts are closed by the store owner from the customers list`). Auth rate limit.
+
+Closes the account (customer item 7). Body `{ password }` for an account with a password; an account without one (mobile or Google sign-in) needs a token issued in the last 15 minutes instead (`403 For your safety, sign in again (in the last 15 minutes) before closing your account`).
+
+- The account stays as an empty shell (`name: "Former customer"`, `deletedAt`, inactive, no email, phone, password, Google link or photo), so its orders and GST invoices still add up. Every session ends (`tokenVersion` goes up).
+- Deleted: addresses, cart, wishlist, saved watches, stock alerts, the newsletter subscription, gallery photos, sign-in links and codes, checkout holds. Support requests stay without the name and contact. Reviews stay, shown as "Verified buyer". WhatsApp order updates stop.
+- An email to the old address confirms it. The email (and mobile) can be used for a new account.
+
+Answer: `200 Your account is closed` with `{ keptOrders }`.
+
+| Error | Status |
+|---|---|
+| `The password is not right` | 400 |
+| `Order <number> is still on its way. You can close your account once it is delivered or cancelled.` | 409 |
+| `Return <number> is still open. You can close your account once it is finished.` | 409 |
 
 ### GET /auth/google/config
 
@@ -1919,6 +1954,24 @@ Side effects are described under [Order and payment states](#order-and-payment-s
 | Not found | 404 |
 | `This order was just updated by someone else. Refresh and try again.` | 409 |
 
+### Return requests (customer item 6)
+
+A customer asks to send back items of a **delivered** order that are still inside their return window (straps and new watches in days, vintage pieces in hours, from Store settings, counted from delivery). The team approves or rejects; once the parcel is back, operations complete it, which puts the stock back and refunds the money.
+
+`GET /orders/:id` carries `returns` (this order's requests), `returnable` (customer only: `[{ index, productName, variantName, sku, kind, condition, policy, left, until, open }]`, the lines that can still be asked back) and `actions.canRequestReturn` (one open request per order).
+
+| Route | Access | Body | Answer |
+|---|---|---|---|
+| `POST /orders/:id/returns` | Owner or guest order link, form rate limit | `{ items: [{ index, quantity }], reason, details? (up to 1,000), images? (up to 3, uploaded through /uploads/reviews) }`. `reason`: `damaged`, `wrong_item`, `not_as_described`, `does_not_fit`, `changed_mind`, `other`; a vintage piece only the first three | `201` the request (`returnNumber` `RR-YYMMDD-NNNN`, `status: "requested"`). The customer gets an email; the team gets one too (with the new-order alerts). `400 A return can be asked for once the order is delivered`, `400 The return window for <item> has closed`, `400 <item>: you can return up to <n>`, `409 This order already has a return request (RR-...)` |
+| `PATCH /orders/:id/returns/:returnId/cancel` | Owner or guest order link | | The request, `cancelled`. Only while `requested` (`400` after the team answered) |
+| `GET /returns` | Staff: orders area | `?status=&search=&page=&limit=` | Newest first; `meta.statusCounts`. `search` matches an `RR-`/`WS-` number from its start, or a customer's name or email |
+| `GET /returns/:id` | Staff: orders area | | The request with `customer`, `order` (status, payment, total, `refundedAmount`, items with `returnedQuantity`) and `completion: { wholeOrder, refund, maxRefund, byRazorpay }` (`refund` is the suggested amount in paise) |
+| `PATCH /returns/:id/approve` | Staff: orders area | `{ message? }`: how to send it back | The request, `approved`; the message is emailed to the customer |
+| `PATCH /returns/:id/reject` | Staff: orders area | `{ message }` (5 to 1,000 characters, required) | `rejected` (from `requested` or `approved`); emailed |
+| `PATCH /returns/:id/complete` | Staff: fulfilment area (admin, operations) | `{ refundAmount? (paise), note? }` | `completed`. **Every unit of the order back** (and no earlier partial refund): the order moves to `returned` through the normal step (all stock back, full refund, the customer's "returned" update). **Only some units:** those units go back into stock (ledger type `return`), `soldCount` drops, `items[i].returnedQuantity` grows, `refundAmount` (default: the units' share of what was paid for the goods, rounded to rupees; up to what is left of the total) is added to `order.refundedAmount` and refunded through Razorpay when the order was paid with Razorpay (`refundId` kept on the request), otherwise the team pays it back by hand (UPI or bank) and the customer is told so |
+
+Staff actions are written to the activity log. Marking an order `returned` on its own page closes its open request as completed. Reports, the dashboard and customers' total spent count an order's total less `refundedAmount`; marking an order returned after a partial return restocks and refunds only what is still out.
+
 ### WhatsApp order updates
 
 `POST /orders` takes `whatsappUpdates` (boolean, optional). When it is `true`, the order's `whatsapp.phone` is the delivery address's mobile number and the customer gets a WhatsApp message (an approved template) when the order is:
@@ -2165,6 +2218,16 @@ Returns the variant's ledger, newest first, with `performedBy` (`name email`) an
 | limit | query | int | Default 20, max 50 |
 
 Errors: `400 Invalid variantId`, `404 Variant not found`.
+
+### POST /inventory/bulk-update/preview and POST /inventory/bulk-update
+
+**Access:** Staff with the inventory area (admin, operations).
+
+`{ csv }`: the text of a CSV file, up to 2,000 rows. The inventory CSV (`GET /admin/exports/inventory`) is the template: its `SKU` column finds the variant, and these columns are read when present: `Stock` (whole number; a vintage watch 0 or 1), `Low-stock alert at`, `Price (INR)`, `Was price (INR)` (0 clears it) and `Active` (yes/no). Short headers work too (`sku`, `stock`, `price`, `mrp`, `active`). An empty cell leaves the value as it is; other columns are ignored.
+
+**Preview** saves nothing and answers `{ summary: { rows, changed, unchanged, problems }, rows: [{ line, sku, product, error, changes: [{ field, label, from, to }] }] }`. Problems: no SKU, an unknown SKU, a SKU twice, a value that is not a number or yes/no, a was price not above the price, more than one vintage piece.
+
+**Apply** checks the file again and changes nothing while any row has a problem (`400 Fix the N row(s) with problems first; nothing was changed`). Otherwise it saves price, was price and alert level through the variant service (the product's prices follow), moves stock through the ledger (reason `CSV bulk update`) and sets Active; the answer adds `updated`. One activity-log entry: `Updated N variant(s) from a CSV file`.
 
 ---
 
@@ -2601,6 +2664,7 @@ The store's own settings live in one document. Anything an admin has not saved y
 |---|---|
 | `storeName`, `tagline` | Shown in the header, footer and page titles |
 | `supportEmail`, `supportPhone`, `supportHours` | Footer contact details |
+| `alertEmail`, `alertNewOrders`, `alertLowStock` | Team alerts: an email for every new order (COD when placed, online once paid; once per order, `Order.staffAlertedAt`) and one when a variant falls to its low-stock level (and again if it sells out; vintage pieces are left out). They go to `alertEmail`, else `supportEmail`; each switch defaults to on. `alertEmail` is sent to the owner only (an admin's token), never to shoppers |
 | `announcement` | `{ isVisible, messages }`: up to 3 messages for the bar above the header. The storefront replaces `{freeShipping}` in a message with the free-shipping amount |
 | `freeShippingThreshold`, `shippingFee` | Paise. Orders whose subtotal **after discounts** reaches the threshold ship free; others pay the flat fee. Used by the cart, the checkout quote and order creation |
 | `newArrivalDays` | A product counts as a new arrival for this many days after it is created (or while `isNewArrival` is set) |
@@ -2693,6 +2757,7 @@ Cart lines carry `kind` (`strap` or `watch`); a watch's `color` is its dial (`{ 
 | Cash on delivery limit | `POST /orders` and `/orders/guest` with `paymentMethod: "cod"` and a total above settings `codLimit` (₹15,000) answer `400 Cash on delivery is available on orders up to ₹15,000. Please pay online.`; `codLimit: 0` turns COD off (`400 Cash on delivery is not available right now…`) |
 | Vintage hold | `POST /orders/hold` (public, optional token, rate limited: 30 per 15 minutes) `{ items?: [{ variantId }], holdKey? }`: a signed-in shopper's cart pieces (items sent are kept only when in the cart), or a guest's items with its browser `holdKey` (8 to 64 letters, digits, -). At most 3 pieces per shopper; pieces not sent again are let go; a hold is renewed only up to twice `vintageHoldMinutes` from when it started. Vintage pieces are held for `vintageHoldMinutes` (15) → `{ minutes, holds: [{ variantId, productName, expiresAt }], reserved: [{ variantId, productName, until }] }`. `DELETE /orders/hold` `{ holdKey? }` releases. An order with a piece someone else holds answers `409 <name> is reserved: another shopper is checking out with it…`; the order ends its holds. Guest orders send `holdKey`. Listings and the watch page show `reserved: true` (badge `reserved`) |
 | Serial numbers | `PATCH /orders/:id/serials` (staff: fulfilment) `{ items: [{ index, serialNumbers: [..] }] }`: one per unit, 3 to 40 of A-Z 0-9 - /, upper-cased, unique in the order; not once delivered, cancelled, returned or invoiced. Marking a watch order `shipped` or booking its courier without them: `400 Add the serial number of each watch before shipping: <names>`. Order detail has `missingSerials` |
+| Packing slip | `GET /orders/:id/packing-slip` (staff: fulfilment): `application/pdf`, file `packing-slip-<order number>.pdf`. What goes in the box (a tick box, SKU and quantity per line, each watch's serial numbers, free gifts), the delivery address and phone, the customer's note, the courier and AWB when known, and "Collect Rs. <total>" for an unpaid cash-on-delivery order (else "Paid online"). No prices per line. Confirmed, processing, shipped or delivered orders only (`400 The order is not confirmed yet: there is nothing to pack`) |
 | GST invoice | `GET /orders/:id/invoice` (owner, guest link or staff): `application/pdf`, file `WSC-26-27-00001.pdf`. Issued on the first request once the order is confirmed or paid (`400 The invoice is ready once your order is confirmed`; cancelled: `400`) and, for a watch order, once every serial number is in (`400 The invoice is ready once the order is packed with its watch serial numbers`), numbered `WSC/<financial year>/<5 digits>` and never changed after. Lines: each item's GST worked back from the GST-inclusive amount after its share of the order discounts (each offer and the coupon shared only over the lines it was for) (HSN and rate per kind from settings), gifts at ₹0, delivery (SAC 996812, 18%); CGST + SGST when the delivery state equals settings `sellerState`, else IGST. Order detail has `invoice { number, issuedAt, ready }` |
 | Offers for straps, watches or both | Promotions and coupons have `appliesTo` (`straps` default, `watches`, `both`); offers saved before have none and count as straps. Promotion lines outside it never count; a coupon's discount and minimum use only the lines it is for (`400 This coupon is for straps only` / `…watches only` when there are none) |
 | Returns | Settings `returnDaysStrap` (7), `returnDaysWatch` (7), `returnHoursVintage` (48), counted from delivery; the order page shows them and links "Request a return" to the contact form (`/contact?topic=return&order=<id>&subject=…`) |

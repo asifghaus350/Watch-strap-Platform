@@ -6,15 +6,18 @@ const shiprocket = require("../shipping/shiprocket");
 const { onlineMode } = require("../payments/razorpay");
 const { updateSettingsRules } = require("./settings.validator");
 const validate = require("../../middleware/validate");
-const { adminOnly } = require("../../middleware/auth");
+const { adminOnly, optionalAuth } = require("../../middleware/auth");
 const { sendSuccess } = require("../../utils/response");
 
 const router = express.Router();
 
 // GET /api/settings — public: store name, contact, announcement bar,
 // shipping rules and homepage sections, plus `features` the server has set up
-router.get("/", async (req, res) => {
-  const data = await settingsService.getSettings();
+router.get("/", optionalAuth, async (req, res) => {
+  const all = await settingsService.getSettings();
+  // Where team alerts go is for the owner only (Store settings), not for shoppers.
+  const { alertEmail, ...data } = all;
+  if (req.user?.role === "admin") data.alertEmail = alertEmail;
   sendSuccess(res, { message: "Store settings retrieved", data: { ...data, features: { whatsappUpdates: canSendWhatsApp(), courierBooking: shiprocket.isConfigured(), onlinePayment: onlineMode() } } });
 });
 

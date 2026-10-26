@@ -15,7 +15,7 @@ vi.mock('../../api/endpoints', () => ({
   authApi: { profile: vi.fn(), logout: vi.fn() },
   cartApi: { get: vi.fn(), preview: vi.fn(), merge: vi.fn() },
   addressApi: { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), setDefault: vi.fn() },
-  orderApi: { quote: vi.fn(), place: vi.fn(), get: vi.fn(), list: vi.fn(), cancel: vi.fn(), hold: vi.fn(), releaseHold: vi.fn(), invoice: vi.fn(), setSerials: vi.fn() },
+  orderApi: { quote: vi.fn(), place: vi.fn(), get: vi.fn(), list: vi.fn(), cancel: vi.fn(), hold: vi.fn(), releaseHold: vi.fn(), invoice: vi.fn(), setSerials: vi.fn(), requestReturn: vi.fn(), cancelReturn: vi.fn() },
   settingsApi: { get: vi.fn() },
   reviewApi: { mine: vi.fn() },
 }))
@@ -125,7 +125,13 @@ const deliveredOrder = (overrides = {}) => ({
   shippingFee: 0,
   total: 1399400,
   shippingAddress: { fullName: 'Asha Rao', phone: '9876543210', addressLine1: '12 MG Road', city: 'Bengaluru', state: 'Karnataka', postalCode: '560001' },
-  actions: { canPay: false, canCancel: false },
+  actions: { canPay: false, canCancel: false, canRequestReturn: true },
+  // What the API says can still go back (customer item 6).
+  returnable: [
+    { index: 0, productName: 'Titan Edge', variantName: 'Black dial', sku: 'TE-1', kind: 'watch', condition: 'new', policy: 'watch', left: 1, until: '2026-10-20T10:00:00Z', open: true },
+    { index: 1, productName: 'Classic Tan', sku: 'CT', kind: 'strap', policy: 'strap', left: 1, until: '2026-10-20T10:00:00Z', open: true },
+  ],
+  returns: [],
   invoice: { number: 'WSC/26-27/00001', issuedAt: '2026-10-09T10:00:00Z', ready: true },
   missingSerials: 0,
   orderUpdates: [],
@@ -152,11 +158,57 @@ describe('order page: invoice and returns (M11 Part 4)', () => {
     const returns = screen.getByRole('region', { name: 'Returns' })
     expect(returns).toHaveTextContent('New watches · 7 days, unused, with tags, box and warranty card')
     expect(returns).toHaveTextContent('Straps · 7 days, unused, in their original packing')
-    expect(within(returns).getByRole('link', { name: 'Request a return' })).toHaveAttribute('href', '/contact?topic=return&order=o1&subject=Return%3A%20order%20WS-261010-0001')
+    expect(within(returns).getByRole('button', { name: 'Request a return' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Download GST invoice \(WSC\/26-27\/00001\)/ }))
     await waitFor(() => expect(orderApi.invoice).toHaveBeenCalledWith('o1', { guestLink: false }))
     expect(URL.createObjectURL).toHaveBeenCalled()
+  })
+
+  it('asks to return chosen items with a reason, from the order page', async () => {
+    const user = userEvent.setup()
+    orderApi.get.mockReturnValue(envelope(deliveredOrder()))
+    orderApi.requestReturn.mockResolvedValue({ success: true, data: { _id: 'r1', returnNumber: 'RR-261012-0001', status: 'requested' }, message: 'Return request RR-261012-0001 sent' })
+    renderWithProviders(
+      <Routes>
+        <Route path="/account/orders/:id" element={<OrderDetailPage />} />
+      </Routes>,
+      { url: '/account/orders/o1' }
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Request a return' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Return items from order WS-261010-0001' })
+    await user.click(within(dialog).getByRole('button', { name: 'Send return request' }))
+    expect(within(dialog).getByText('Choose at least one item')).toBeInTheDocument()
+
+    await user.click(within(dialog).getByLabelText(/Classic Tan/))
+    await user.selectOptions(within(dialog).getByLabelText('Why are you returning it?'), 'does_not_fit')
+    await user.type(within(dialog).getByLabelText(/Tell us more/), 'Too short for my wrist')
+    await user.click(within(dialog).getByRole('button', { name: 'Send return request' }))
+    await waitFor(() =>
+      expect(orderApi.requestReturn).toHaveBeenCalledWith('o1', { items: [{ index: 1, quantity: 1 }], reason: 'does_not_fit', details: 'Too short for my wrist', images: undefined })
+    )
+    expect(await screen.findByText('Return request RR-261012-0001 sent')).toBeInTheDocument()
+  })
+
+  it('shows a request and lets the customer withdraw it while undecided', async () => {
+    const user = userEvent.setup()
+    const request = { _id: 'r1', returnNumber: 'RR-261012-0001', status: 'requested', reason: 'changed_mind', createdAt: '2026-10-12T10:00:00Z', items: [{ index: 1, productName: 'Classic Tan', quantity: 1 }], staffMessage: '' }
+    orderApi.get.mockReturnValue(envelope(deliveredOrder({ returns: [request], returnable: [], actions: { canPay: false, canCancel: false, canRequestReturn: false } })))
+    orderApi.cancelReturn.mockResolvedValue({ success: true, data: { ...request, status: 'cancelled' }, message: 'Return request RR-261012-0001 withdrawn' })
+    renderWithProviders(
+      <Routes>
+        <Route path="/account/orders/:id" element={<OrderDetailPage />} />
+      </Routes>,
+      { url: '/account/orders/o1' }
+    )
+
+    const returns = await screen.findByRole('region', { name: 'Returns' })
+    expect(returns).toHaveTextContent('Return RR-261012-0001')
+    expect(returns).toHaveTextContent('Waiting for our team')
+    expect(within(returns).queryByRole('button', { name: 'Request a return' })).not.toBeInTheDocument()
+    await user.click(within(returns).getByRole('button', { name: 'Withdraw request' }))
+    await waitFor(() => expect(orderApi.cancelReturn).toHaveBeenCalledWith('o1', 'r1'))
   })
 
   it('says when the invoice will be ready', async () => {

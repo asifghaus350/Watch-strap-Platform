@@ -4,7 +4,8 @@ const ProductVariant = require("../../models/ProductVariant");
 const Review = require("../../models/Review");
 const GalleryPhoto = require("../../models/GalleryPhoto");
 const supportService = require("../support/support.service");
-const { COUNTED_ORDERS, averageOrder } = require("./salesFilter");
+const returnService = require("../returns/return.service");
+const { COUNTED_ORDERS, NET_TOTAL, keptUnits, averageOrder } = require("./salesFilter");
 const { TIME_ZONE, istDateString, istDayStart, addDays, daysBetween } = require("../../utils/indiaTime");
 
 // A vintage watch (one piece, alert at 0) that sold is not "low" (M11).
@@ -18,7 +19,7 @@ const LOW_STOCK = {
 const salesBetween = async (from, to) => {
   const [row] = await Order.aggregate([
     { $match: { ...COUNTED_ORDERS, createdAt: { $gte: from, $lt: to } } },
-    { $group: { _id: null, orders: { $sum: 1 }, revenue: { $sum: "$total" } } },
+    { $group: { _id: null, orders: { $sum: 1 }, revenue: { $sum: NET_TOTAL } } },
   ]);
   return { orders: row?.orders ?? 0, revenue: row?.revenue ?? 0 };
 };
@@ -33,7 +34,7 @@ const revenueByDay = async (firstDay, lastDay) => {
       $group: {
         _id: { $dateToString: { date: "$createdAt", format: "%Y-%m-%d", timezone: TIME_ZONE } },
         orders: { $sum: 1 },
-        revenue: { $sum: "$total" },
+        revenue: { $sum: NET_TOTAL },
       },
     },
   ]);
@@ -58,8 +59,9 @@ const topProducts = (from, to, limit = 5) =>
         name: { $last: "$items.productName" },
         slug: { $last: "$items.productSlug" },
         image: { $last: "$items.image" },
-        units: { $sum: "$items.quantity" },
-        revenue: { $sum: "$items.lineTotal" },
+        units: { $sum: keptUnits("$items") },
+        // A partly returned line counts only the units that stayed sold.
+        revenue: { $sum: { $round: [{ $divide: [{ $multiply: ["$items.lineTotal", keptUnits("$items")] }, "$items.quantity"] }, 0] } },
       },
     },
     { $sort: { units: -1, revenue: -1 } },
@@ -96,7 +98,7 @@ const lowStock = async () => {
  * waiting for a reply.
  */
 const needsAction = async () => {
-  const [toConfirm, toPack, toShip, awaitingPayment, reviewsToModerate, photosToModerate, supportWaiting] = await Promise.all([
+  const [toConfirm, toPack, toShip, awaitingPayment, reviewsToModerate, photosToModerate, supportWaiting, returns] = await Promise.all([
     Order.countDocuments({ orderStatus: "pending", paymentMethod: "cod" }),
     Order.countDocuments({ orderStatus: "confirmed" }),
     Order.countDocuments({ orderStatus: "processing" }),
@@ -104,8 +106,20 @@ const needsAction = async () => {
     Review.countDocuments({ status: "pending" }),
     GalleryPhoto.countDocuments({ status: "pending" }),
     supportService.countWaiting(),
+    returnService.countOpen(),
   ]);
-  return { toConfirm, toPack, toShip, awaitingPayment, reviewsToModerate, photosToModerate, supportWaiting };
+  return {
+    toConfirm,
+    toPack,
+    toShip,
+    awaitingPayment,
+    reviewsToModerate,
+    photosToModerate,
+    supportWaiting,
+    // Return requests to decide, and approved ones whose parcel is on its way back.
+    returnsToDecide: returns.requested,
+    returnsToReceive: returns.approved,
+  };
 };
 
 const recentOrders = async () => {

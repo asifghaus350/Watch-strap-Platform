@@ -11,6 +11,7 @@ export const ADMIN_NAV = [
     title: 'Sales',
     items: [
       { to: '/admin/orders', area: 'orders', label: 'Orders', icon: 'box' },
+      { to: '/admin/returns', area: 'orders', label: 'Returns', icon: 'undo' },
       { to: '/admin/customers', area: 'customers', label: 'Customers', icon: 'users' },
       { to: '/admin/coupons', area: 'admin', label: 'Coupons', icon: 'tag' },
       { to: '/admin/promotions', area: 'admin', label: 'Promotions', icon: 'gift' },
@@ -64,6 +65,8 @@ export const ADMIN_NAV = [
       { to: '/admin/settings', area: 'admin', label: 'Store settings', icon: 'settings' },
       { to: '/admin/homepage', area: 'admin', label: 'Homepage', icon: 'home' },
       { to: '/admin/activity', area: 'admin', label: 'Activity log', icon: 'clock' },
+      // Every staff member's own two-step sign-in.
+      { to: '/admin/security', area: 'dashboard', label: 'Sign-in security', icon: 'shield' },
     ],
   },
 ]

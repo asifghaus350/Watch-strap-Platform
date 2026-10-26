@@ -57,7 +57,12 @@ const authenticate = async (req, res, next) => {
     isGuest: Boolean(user.isGuest),
   };
   // This token's id and expiry, for signing it out.
-  req.auth = { jti: payload.jti, expiresAt: payload.exp ? new Date(payload.exp * 1000) : null };
+  req.auth = {
+    jti: payload.jti,
+    expiresAt: payload.exp ? new Date(payload.exp * 1000) : null,
+    // When this session began (closing an account without a password needs a recent one).
+    issuedAt: payload.iat ? new Date(payload.iat * 1000) : null,
+  };
 
   return next();
 };

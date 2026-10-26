@@ -18,6 +18,11 @@ const orderUpdates = require("../notifications/orderUpdates.service");
 const { ORDER_UPDATE_EVENTS } = require("../../constants/enums");
 const { can, isStaff } = require("../../constants/permissions");
 const shiprocket = require("../shipping/shiprocket");
+const { getSettings } = require("../settings/settings.service");
+const { returnsForOrder } = require("../returns/returnInfo");
+
+// Loaded when needed: the return flow itself uses this service.
+const returnService = () => require("../returns/return.service");
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -99,7 +104,12 @@ const toDetail = async (order, user) => {
         ready: order.orderStatus !== "cancelled" && !detail.missingSerials && (invoiceService.ISSUABLE.includes(order.orderStatus) || order.paymentStatus === "paid"),
       };
 
-  return { ...detail, payment, actions: actionsFor(order, user) };
+  // Return requests (customer item 6) and, for the customer, what can still go back.
+  const returnInfo = await returnsForOrder(order, await getSettings(), { customer: !isStaff(user) });
+  detail.returns = returnInfo.returns;
+  detail.returnable = returnInfo.returnable;
+
+  return { ...detail, payment, actions: { ...actionsFor(order, user), canRequestReturn: returnInfo.canRequestReturn } };
 };
 
 const toListItem = (order) => ({
@@ -260,11 +270,13 @@ const transition = async (order, to, { by, note }) => {
     );
 
     if (releasesStock) {
-      for (const item of order.items) {
+      // Units already back through a partial return (return requests) are not counted twice.
+      const stillOut = (item) => item.quantity - (item.returnedQuantity || 0);
+      for (const item of order.items.filter((line) => stillOut(line) > 0)) {
         await inventoryService.restoreForOrder(
           {
             variantId: item.variantId,
-            quantity: item.quantity,
+            quantity: stillOut(item),
             type: to === "cancelled" ? "cancellation" : "return",
             orderId: order._id,
             performedBy: by,
@@ -275,13 +287,15 @@ const transition = async (order, to, { by, note }) => {
       }
 
       // Gifts were never counted as sold (checkout), so they are not taken off either.
-      const sold = order.items.filter((item) => !item.isGift);
+      const sold = order.items.filter((item) => !item.isGift && stillOut(item) > 0);
       const soldCount = (sign) =>
-        Product.bulkWrite(
-          sold.map((item) => ({
-            updateOne: { filter: { _id: item.productId }, update: { $inc: { soldCount: sign * item.quantity } } },
-          }))
-        );
+        sold.length
+          ? Product.bulkWrite(
+              sold.map((item) => ({
+                updateOne: { filter: { _id: item.productId }, update: { $inc: { soldCount: sign * stillOut(item) } } },
+              }))
+            )
+          : null;
       await soldCount(-1);
       onRollback(() => soldCount(1));
     }
@@ -328,7 +342,8 @@ const transition = async (order, to, { by, note }) => {
       if (refunds && before?.provider === "razorpay" && before.transactionId && !before.refundId) {
         const refundId = await razorpay.refund({
           gatewayPaymentId: before.transactionId,
-          amount: before.amount,
+          // What partial returns have not paid back yet.
+          amount: before.amount - (order.refundedAmount || 0),
           note: `Order ${order.orderNumber} ${to}`,
         });
         await Payment.updateOne({ _id: before._id }, { $set: { refundId } });
@@ -365,6 +380,7 @@ const changeStatus = async (orderId, { status, note, shipment }, admin) => {
   const order = await findVisible(orderId, admin);
   if (status === "shipped") assertSerials(order);
   let updated = await transition(order, status, { by: admin.userId, note });
+  if (status === "returned") await returnService().closeForReturnedOrder(updated, admin.userId);
   if (status === "shipped" && shipment) {
     updated = await Order.findByIdAndUpdate(order._id, { $set: { shipment: manualShipment(updated.shipment?.toObject?.() ?? updated.shipment, shipment) } }, { returnDocument: "after" });
   }
@@ -572,6 +588,8 @@ const trackOrder = async ({ orderNumber, contact }) => {
 };
 
 module.exports = {
+  transition,
+  announce,
   setSerials,
   getInvoicePdf,
   missingSerials,

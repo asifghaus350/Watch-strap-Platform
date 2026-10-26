@@ -80,6 +80,8 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 - [x] **C39. Search:** Done 2026-10-16: every word in any order at word starts, plurals, typo correction ("Did you mean") in the shop and the search box, ranking by where words matched then by sales. Atlas Search stays an option past ~50,000 products. regex today; Atlas Search or proper ranking for a large catalogue.
 - [x] **C40. Header shortcuts with labels** Done 2026-10-15: Track order, Wishlist, Account (first name when signed in) and Cart with a label under each icon from tablet width; phones keep the icons, with Track order and Wishlist in the menu. (Account, Wishlist, Cart, Track order under the icons.)
 
+- [x] **Return requests and closing an account (customer items 6 and 7).** Done 2026-10-26: customers ask to return items of a delivered order inside the return windows (reason, details, photos), withdraw while undecided; staff approve, reject or complete (stock back, refund: whole order or a share, through Razorpay or by hand), dashboard rows and the Returns screen; reports count refunds. Customers close their own account from the profile (password or a recent sign-in): personal details deleted, orders and invoices kept. Left: a GST credit note for partial returns.
+
 ## D. Before going live (mostly not code)
 
 - [ ] D40. Real product photos and verified lug widths and data (today: placeholders).

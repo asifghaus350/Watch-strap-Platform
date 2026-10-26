@@ -69,7 +69,7 @@ describe('admin access', () => {
     expect(await screen.findByRole('heading', { name: 'Welcome, Neha' })).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Admin' })
     const links = within(nav).getAllByRole('link').map((link) => link.textContent)
-    expect(links).toEqual(['Dashboard', 'Orders', 'Customers', 'Reviews', 'Support requests', 'Customer gallery'])
+    expect(links).toEqual(['Dashboard', 'Orders', 'Returns', 'Customers', 'Reviews', 'Support requests', 'Customer gallery', 'Sign-in security'])
     expect(screen.queryByRole('link', { name: 'Sales reports' })).not.toBeInTheDocument()
     expect(screen.getAllByText(/Support · support@watchstrap.local/).length).toBeGreaterThan(0)
   })
@@ -82,7 +82,7 @@ describe('admin access', () => {
     const links = within(screen.getByRole('navigation', { name: 'Admin' }))
       .getAllByRole('link')
       .map((link) => link.textContent)
-    expect(links).toEqual(['Dashboard', 'Orders', 'Sets', 'Products', 'Inventory', 'Catalog settings', 'Watches', 'Watch brands', 'Promo tiles', 'Watch models', 'Compatibility'])
+    expect(links).toEqual(['Dashboard', 'Orders', 'Returns', 'Sets', 'Products', 'Inventory', 'Catalog settings', 'Watches', 'Watch brands', 'Promo tiles', 'Watch models', 'Compatibility', 'Sign-in security'])
   })
 
   it('lets admins in and moves between screens with the sidebar', async () => {

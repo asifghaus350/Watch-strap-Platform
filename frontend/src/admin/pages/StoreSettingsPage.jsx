@@ -38,6 +38,9 @@ const toForm = (settings) => ({
   tagline: settings.tagline,
   rebornFooterImage: settings.rebornFooterImage ? [settings.rebornFooterImage] : [],
   supportEmail: settings.supportEmail,
+  alertEmail: settings.alertEmail ?? '',
+  alertNewOrders: settings.alertNewOrders ?? true,
+  alertLowStock: settings.alertLowStock ?? true,
   supportPhone: settings.supportPhone,
   supportHours: settings.supportHours,
   whatsappNumber: settings.whatsappNumber ?? '',
@@ -68,6 +71,7 @@ const validate = (values) => {
   const errors = {}
   if (values.storeName.trim().length < 2) errors.storeName = 'Enter the store name'
   if (!EMAIL.test(values.supportEmail.trim())) errors.supportEmail = 'Enter a valid email'
+  if (values.alertEmail.trim() && !EMAIL.test(values.alertEmail.trim())) errors.alertEmail = 'Enter a valid email, or leave it empty'
   if (!PHONE.test(values.supportPhone.trim())) errors.supportPhone = 'Enter a valid phone number'
   if (!WHATSAPP.test(tenDigits(values.whatsappNumber.trim()))) errors.whatsappNumber = 'Enter a 10-digit mobile number'
   const threshold = inputToPaise(values.freeShippingThreshold)
@@ -102,6 +106,9 @@ const toPayload = (values) => ({
   tagline: values.tagline.trim(),
   rebornFooterImage: values.rebornFooterImage[0] ?? '',
   supportEmail: values.supportEmail.trim(),
+  alertEmail: values.alertEmail.trim(),
+  alertNewOrders: values.alertNewOrders,
+  alertLowStock: values.alertLowStock,
   supportPhone: values.supportPhone.trim(),
   supportHours: values.supportHours.trim(),
   whatsappNumber: tenDigits(values.whatsappNumber.trim()),
@@ -231,6 +238,32 @@ function SettingsForm({ settings, onSaved }) {
                 {...text('freeShippingThreshold')}
               />
               <TextField id="shippingFee" label="Delivery fee below that (₹)" inputMode="decimal" {...text('shippingFee')} />
+            </div>
+          </Panel>
+
+          <Panel title="Team alerts">
+            <div className="space-y-4">
+              <TextField
+                id="alertEmail"
+                label="Send alerts to (optional)"
+                type="email"
+                hint="Empty sends them to the support email. Emails need SMTP set up on the server."
+                {...text('alertEmail')}
+              />
+              <ToggleField
+                id="alertNewOrders"
+                label="Email me every new order"
+                description="Cash on delivery when it is placed; online orders once paid."
+                checked={values.alertNewOrders}
+                onChange={(value) => set('alertNewOrders', value)}
+              />
+              <ToggleField
+                id="alertLowStock"
+                label="Email me when stock runs low"
+                description="When a product falls to its low-stock level, and again if it sells out."
+                checked={values.alertLowStock}
+                onChange={(value) => set('alertLowStock', value)}
+              />
             </div>
           </Panel>
 
