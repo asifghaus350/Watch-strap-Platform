@@ -36,28 +36,31 @@ const RECENT_SIGN_IN_MINUTES = 15;
 // Orders still moving: closing now would leave the courier and the team without a customer.
 const OPEN_ORDER_STATUSES = ["pending", "confirmed", "processing", "shipped"];
 
-const deleteAccount = async (userId, { password }, { issuedAt }) => {
-  const user = await User.findById(userId).select("+password");
-  if (!user || !user.isActive || user.deletedAt) throw new AppError("User not found", 404);
-  if (isStaff(user)) throw new AppError("Staff accounts are closed by the store owner from the customers list", 403);
-
-  if (user.password) {
-    if (!password || !(await user.comparePassword(password))) {
-      throw new AppError("The password is not right", 400, { password: "The password is not right" });
-    }
-  } else if (!issuedAt || Date.now() - issuedAt.getTime() > RECENT_SIGN_IN_MINUTES * 60 * 1000) {
-    throw new AppError(`For your safety, sign in again (in the last ${RECENT_SIGN_IN_MINUTES} minutes) before closing your account`, 403);
+/** Refuses what cannot be closed: staff, and accounts with an order on its way or an open return. */
+const assertClosable = async (user, { bySelf }) => {
+  if (isStaff(user)) {
+    throw new AppError(bySelf ? "Staff accounts cannot be closed here. Ask the store owner." : "Change this account's role to customer before closing it", 403);
   }
-
   const openOrder = await Order.findOne({ userId: user._id, orderStatus: { $in: OPEN_ORDER_STATUSES } }).select("orderNumber").lean();
   if (openOrder) {
-    throw new AppError(`Order ${openOrder.orderNumber} is still on its way. You can close your account once it is delivered or cancelled.`, 409);
+    throw new AppError(
+      bySelf
+        ? `Order ${openOrder.orderNumber} is still on its way. You can close your account once it is delivered or cancelled.`
+        : `Order ${openOrder.orderNumber} is still on its way. Close the account once it is delivered or cancelled.`,
+      409
+    );
   }
   const openReturn = await ReturnRequest.findOne({ userId: user._id, status: { $in: OPEN_RETURN_STATUSES } }).select("returnNumber").lean();
   if (openReturn) {
-    throw new AppError(`Return ${openReturn.returnNumber} is still open. You can close your account once it is finished.`, 409);
+    throw new AppError(
+      bySelf ? `Return ${openReturn.returnNumber} is still open. You can close your account once it is finished.` : `Return ${openReturn.returnNumber} is still open. Close the account once it is finished.`,
+      409
+    );
   }
+};
 
+/** Deletes everything personal and leaves the empty shell; emails the old address. */
+const wipe = async (user) => {
   const before = { name: user.name, email: user.email, phone: user.phone };
 
   // First the account itself, so it can no longer sign in even if a later step fails.
@@ -97,7 +100,39 @@ const deleteAccount = async (userId, { password }, { issuedAt }) => {
       console.error(`[account] Could not email the closing note: ${error.message}`);
     }
   }
+  return { keptOrders, closedName: before.name };
+};
+
+/** The customer closes their own account: their password, or a recent sign-in without one. */
+const deleteAccount = async (userId, { password }, { issuedAt }) => {
+  const user = await User.findById(userId).select("+password");
+  if (!user || !user.isActive || user.deletedAt) throw new AppError("User not found", 404);
+  if (isStaff(user)) await assertClosable(user, { bySelf: true });
+
+  if (user.password) {
+    if (!password || !(await user.comparePassword(password))) {
+      throw new AppError("The password is not right", 400, { password: "The password is not right" });
+    }
+  } else if (!issuedAt || Date.now() - issuedAt.getTime() > RECENT_SIGN_IN_MINUTES * 60 * 1000) {
+    throw new AppError(`For your safety, sign in again (in the last ${RECENT_SIGN_IN_MINUTES} minutes) before closing your account`, 403);
+  }
+
+  await assertClosable(user, { bySelf: true });
+  const { keptOrders } = await wipe(user);
   return { keptOrders };
 };
 
-module.exports = { deleteAccount, DELETED_NAME, RECENT_SIGN_IN_MINUTES };
+/**
+ * The store owner closes a customer's account when the customer asks by
+ * phone or email (privacy request): the same clean-up, without a password.
+ */
+const closeAccountForCustomer = async (userId) => {
+  const user = await User.findById(userId);
+  if (!user) throw new AppError("User not found", 404);
+  if (user.deletedAt) throw new AppError("This account is already closed", 400);
+  if (user.isGuest) throw new AppError("A guest checkout has no account to close", 400);
+  await assertClosable(user, { bySelf: false });
+  return wipe(user);
+};
+
+module.exports = { deleteAccount, closeAccountForCustomer, DELETED_NAME, RECENT_SIGN_IN_MINUTES };

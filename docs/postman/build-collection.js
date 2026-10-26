@@ -58,6 +58,7 @@ const VARIABLES = [
   ["couponId", ""],
   ["reviewId", ""],
   ["returnId", ""],
+  ["staffUserId", ""],
   ["promotionId", ""],
   ["galleryPhotoId", ""],
   ["supportRequestId", ""],
@@ -285,6 +286,12 @@ const collection = {
       }),
       request("Create staff account", "POST", "/api/users", {
         body: { name: "New Staff", email: "staff.{{$timestamp}}@watchstrap.local", password: "Staff@12345", role: "admin" },
+        tests: [save("staffUserId", "pm.response.json().data.user._id")],
+      }),
+      request("Close an account: a staff account", "POST", "/api/users/{{staffUserId}}/close", {
+        statusTest: statusIs(403),
+        description:
+          "Owner only: closes a customer's account when they ask for it (privacy). Personal details are deleted, orders and invoices kept, the customer is emailed, and the activity log keeps who did it. 403 for a staff account (change its role first), 409 while an order is on its way or a return is open, 400 when already closed.",
       }),
       request("Rename user", "PUT", "/api/users/{{customerId}}", {
         body: { name: "Asha Rao" },

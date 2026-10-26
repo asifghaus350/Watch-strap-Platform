@@ -521,6 +521,20 @@ Activates or deactivates an account. Deactivating revokes all of that user's tok
 | `You cannot deactivate your own account` | 400 |
 | Not found | 404 |
 
+### POST /users/:id/close
+
+**Access:** Admin (owner) only.
+
+Closes a customer's account when they ask for it by phone or email (a privacy request), with the same clean-up as `DELETE /auth/account` but no password: personal details deleted, orders and invoices kept, every session ended, the customer emailed. The activity log keeps who did it and the customer's name (`Closed the account of <name> at their request`). Answer: `{ keptOrders, closedName }`, message `The account of <name> is closed`.
+
+| Error | Status |
+|---|---|
+| `Change this account's role to customer before closing it` | 403 |
+| `This account is already closed` | 400 |
+| `A guest checkout has no account to close` | 400 |
+| `Order <number> is still on its way. Close the account once it is delivered or cancelled.` | 409 |
+| `Return <number> is still open. Close the account once it is finished.` | 409 |
+
 ---
 
 ## Addresses
@@ -1995,7 +2009,7 @@ A customer asks to send back items of a **delivered** order that are still insid
 
 Puts the order's items back in the cart, never failing for one item: free gifts and vintage pieces (one of a kind) are left out, an item switched off or sold out is skipped, and a quantity is capped at what can be bought next to what is already in the cart. Answer: `{ cart (priced), added: [{ name, quantity, short }], skipped: [{ name, reason }] }`, message `N items added to your cart` or `Nothing from this order can be added now`.
 
-Staff actions are written to the activity log. Marking an order `returned` on its own page closes its open request as completed. Reports, the dashboard and customers' total spent count an order's total less `refundedAmount`; marking an order returned after a partial return restocks and refunds only what is still out.
+Staff actions are written to the activity log. Marking an order `returned` on its own page completes its open request, or, when it had none, records a completed request (`reason: "other"`, the units still out) so the return shows on the Returns screen and the customer's order page; either way `refundAmount` is what the step paid back (`total - refundedAmount`) and the GST credit note is issued. Reports, the dashboard and customers' total spent count an order's total less `refundedAmount`; marking an order returned after a partial return restocks and refunds only what is still out.
 
 ### WhatsApp order updates
 

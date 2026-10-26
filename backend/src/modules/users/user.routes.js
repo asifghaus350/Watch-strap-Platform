@@ -3,6 +3,8 @@ const express = require("express");
 const userController = require("./user.controller");
 const { userIdRules, listUserRules, createUserRules, updateUserRules, userStatusRules } = require("./user.validator");
 const validate = require("../../middleware/validate");
+const { sendSuccess } = require("../../utils/response");
+const { closeAccountForCustomer } = require("../auth/accountDeletion.service");
 const { allow, authenticate, authorize } = require("../../middleware/auth");
 
 const router = express.Router();
@@ -25,5 +27,12 @@ router.put("/:id", authorize("admin"), validate(updateUserRules), userController
 
 // PATCH /api/users/:id/status — { isActive }
 router.patch("/:id/status", authorize("admin"), validate(userStatusRules), userController.updateUserStatus);
+
+// POST /api/users/:id/close — owner only: close a customer's account at their request (privacy);
+// personal details deleted, orders and invoices kept → { keptOrders, closedName }
+router.post("/:id/close", authorize("admin"), validate(userIdRules), async (req, res) => {
+  const data = await closeAccountForCustomer(req.params.id);
+  sendSuccess(res, { message: `The account of ${data.closedName} is closed`, data });
+});
 
 module.exports = router;

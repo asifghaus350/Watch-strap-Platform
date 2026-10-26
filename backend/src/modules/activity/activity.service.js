@@ -139,6 +139,10 @@ const describe = async (seen) => {
       complete: `Completed return ${number} (order ${seen.data?.orderNumber ?? ""}), refund ${seen.data?.refundAmount ? `Rs. ${seen.data.refundAmount / 100}` : "none"}`,
     }[verb];
     return { action, type, entityId: seen.data?._id ?? seen.params.id ?? null, label: number, summary };
+  } else if (type === "user" && seen.routePath === "/:id/close") {
+    // The name is gone from the account, so the entry keeps it (customer item 7).
+    const closed = seen.data?.closedName ?? "";
+    return { action: "user.close", type, entityId: seen.params.id ?? null, label: closed, summary: `Closed the account of ${closed} at their request` };
   } else if (type === "subscriber") {
     action = `subscriber.${sent.status}`;
     summary = `${sent.status === "unsubscribed" ? "Unsubscribed" : "Subscribed again"} ${seen.data?.email ?? "a subscriber"}`;

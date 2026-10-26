@@ -327,6 +327,8 @@ export const adminUserApi = {
   create: (body) => request({ method: 'post', url: '/users', data: body }),
   update: (id, body) => request({ method: 'put', url: `/users/${id}`, data: body }),
   setStatus: (id, isActive) => request({ method: 'patch', url: `/users/${id}/status`, data: { isActive } }),
+  /** Owner only: close a customer's account at their request → { keptOrders, closedName }. */
+  close: (id) => request({ method: 'post', url: `/users/${id}/close` }),
 }
 
 export const adminCouponApi = {

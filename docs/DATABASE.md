@@ -923,7 +923,7 @@ A customer's request to send back items of a delivered order (customer item 6, `
 | `status` | String | `requested` (default), `approved`, `rejected`, `cancelled` (withdrawn by the customer), `completed`. |
 | `staffMessage` | String | Shown to the customer: how to send it back, or why not. |
 | `refundAmount`, `refundNote`, `refundId` | Number, String, String | Set when completed. `refundId` is Razorpay's; `null` when the team paid it back by hand. |
-| `wholeOrder` | Boolean | `true` when completing it returned the whole order. |
+| `wholeOrder` | Boolean | `true` when completing it returned the whole order. A whole return's credit note takes every unit still out (`quantity - returnedQuantity`) and the delivery line. An order marked returned on its own page without a request gets a completed one recorded (`reason: "other"`, details "Marked returned by the store"). |
 | `history[]` | Array | `{ status, at, by, note }`. |
 
 **Indexes:** `{ status, createdAt }` (admin list), `{ userId, createdAt }`, `{ orderId, createdAt }`, and `{ orderId }` unique for `status` in `requested`/`approved`: one open request per order.
