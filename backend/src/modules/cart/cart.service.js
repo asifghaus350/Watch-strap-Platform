@@ -75,7 +75,8 @@ const mutateCart = async (userId, change) => {
     const result = await change(plainItems(cart.items));
     const saved = await Cart.updateOne(
       { _id: cart._id, revision: cart.revision ?? null },
-      { $set: { items: result.items }, $inc: { revision: 1 } },
+      // A changed cart can get a new reminder later (E50).
+      { $set: { items: result.items, reminderSentAt: null }, $inc: { revision: 1 } },
       { runValidators: true }
     );
     if (saved.modifiedCount === 1) return { ...result, cart: { userId, items: result.items } };
@@ -194,6 +195,53 @@ const mergeGuestCart = async (userId, guestItems) => {
   return { ...(await pricedCart(cart)), skipped };
 };
 
+/**
+ * "Buy again" (E49): puts a past order's items back in the cart. Free gifts
+ * and vintage pieces (one of a kind) are left out; an item that is switched
+ * off or sold out is skipped, and a quantity is capped at what can be bought.
+ * Never fails for one item: the answer says what went in and what did not.
+ */
+const buyAgain = async (userId, order) => {
+  const lines = order.items.filter((item) => !item.isGift);
+  const variants = await ProductVariant.find({ _id: { $in: lines.map((item) => item.variantId) } })
+    .populate({ path: "productId", select: "isActive" })
+    .lean();
+  const byId = new Map(variants.map((variant) => [String(variant._id), variant]));
+
+  const { cart, added, skipped } = await mutateCart(userId, (items) => {
+    const result = { items, added: [], skipped: [] };
+    for (const item of lines) {
+      const name = [item.productName, item.variantName].filter(Boolean).join(" · ");
+      if (item.condition === "vintage") {
+        result.skipped.push({ name, reason: "Vintage pieces are one of a kind" });
+        continue;
+      }
+      const variant = byId.get(String(item.variantId));
+      if (!variant || !isPurchasable(variant)) {
+        result.skipped.push({ name, reason: "No longer available" });
+        continue;
+      }
+      const line = items.find(sameVariant(item.variantId));
+      const room = maxBuyable(variant) - (line ? line.quantity : 0);
+      if (room <= 0) {
+        result.skipped.push({ name, reason: maxBuyable(variant) === 0 ? "Out of stock" : "Already in your cart" });
+        continue;
+      }
+      if (!line && items.length >= commerce.maxCartItems) {
+        result.skipped.push({ name, reason: "Your cart is full" });
+        continue;
+      }
+      const quantity = Math.min(item.quantity, room);
+      if (line) line.quantity += quantity;
+      else items.push({ variantId: item.variantId, quantity, addedAt: new Date() });
+      result.added.push({ name, quantity, short: quantity < item.quantity });
+    }
+    return result;
+  });
+
+  return { cart: await pricedCart(cart), added, skipped };
+};
+
 /** Prices a guest cart (kept in the browser) without saving anything. */
 const previewCart = (items) => priceItems(items);
 
@@ -205,5 +253,6 @@ module.exports = {
   removeItem,
   clearCart,
   mergeGuestCart,
+  buyAgain,
   previewCart,
 };

@@ -60,12 +60,27 @@ const completeRules = [
     .withMessage("The note can be up to 300 characters"),
 ];
 
+const sendPdf = (res, note, pdf) => {
+  res.set({
+    "Content-Type": "application/pdf",
+    "Content-Disposition": `attachment; filename="${note.number.replace(/\//g, "-")}.pdf"`,
+    "Cache-Control": "private, no-store",
+  });
+  res.send(pdf);
+};
+
 /** Mounted on the order routes, after authenticate. */
 const customerRoutes = (router) => {
   // POST /api/orders/:id/returns — { items: [{ index, quantity }], reason, details?, images? }
   router.post("/:id/returns", formLimiter, validate(requestRules), async (req, res) => {
     const data = await returnService.requestReturn(req.params.id, req.body, req.user);
     sendSuccess(res, { status: 201, message: `Return request ${data.returnNumber} sent`, data });
+  });
+
+  // GET /api/orders/:id/returns/:returnId/credit-note — the return's GST credit note PDF (E51)
+  router.get("/:id/returns/:returnId/credit-note", validate(cancelRules), async (req, res) => {
+    const { note, pdf } = await returnService.creditNotePdf(req.params.returnId, { orderId: req.params.id, userId: req.user.userId });
+    sendPdf(res, note, pdf);
   });
 
   // PATCH /api/orders/:id/returns/:returnId/cancel — withdraw a request the team has not answered
@@ -89,6 +104,12 @@ router.get("/", allow("orders"), validate(listRules), async (req, res) => {
 router.get("/:id", allow("orders"), validate([idParam()]), async (req, res) => {
   const data = await returnService.getReturn(req.params.id);
   sendSuccess(res, { message: "Return request retrieved", data });
+});
+
+// GET /api/returns/:id/credit-note — staff: the return's GST credit note PDF (E51)
+router.get("/:id/credit-note", allow("orders"), validate([idParam()]), async (req, res) => {
+  const { note, pdf } = await returnService.creditNotePdf(req.params.id);
+  sendPdf(res, note, pdf);
 });
 
 // PATCH /api/returns/:id/approve — { message? }: how to send it back

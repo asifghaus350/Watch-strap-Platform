@@ -187,7 +187,19 @@ const accountDeletedEmail = ({ storeName, name, keptOrders, url }) => {
   };
 };
 
+/** "You left something in your cart" (E50), with the customer's own link to stop these emails. */
+const cartReminderEmail = ({ storeName, name, lines, total, url, unsubscribeUrl }) => {
+  const all = [`Hi ${name},`, "You left these in your cart. They are still there, ready when you are:", ...lines, `Cart total today: ${total}.`];
+  const footer = `Stock is limited and we cannot hold it for you. Do not want these reminders? Turn them off: ${unsubscribeUrl}`;
+  return {
+    subject: `You left something in your cart · ${storeName}`,
+    text: `${all.join("\n\n")}\n\nGo to your cart: ${url}\n\n${footer}`,
+    html: layout({ storeName, heading: "Still thinking it over?", lines: all, button: "Go to your cart", url, footer }),
+  };
+};
+
 module.exports = {
+  cartReminderEmail,
   returnUpdateEmail,
   newReturnAlertEmail,
   accountDeletedEmail,

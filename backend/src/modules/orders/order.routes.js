@@ -9,6 +9,8 @@ const validate = require("../../middleware/validate");
 const { allow, authenticate, optionalAuth } = require("../../middleware/auth");
 const holdService = require("./hold.service");
 const Cart = require("../../models/Cart");
+const Order = require("../../models/Order");
+const cartService = require("../cart/cart.service");
 const AppError = require("../../errors/AppError");
 const { sendSuccess } = require("../../utils/response");
 const { idParam } = require("../../utils/validators");
@@ -358,6 +360,16 @@ router.get("/:id/invoice", validate([idParam()]), async (req, res) => {
     "Cache-Control": "private, no-store",
   });
   res.send(pdf);
+});
+
+// POST /api/orders/:id/buy-again — the order's items back in the cart (E49) → { cart, added, skipped }
+router.post("/:id/buy-again", validate([idParam()]), async (req, res) => {
+  if (req.user.isGuest) throw new AppError("Sign in or create an account to buy again", 403);
+  const order = await Order.findOne({ _id: req.params.id, userId: req.user.userId }).lean();
+  if (!order) throw new AppError("Order not found", 404);
+  const data = await cartService.buyAgain(req.user.userId, order);
+  const count = data.added.reduce((sum, line) => sum + line.quantity, 0);
+  sendSuccess(res, { message: count ? `${count} item${count === 1 ? "" : "s"} added to your cart` : "Nothing from this order can be added now", data });
 });
 
 // Return requests (customer item 6): POST /:id/returns and PATCH /:id/returns/:returnId/cancel

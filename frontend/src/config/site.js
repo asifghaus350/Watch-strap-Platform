@@ -26,6 +26,8 @@ export const DEFAULT_SETTINGS = {
   supportEmail: 'support@watchstrap.local',
   alertEmail: '',
   alertNewOrders: true,
+  cartReminders: true,
+  cartReminderHours: 6,
   alertLowStock: true,
   supportPhone: '',
   supportHours: 'We reply within 1 business day',

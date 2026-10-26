@@ -87,8 +87,8 @@ const getProfile = async (userId) => {
  * Update basic profile fields. The role is not editable here; a new email
  * needs the current password and is verified again by an emailed link.
  */
-const updateProfile = async (userId, { name, avatar, email, currentPassword, whatsappUpdates }) => {
-  if (name === undefined && avatar === undefined && email === undefined && whatsappUpdates === undefined) {
+const updateProfile = async (userId, { name, avatar, email, currentPassword, whatsappUpdates, cartReminders }) => {
+  if (name === undefined && avatar === undefined && email === undefined && whatsappUpdates === undefined && cartReminders === undefined) {
     throw new AppError("At least one profile field must be provided", 400);
   }
 
@@ -104,6 +104,10 @@ const updateProfile = async (userId, { name, avatar, email, currentPassword, wha
 
   if (whatsappUpdates !== undefined) {
     user.whatsappUpdates = whatsappUpdates;
+  }
+
+  if (cartReminders !== undefined) {
+    user.cartReminders = cartReminders;
   }
 
   if (email !== undefined && email !== user.email) {

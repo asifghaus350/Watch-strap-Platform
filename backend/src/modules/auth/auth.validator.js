@@ -57,6 +57,7 @@ const loginRules = [
 const updateProfileRules = [
   nameRule(true),
   body("whatsappUpdates").optional().isBoolean({ strict: true }).withMessage("whatsappUpdates must be true or false"),
+  body("cartReminders").optional().isBoolean({ strict: true }).withMessage("cartReminders must be true or false"),
   body("avatar")
     .optional({ values: "null" })
     .isString()

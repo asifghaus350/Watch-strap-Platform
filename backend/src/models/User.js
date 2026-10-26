@@ -52,6 +52,11 @@ const UserSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // Turned off from the cart reminder email's link or the profile (E50).
+    cartReminders: {
+      type: Boolean,
+      default: true,
+    },
     // The Google account ("sub") used to sign in with Google, once linked.
     googleId: {
       type: String,

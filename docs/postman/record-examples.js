@@ -50,6 +50,9 @@ for (const execution of run.executions) {
     language = "json";
   } else if (contentType.includes("csv")) {
     body = raw.split(/\r?\n/).slice(0, MAX_ITEMS + 1).join("\n");
+  } else if (contentType.includes("pdf")) {
+    // A binary file is no use as text: say what it is instead.
+    body = `(a PDF file, ${response.stream.data.length} bytes)`;
   }
 
   examples[execution.item.name] = { code: response.code, status: response.status, contentType, language, body };

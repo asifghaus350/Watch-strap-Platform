@@ -1,4 +1,5 @@
 const ReturnRequest = require("../../models/ReturnRequest");
+const CreditNote = require("../../models/CreditNote");
 const { OPEN_RETURN_STATUSES } = require("../../constants/enums");
 
 /**
@@ -69,6 +70,7 @@ const forCustomer = (request) => ({
   createdAt: request.createdAt,
   updatedAt: request.updatedAt,
   history: (request.history || []).map(({ status, at, note }) => ({ status, at, note })),
+  creditNoteNumber: request.creditNoteNumber ?? null,
 });
 
 /**
@@ -77,7 +79,10 @@ const forCustomer = (request) => ({
  * one is decided and closed.
  */
 const returnsForOrder = async (order, settings, { customer }) => {
-  const requests = await ReturnRequest.find({ orderId: order._id }).sort({ createdAt: -1 }).lean();
+  const found = await ReturnRequest.find({ orderId: order._id }).sort({ createdAt: -1 }).lean();
+  // Each completed return's GST credit note number (E51), when issued.
+  const notes = found.length ? await CreditNote.find({ orderId: order._id, number: { $exists: true } }).select("returnId number").lean() : [];
+  const requests = found.map((request) => ({ ...request, creditNoteNumber: notes.find((note) => String(note.returnId) === String(request._id))?.number ?? null }));
   const openRequest = requests.find((request) => OPEN_RETURN_STATUSES.includes(request.status));
   const lines = customer ? returnableLines(order, settings).filter((line) => line.open) : [];
   return {

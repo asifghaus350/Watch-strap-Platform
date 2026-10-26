@@ -16,6 +16,9 @@ const startServer = async () => {
       console.log(`Server running on http://localhost:${PORT}`);
     });
 
+    // "You left something in your cart" emails (E50), checked every 15 minutes.
+    require("./modules/cart/cartReminder.service").startCartReminders();
+
     // A newsletter that was sending when the server stopped carries on.
     require("./modules/newsletter/campaign.service")
       .resumeNewsletters()

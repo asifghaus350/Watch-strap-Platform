@@ -80,7 +80,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 - [x] **C39. Search:** Done 2026-10-16: every word in any order at word starts, plurals, typo correction ("Did you mean") in the shop and the search box, ranking by where words matched then by sales. Atlas Search stays an option past ~50,000 products. regex today; Atlas Search or proper ranking for a large catalogue.
 - [x] **C40. Header shortcuts with labels** Done 2026-10-15: Track order, Wishlist, Account (first name when signed in) and Cart with a label under each icon from tablet width; phones keep the icons, with Track order and Wishlist in the menu. (Account, Wishlist, Cart, Track order under the icons.)
 
-- [x] **Return requests and closing an account (customer items 6 and 7).** Done 2026-10-26: customers ask to return items of a delivered order inside the return windows (reason, details, photos), withdraw while undecided; staff approve, reject or complete (stock back, refund: whole order or a share, through Razorpay or by hand), dashboard rows and the Returns screen; reports count refunds. Customers close their own account from the profile (password or a recent sign-in): personal details deleted, orders and invoices kept. Left: a GST credit note for partial returns.
+- [x] **Return requests and closing an account (customer items 6 and 7).** Done 2026-10-26: customers ask to return items of a delivered order inside the return windows (reason, details, photos), withdraw while undecided; staff approve, reject or complete (stock back, refund: whole order or a share, through Razorpay or by hand), dashboard rows and the Returns screen; reports count refunds. Customers close their own account from the profile (password or a recent sign-in): personal details deleted, orders and invoices kept. The GST credit note followed in E51.
 
 ## D. Before going live (mostly not code)
 
@@ -97,9 +97,9 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 ## E. Later (noted 2026-10-26, to do after the current work)
 
 Code (Claude can build these):
-- [ ] E49. **Buy again.** A button on an order (My orders and the order page) that puts its items back in the cart in one click; items out of stock or switched off are skipped and named, and vintage pieces are left out.
-- [ ] E50. **Cart reminder email.** A signed-in customer who leaves items in the cart gets one reminder after some hours; on/off and the number of hours in Store settings, an unsubscribe link.
-- [ ] E51. **GST credit note for partial returns.** A return that takes back only some items refunds the money but makes no credit note against the invoice yet.
+- [x] E49. **Buy again.** Done 2026-10-26: on the order page (delivered, cancelled or returned orders) rather than the list, whose rows are links. A button on an order (My orders and the order page) that puts its items back in the cart in one click; items out of stock or switched off are skipped and named, and vintage pieces are left out.
+- [x] E50. **Cart reminder email.** Done 2026-10-26: also a switch in the profile. A signed-in customer who leaves items in the cart gets one reminder after some hours; on/off and the number of hours in Store settings, an unsubscribe link.
+- [x] E51. **GST credit note for partial returns.** Done 2026-10-26: for every completed return with a refund (whole or partial), customer and staff download. A return that takes back only some items refunds the money but makes no credit note against the invoice yet.
 
 Asif's (accounts, data and paperwork): B23 live deployment (then M10 Part 4 launch QA), D40 photos and data, D41 policy texts review, D42 Razorpay, D46 MSG91, D47 SMTP, D48 Shiprocket and WhatsApp.
 

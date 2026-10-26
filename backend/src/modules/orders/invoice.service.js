@@ -189,10 +189,15 @@ const invoiceFor = async (order) => {
 const money = (paise) => `Rs. ${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const indiaDay = (date) => new Date(date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 
-/** The invoice as an A4 PDF (a Buffer). Standard fonts: amounts read "Rs." */
-const renderInvoicePdf = (invoice) =>
+/**
+ * The invoice as an A4 PDF (a Buffer). Standard fonts: amounts read "Rs."
+ * `creditNote`: the same layout for a credit note (E51), which names the
+ * invoice and the return it is against.
+ */
+const renderInvoicePdf = (invoice, { creditNote = false } = {}) =>
   new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 40, info: { Title: `Invoice ${invoice.number}`, Author: invoice.seller.legalName } });
+    const kind = creditNote ? "Credit note" : "Invoice";
+    const doc = new PDFDocument({ size: "A4", margin: 40, info: { Title: `${kind} ${invoice.number}`, Author: invoice.seller.legalName } });
     const chunks = [];
     doc.on("data", (chunk) => chunks.push(chunk));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
@@ -210,10 +215,11 @@ const renderInvoicePdf = (invoice) =>
     doc.text(invoice.seller.gstin ? `GSTIN ${invoice.seller.gstin}` : "GSTIN: not registered", { width: 300 });
     if (invoice.seller.state) doc.text(`State: ${invoice.seller.state}`);
 
-    doc.font("Helvetica-Bold").fontSize(14).fillColor(ink).text("TAX INVOICE", left, 40, { width, align: "right" });
+    doc.font("Helvetica-Bold").fontSize(14).fillColor(ink).text(creditNote ? "CREDIT NOTE" : "TAX INVOICE", left, 40, { width, align: "right" });
     doc.font("Helvetica").fontSize(9).fillColor(ink);
-    doc.text(`Invoice ${invoice.number}`, left, 60, { width, align: "right" });
+    doc.text(`${kind} ${invoice.number}`, left, 60, { width, align: "right" });
     doc.text(`Date ${indiaDay(invoice.issuedAt)}`, { width, align: "right" });
+    if (creditNote) doc.text(`Against invoice ${invoice.invoiceNumber} · Return ${invoice.returnNumber}`, { width, align: "right" });
     doc.text(`Order ${invoice.orderNumber}`, { width, align: "right" });
     doc.text(`Place of supply: ${invoice.buyer.state || "—"}`, { width, align: "right" });
 
@@ -295,13 +301,15 @@ const renderInvoicePdf = (invoice) =>
       doc.text(money(amount), left + width - 100, y, { width: 100, align: "right" });
       y += 14;
     }
-    doc.font("Helvetica-Bold").fontSize(11).text("Total (GST included)", left + width - 220, y + 4, { width: 140 });
+    doc.font("Helvetica-Bold").fontSize(11).text(creditNote ? "Credited (GST included)" : "Total (GST included)", left + width - 220, y + 4, { width: 140 });
     doc.text(money(invoice.totals.total), left + width - 100, y + 4, { width: 100, align: "right" });
 
     // Notes
     doc.font("Helvetica").fontSize(8).fillColor(muted);
-    const notes = ["Prices include GST. This is a computer-generated invoice and needs no signature."];
-    if (invoice.lines.some((line) => line.serialNumbers?.length)) {
+    const notes = creditNote
+      ? [`For goods returned against invoice ${invoice.invoiceNumber}. Amounts include GST. This is a computer-generated credit note and needs no signature.`]
+      : ["Prices include GST. This is a computer-generated invoice and needs no signature."];
+    if (!creditNote && invoice.lines.some((line) => line.serialNumbers?.length)) {
       notes.push("Keep this invoice: it is the proof of purchase for the watch warranty, with the serial number above.");
     }
     doc.text(notes.join("\n"), left, doc.page.height - 90, { width });

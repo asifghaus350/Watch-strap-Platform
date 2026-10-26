@@ -15,6 +15,9 @@ const storeDefaults = Object.freeze({
   alertEmail: "",
   alertNewOrders: true,
   alertLowStock: true,
+  // One email to a signed-in customer who left items in the cart (E50), this many hours after the last change.
+  cartReminders: true,
+  cartReminderHours: 6,
   supportPhone: "",
   supportHours: "We reply within 1 business day",
   // A 10-digit Indian mobile number for "Chat with us on WhatsApp"; empty hides it.
