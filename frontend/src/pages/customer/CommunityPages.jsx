@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 
-import { galleryApi, newsletterApi, supportApi } from '../../api/endpoints'
+import { cartApi, galleryApi, newsletterApi, supportApi } from '../../api/endpoints'
 import FormField from '../../components/common/FormField'
 import Icon from '../../components/common/Icon'
 import { Modal } from '../../components/common/Modal'
@@ -619,6 +619,56 @@ export function UnsubscribePage() {
             ) : null}
             <Button className="mt-6" size="lg" loading={state.status === 'sending'} onClick={unsubscribe}>
               Unsubscribe
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** The cart reminder email's "turn them off" link (E50): one click, nothing to sign in to. */
+export function CartRemindersOffPage() {
+  useDocumentTitle('Cart reminders')
+  const [searchParams] = useSearchParams()
+  const userId = searchParams.get('u') || ''
+  const key = searchParams.get('key') || ''
+  const [state, setState] = useState({ status: 'idle', message: '' })
+
+  const turnOff = async () => {
+    setState({ status: 'sending', message: '' })
+    try {
+      await cartApi.remindersOff(userId, key)
+      setState({ status: 'done', message: '' })
+    } catch (error) {
+      setState({ status: 'error', message: error.message })
+    }
+  }
+
+  return (
+    <div className="container-page flex justify-center py-16">
+      <div className="w-full max-w-md text-center">
+        <h1 className="text-3xl">Cart reminders</h1>
+        {!userId || !key ? (
+          <p className="mt-4 text-ink-soft">This link is missing its code. Please use the link from the email.</p>
+        ) : state.status === 'done' ? (
+          <div role="status" className="mt-6">
+            <p className="font-medium">Cart reminder emails are off.</p>
+            <p className="mt-2 text-sm text-ink-soft">You can turn them back on in your profile any time.</p>
+            <Button to="/" variant="outline" className="mt-6">
+              Back to the shop
+            </Button>
+          </div>
+        ) : (
+          <>
+            <p className="mt-4 text-ink-soft">Stop the emails about items left in your cart? Your cart itself stays as it is.</p>
+            {state.status === 'error' ? (
+              <p role="alert" className="mt-4 text-sm text-sale">
+                {state.message}
+              </p>
+            ) : null}
+            <Button className="mt-6" size="lg" loading={state.status === 'sending'} onClick={turnOff}>
+              Turn off cart reminders
             </Button>
           </>
         )}

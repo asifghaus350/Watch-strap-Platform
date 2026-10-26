@@ -34,6 +34,7 @@ const WishlistPage = page(() => import('./pages/customer/account/WishlistPage'))
 const ContactPage = page(() => import('./pages/customer/CommunityPages'), 'ContactPage')
 const GalleryPage = page(() => import('./pages/customer/CommunityPages'), 'GalleryPage')
 const UnsubscribePage = page(() => import('./pages/customer/CommunityPages'), 'UnsubscribePage')
+const CartRemindersOffPage = page(() => import('./pages/customer/CommunityPages'), 'CartRemindersOffPage')
 const ForgotPasswordPage = page(() => import('./pages/customer/EmailLinkPages'), 'ForgotPasswordPage')
 const ResetPasswordPage = page(() => import('./pages/customer/EmailLinkPages'), 'ResetPasswordPage')
 const VerifyEmailPage = page(() => import('./pages/customer/EmailLinkPages'), 'VerifyEmailPage')
@@ -109,6 +110,7 @@ export default function App() {
         <Route path="gallery" element={<GalleryPage />} />
         <Route path="contact" element={<ContactPage />} />
         <Route path="newsletter/unsubscribe" element={<UnsubscribePage />} />
+        <Route path="cart-reminders/off" element={<CartRemindersOffPage />} />
         <Route path="cart" element={<CartPage />} />
         <Route path="compare" element={<ComparePage />} />
         <Route path="login" element={<LoginPage />} />

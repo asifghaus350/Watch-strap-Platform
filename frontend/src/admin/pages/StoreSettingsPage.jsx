@@ -41,6 +41,8 @@ const toForm = (settings) => ({
   alertEmail: settings.alertEmail ?? '',
   alertNewOrders: settings.alertNewOrders ?? true,
   alertLowStock: settings.alertLowStock ?? true,
+  cartReminders: settings.cartReminders ?? true,
+  cartReminderHours: String(settings.cartReminderHours ?? 6),
   supportPhone: settings.supportPhone,
   supportHours: settings.supportHours,
   whatsappNumber: settings.whatsappNumber ?? '',
@@ -80,6 +82,8 @@ const validate = (values) => {
   }
   const fee = inputToPaise(values.shippingFee)
   if (fee === null || Number.isNaN(fee) || fee > 100000) errors.shippingFee = 'Enter a fee up to ₹1,000'
+  const reminderHours = Number(values.cartReminderHours)
+  if (!Number.isInteger(reminderHours) || reminderHours < 1 || reminderHours > 72) errors.cartReminderHours = 'Enter 1 to 72 hours'
   const days = Number(values.newArrivalDays)
   if (!Number.isInteger(days) || days < 1 || days > 365) errors.newArrivalDays = 'Enter 1 to 365 days'
   const codLimit = inputToPaise(values.codLimit)
@@ -109,6 +113,8 @@ const toPayload = (values) => ({
   alertEmail: values.alertEmail.trim(),
   alertNewOrders: values.alertNewOrders,
   alertLowStock: values.alertLowStock,
+  cartReminders: values.cartReminders,
+  cartReminderHours: Number(values.cartReminderHours),
   supportPhone: values.supportPhone.trim(),
   supportHours: values.supportHours.trim(),
   whatsappNumber: tenDigits(values.whatsappNumber.trim()),
@@ -264,6 +270,19 @@ function SettingsForm({ settings, onSaved }) {
                 checked={values.alertLowStock}
                 onChange={(value) => set('alertLowStock', value)}
               />
+            </div>
+          </Panel>
+
+          <Panel title="Cart reminders">
+            <div className="space-y-4">
+              <ToggleField
+                id="cartReminders"
+                label="Remind customers about items left in their cart"
+                description="One email to a signed-in customer whose cart has not changed for a while, with a link to turn these emails off. Not for carts left longer than 3 days."
+                checked={values.cartReminders}
+                onChange={(value) => set('cartReminders', value)}
+              />
+              <TextField id="cartReminderHours" label="Send it after (hours)" type="number" min="1" max="72" inputMode="numeric" hint="1 to 72 hours after the last change to the cart." {...text('cartReminderHours')} />
             </div>
           </Panel>
 

@@ -9,7 +9,7 @@ import { envelope, renderWithProviders } from '../../../test/render'
 import ProfilePage from './ProfilePage'
 
 vi.mock('../../../api/endpoints', () => ({
-  authApi: { profile: vi.fn(), logout: vi.fn(), deleteAccount: vi.fn() },
+  authApi: { profile: vi.fn(), logout: vi.fn(), deleteAccount: vi.fn(), updateProfile: vi.fn() },
   cartApi: { get: vi.fn(), preview: vi.fn(), merge: vi.fn() },
   settingsApi: { get: vi.fn() },
 }))
@@ -77,5 +77,20 @@ describe('closing the account (customer item 7)', () => {
     renderWithProviders(<SignedInProfile />, { url: '/account/profile' })
     expect(await screen.findByRole('button', { name: 'Sign out of all devices' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Close my account' })).not.toBeInTheDocument()
+  })
+})
+
+describe('cart reminder emails in the profile (E50)', () => {
+  it('turns them off and on', async () => {
+    const user = userEvent.setup()
+    signIn()
+    authApi.updateProfile.mockResolvedValue({ success: true, data: { user: { _id: 'u1', name: 'Asha Rao', email: 'asha@example.com', role: 'customer', cartReminders: false } } })
+    renderWithProviders(<SignedInProfile />, { url: '/account/profile' })
+
+    const box = await screen.findByRole('checkbox', { name: 'Email me about items left in my cart' })
+    expect(box).toBeChecked()
+    await user.click(box)
+    await waitFor(() => expect(authApi.updateProfile).toHaveBeenCalledWith({ cartReminders: false }))
+    expect(await screen.findByText('Cart reminder emails are off')).toBeInTheDocument()
   })
 })

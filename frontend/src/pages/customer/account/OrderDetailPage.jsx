@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import OrderStatusTimeline from '../../../components/account/OrderStatusTimeline'
 import ParcelInfo from '../../../components/account/ParcelInfo'
@@ -110,6 +110,43 @@ function ReturnsPanel({ order, guest }) {
         ) : null}
       </Modal>
     </section>
+  )
+}
+
+/**
+ * "Buy again" (E49): the order's items back in the cart, then the cart.
+ * What could not go in (sold out, switched off, vintage) is named.
+ */
+function BuyAgainButton({ order }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+
+  const buyAgain = async () => {
+    setBusy(true)
+    try {
+      const { data, message } = await orderApi.buyAgain(order._id)
+      queryClient.setQueryData(['cart'], data.cart)
+      const left = data.skipped.map((line) => `${line.name} (${line.reason.toLowerCase()})`).join(', ')
+      if (!data.added.length) {
+        toast.show(left ? `${message}: ${left}` : message, { tone: 'error' })
+        return
+      }
+      toast.show(left ? `${message}. Not added: ${left}` : message)
+      navigate('/cart')
+    } catch (error) {
+      toast.show(error.message, { tone: 'error' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Button size="sm" variant="outline" onClick={buyAgain} loading={busy}>
+      <Icon name="bag" className="size-4" />
+      Buy again
+    </Button>
   )
 }
 
@@ -309,6 +346,7 @@ export default function OrderDetailPage({ guest = false }) {
               Pay {formatPrice(order.total)}
             </Button>
           ) : null}
+          {!guest && ['delivered', 'cancelled', 'returned'].includes(order.orderStatus) ? <BuyAgainButton order={order} /> : null}
         </div>
       </div>
 

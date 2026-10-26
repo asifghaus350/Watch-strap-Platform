@@ -139,6 +139,8 @@ export const cartApi = {
   clear: () => request({ method: 'delete', url: '/cart' }),
   merge: (items) => request({ method: 'post', url: '/cart/merge', data: { items } }),
   preview: (items) => request({ method: 'post', url: '/cart/preview', data: { items } }),
+  /** The cart reminder email's link (E50): no more reminders for this account. */
+  remindersOff: (userId, key) => request({ method: 'post', url: '/cart/reminders/off', data: { userId, key } }),
 }
 
 export const wishlistApi = {
@@ -184,6 +186,14 @@ export const orderApi = {
   },
   /** Return request (customer item 6): { items: [{ index, quantity }], reason, details?, images? }. */
   requestReturn: (id, body) => request({ method: 'post', url: `/orders/${id}/returns`, data: body, headers: guestOrderHeaders(id) }),
+  /** "Buy again" (E49): the order's items back in the cart → { cart, added, skipped }. */
+  buyAgain: (id) => request({ method: 'post', url: `/orders/${id}/buy-again` }),
+  /** A completed return's GST credit note PDF as a Blob (E51). */
+  creditNote: async (id, returnId) => {
+    const response = await api.get(`/orders/${id}/returns/${returnId}/credit-note`, { responseType: 'blob', headers: guestOrderHeaders(id) })
+    const match = /filename="([^"]+)"/.exec(response.headers['content-disposition'] || '')
+    return { blob: response.data, filename: match?.[1] ?? 'credit-note.pdf' }
+  },
   /** Withdraw a return request the team has not answered yet. */
   cancelReturn: (id, returnId) => request({ method: 'patch', url: `/orders/${id}/returns/${returnId}/cancel`, headers: guestOrderHeaders(id) }),
   /** Staff: each watch unit's serial number, [{ index, serialNumbers }]. */
@@ -446,6 +456,12 @@ export const adminReturnsApi = {
   reject: (id, message) => request({ method: 'patch', url: `/returns/${id}/reject`, data: { message } }),
   /** { refundAmount? (paise), note? }: stock back in and the refund out. */
   complete: (id, body) => request({ method: 'patch', url: `/returns/${id}/complete`, data: body }),
+  /** The return's GST credit note PDF as a Blob (E51). */
+  creditNote: async (id) => {
+    const response = await api.get(`/returns/${id}/credit-note`, { responseType: 'blob' })
+    const match = /filename="([^"]+)"/.exec(response.headers['content-disposition'] || '')
+    return { blob: response.data, filename: match?.[1] ?? 'credit-note.pdf' }
+  },
 }
 
 export const adminNewsletterApi = {

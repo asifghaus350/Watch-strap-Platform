@@ -7,6 +7,7 @@ import { useToast } from '../../context/ToastContext'
 import { formatPrice } from '../../utils/format'
 import { formatDateTime } from '../../utils/orders'
 import { thumbnail } from '../../utils/images'
+import { saveBlob } from '../../utils/download'
 import { RETURN_REASONS, RETURN_STATUS, VINTAGE_REASONS, reasonLabel } from '../../utils/returns'
 
 const MAX_PHOTOS = 3
@@ -235,6 +236,18 @@ export function ReturnRequestCard({ request, orderId, onChanged }) {
   const [busy, setBusy] = useState(false)
   const status = RETURN_STATUS[request.status]
 
+  const downloadNote = async () => {
+    setBusy(true)
+    try {
+      const { blob, filename } = await orderApi.creditNote(orderId, request._id)
+      saveBlob(blob, filename)
+    } catch (error) {
+      toast.show(error.message, { tone: 'error' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const withdraw = async () => {
     setBusy(true)
     try {
@@ -275,6 +288,12 @@ export function ReturnRequestCard({ request, orderId, onChanged }) {
         <p className="mt-3 text-sm text-forest">
           {request.refundAmount ? `Refund of ${formatPrice(request.refundAmount)} sent.` : 'The items are back with us.'}
         </p>
+      ) : null}
+      {request.creditNoteNumber ? (
+        <Button size="sm" variant="outline" className="mt-3" loading={busy} onClick={downloadNote}>
+          <Icon name="archive" className="size-4" />
+          Download credit note ({request.creditNoteNumber})
+        </Button>
       ) : null}
       {request.status === 'requested' ? (
         <Button size="sm" variant="outline" className="mt-3" loading={busy} onClick={withdraw}>

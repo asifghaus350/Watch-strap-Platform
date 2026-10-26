@@ -1601,6 +1601,16 @@ Moves a guest cart into the account after login. The body is the same as `POST /
 
 **Response:** the priced cart plus `skipped` (a count). The message is `Cart merged` or `Cart merged; N unavailable item(s) were not added`.
 
+### Cart reminder emails (E50)
+
+A signed-in customer whose cart has not changed for Store settings' `cartReminderHours` (default 6, 1 to 72) gets **one** email listing what is in it, with the cart total and a link to the cart (`cartReminders` on by default). The API checks every 15 minutes (`cart/cartReminder.service.js`, started by `server.js`). A cart is claimed (`Cart.reminderSentAt`) before its email goes, so two servers never send it twice; any change to the cart clears it, so a changed cart can be reminded once more. Carts left longer than 72 hours, staff, guests, closed accounts and customers who turned reminders off are skipped. Needs email (SMTP) like every other email.
+
+| Route | Access | Body | Answer |
+|---|---|---|---|
+| `POST /cart/reminders/off` | Public, form rate limit | `{ userId, key }` from the email's link (`/cart-reminders/off?u=&key=`; the key is an HMAC of the id with `JWT_SECRET`, nothing stored) | `Cart reminder emails are off`; `400 This link is not valid` |
+
+A customer turns them back on (or off) with `PUT /auth/profile { cartReminders }`.
+
 ---
 
 ## Wishlist
@@ -1969,6 +1979,21 @@ A customer asks to send back items of a **delivered** order that are still insid
 | `PATCH /returns/:id/approve` | Staff: orders area | `{ message? }`: how to send it back | The request, `approved`; the message is emailed to the customer |
 | `PATCH /returns/:id/reject` | Staff: orders area | `{ message }` (5 to 1,000 characters, required) | `rejected` (from `requested` or `approved`); emailed |
 | `PATCH /returns/:id/complete` | Staff: fulfilment area (admin, operations) | `{ refundAmount? (paise), note? }` | `completed`. **Every unit of the order back** (and no earlier partial refund): the order moves to `returned` through the normal step (all stock back, full refund, the customer's "returned" update). **Only some units:** those units go back into stock (ledger type `return`), `soldCount` drops, `items[i].returnedQuantity` grows, `refundAmount` (default: the units' share of what was paid for the goods, rounded to rupees; up to what is left of the total) is added to `order.refundedAmount` and refunded through Razorpay when the order was paid with Razorpay (`refundId` kept on the request), otherwise the team pays it back by hand (UPI or bank) and the customer is told so |
+
+**GST credit notes (E51).** A completed return with a refund gets a credit note (`CN/YY-YY/NNNNN`, numbered per financial year like invoices) against the order's invoice (issued first if it was not yet): the returned units' part of the invoice lines (a whole return also takes back delivery), with the refund shared over them so the note adds up to exactly what was refunded, tax worked back at the invoice's rates. It is issued when the return completes, or on first download.
+
+| Route | Access | Answer |
+|---|---|---|
+| `GET /orders/:id/returns/:returnId/credit-note` | Owner or guest order link | `application/pdf`, file `CN-YY-YY-NNNNN.pdf`. `400 A credit note is made once the return is complete with a refund` |
+| `GET /returns/:id/credit-note` | Staff: orders area | The same |
+
+`GET /orders/:id` shows each return's `creditNoteNumber`; `GET /returns/:id` has `creditNote: { number, issuedAt }`.
+
+### POST /orders/:id/buy-again (E49)
+
+**Access:** The order's owner (a guest order link gets `403 Sign in or create an account to buy again`).
+
+Puts the order's items back in the cart, never failing for one item: free gifts and vintage pieces (one of a kind) are left out, an item switched off or sold out is skipped, and a quantity is capped at what can be bought next to what is already in the cart. Answer: `{ cart (priced), added: [{ name, quantity, short }], skipped: [{ name, reason }] }`, message `N items added to your cart` or `Nothing from this order can be added now`.
 
 Staff actions are written to the activity log. Marking an order `returned` on its own page closes its open request as completed. Reports, the dashboard and customers' total spent count an order's total less `refundedAmount`; marking an order returned after a partial return restocks and refunds only what is still out.
 
@@ -2664,6 +2689,7 @@ The store's own settings live in one document. Anything an admin has not saved y
 |---|---|
 | `storeName`, `tagline` | Shown in the header, footer and page titles |
 | `supportEmail`, `supportPhone`, `supportHours` | Footer contact details |
+| `cartReminders`, `cartReminderHours` | Cart reminder emails (E50): on (default) or off, and the hours after the last change to a cart (1 to 72, default 6) |
 | `alertEmail`, `alertNewOrders`, `alertLowStock` | Team alerts: an email for every new order (COD when placed, online once paid; once per order, `Order.staffAlertedAt`) and one when a variant falls to its low-stock level (and again if it sells out; vintage pieces are left out). They go to `alertEmail`, else `supportEmail`; each switch defaults to on. `alertEmail` is sent to the owner only (an admin's token), never to shoppers |
 | `announcement` | `{ isVisible, messages }`: up to 3 messages for the bar above the header. The storefront replaces `{freeShipping}` in a message with the free-shipping amount |
 | `freeShippingThreshold`, `shippingFee` | Paise. Orders whose subtotal **after discounts** reaches the threshold ship free; others pay the flat fee. Used by the cart, the checkout quote and order creation |

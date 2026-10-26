@@ -47,6 +47,10 @@ const cartSchema = new mongoose.Schema(
     // requests at once can never add the same strap twice. No default on
     // purpose: carts saved before it existed simply lack it.
     revision: { type: Number },
+
+    // When the "you left something in your cart" email went out (E50);
+    // every change to the cart clears it, so a changed cart can be reminded again.
+    reminderSentAt: { type: Date, default: null },
   },
   {
     timestamps: true,

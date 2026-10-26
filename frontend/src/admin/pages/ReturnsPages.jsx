@@ -12,6 +12,8 @@ import { PAYMENT_METHOD, PAYMENT_STATUS, formatDateTime } from '../../utils/orde
 import { RETURN_STATUS, reasonLabel } from '../../utils/returns'
 import { can } from '../../utils/permissions'
 import { thumbnail } from '../../utils/images'
+import { saveBlob } from '../../utils/download'
+import Icon from '../../components/common/Icon'
 import DataTable from '../components/DataTable'
 import { SearchInput, TextAreaField, TextField } from '../components/fields'
 import PageHeader, { Panel } from '../components/PageHeader'
@@ -245,6 +247,29 @@ function Decision({ request, onDone }) {
   )
 }
 
+/** The return's GST credit note (E51); issued when the return completed, or on this first download. */
+function CreditNoteButton({ request }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const download = async () => {
+    setBusy(true)
+    try {
+      const { blob, filename } = await adminReturnsApi.creditNote(request._id)
+      saveBlob(blob, filename)
+    } catch (error) {
+      toast.show(error.message, { tone: 'error' })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Button size="sm" variant="outline" className="mt-2" onClick={download} loading={busy}>
+      <Icon name="archive" className="size-4" />
+      GST credit note{request.creditNote?.number ? ` (${request.creditNote.number})` : ''}
+    </Button>
+  )
+}
+
 export function ReturnDetailPage() {
   const { id } = useParams()
   const queryClient = useQueryClient()
@@ -326,6 +351,7 @@ export function ReturnDetailPage() {
                     {data.refundNote ? ` · ${data.refundNote}` : ''}
                   </p>
                 ) : null}
+                {data.status === 'completed' && data.refundAmount > 0 ? <CreditNoteButton request={data} /> : null}
               </div>
             )}
           </Panel>

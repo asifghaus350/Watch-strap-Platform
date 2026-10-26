@@ -17,6 +17,8 @@ const { appUrl, sendEmail } = require("../email/mailer");
 const { returnUpdateEmail } = require("../email/templates");
 const { getSettings } = require("../settings/settings.service");
 const { forCustomer, returnableLines } = require("./returnInfo");
+const CreditNote = require("../../models/CreditNote");
+const creditNotes = require("../orders/creditNote.service");
 
 /**
  * Return requests (customer item 6). The customer picks the items of a
@@ -242,8 +244,11 @@ const getReturn = async (id) => {
   const payment = order ? await Payment.findOne({ orderId: order._id }).select("provider status").lean() : null;
   const whole = order ? coversWholeOrder(order, request) : false;
   if (order?.guestEmail && request.userId) request.userId.email = order.guestEmail;
+  const creditNote = await CreditNote.findOne({ returnId: request._id, number: { $exists: true } }).select("number issuedAt").lean();
   return {
     ...request,
+    // The GST credit note (E51), once issued.
+    creditNote: creditNote ? { number: creditNote.number, issuedAt: creditNote.issuedAt } : null,
     customer: request.userId,
     userId: request.userId?._id ?? null,
     order: order && {
@@ -386,6 +391,7 @@ const completeReturn = async (id, { refundAmount, note }, staff) => {
       throw error;
     }
     // The order's own "returned" update tells the customer about the refund.
+    await creditNotes.issueQuietly(await ReturnRequest.findById(id).lean());
     return getReturn(id);
   }
 
@@ -400,6 +406,7 @@ const completeReturn = async (id, { refundAmount, note }, staff) => {
     : done.refundId
       ? `Your refund of ${formatRupees(amount)} is on its way to your original payment method (usually 5 to 7 working days).`
       : `Your refund of ${formatRupees(amount)} is being sent by our team; we will tell you if we need your UPI ID or bank details.`;
+  await creditNotes.issueQuietly(done);
   await tellCustomer(done, order, "completed", [`Your return ${done.returnNumber} (order ${order.orderNumber}) is complete:`, ...itemWords(done.items), refundLine, ...words]);
   return getReturn(id);
 };
@@ -416,6 +423,18 @@ const closeForReturnedOrder = async (order, by) => {
       $push: { history: { status: "completed", by, note: "The whole order was marked returned" } },
     }
   );
+};
+
+/**
+ * A return's GST credit note as a PDF (E51), issued on first request:
+ * staff for any return, a customer (or guest link) for their own.
+ */
+const creditNotePdf = async (returnId, { orderId, userId } = {}) => {
+  const filter = { _id: returnId, ...(orderId ? { orderId } : {}), ...(userId ? { userId } : {}) };
+  const request = await ReturnRequest.findOne(filter).lean();
+  if (!request) throw new AppError("Return request not found", 404);
+  const note = await creditNotes.creditNoteFor(request);
+  return { note, pdf: await creditNotes.renderCreditNotePdf(note) };
 };
 
 /** Open requests waiting for the team: new ones to decide and approved ones to receive. */
@@ -435,6 +454,7 @@ module.exports = {
   completeReturn,
   closeForReturnedOrder,
   countOpen,
+  creditNotePdf,
   suggestedRefund,
   nextReturnNumber,
 };

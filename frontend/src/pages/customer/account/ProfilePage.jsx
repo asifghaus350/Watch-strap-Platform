@@ -356,6 +356,35 @@ function WhatsAppSection({ user, onSaved }) {
   )
 }
 
+/** "You left something in your cart" emails (E50): on unless turned off here or from the email's link. */
+function CartRemindersSection({ user, onSaved }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  if (!user.email) return null
+
+  const change = async (cartReminders) => {
+    setBusy(true)
+    try {
+      const { data } = await authApi.updateProfile({ cartReminders })
+      onSaved(data.user)
+      toast.show(cartReminders ? 'Cart reminder emails are on' : 'Cart reminder emails are off')
+    } catch (error) {
+      toast.show(error.message, { tone: 'error' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Section title="Cart reminders" description="One email when you leave something in your cart for a few hours.">
+      <label className="flex cursor-pointer items-center gap-3 text-sm">
+        <input type="checkbox" checked={user.cartReminders !== false} disabled={busy} onChange={(event) => change(event.target.checked)} className="size-4 accent-ink" />
+        Email me about items left in my cart
+      </label>
+    </Section>
+  )
+}
+
 function SessionsSection() {
   const { logoutEverywhere } = useAuth()
   const navigate = useNavigate()
@@ -478,6 +507,7 @@ export default function ProfilePage() {
         }}
       />
       <WhatsAppSection user={user} onSaved={saved} />
+      {isStaff(user) ? null : <CartRemindersSection user={user} onSaved={saved} />}
       <SessionsSection />
       {/* Staff accounts are closed by the owner, not from here. */}
       {isStaff(user) ? null : <CloseAccountSection hasPassword={hasPassword} />}

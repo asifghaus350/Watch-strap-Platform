@@ -613,6 +613,13 @@ const collection = {
           body: { items: [{ variantId: "{{variantId}}", quantity: 1 }] },
           description: "Quantities are capped at what is in stock; unavailable items are skipped.",
         }),
+        request("Cart reminders off: wrong link", "POST", "/api/cart/reminders/off", {
+          auth: "none",
+          body: { userId: "000000000000000000000000", key: "00000000000000000000000000000000" },
+          statusTest: statusIs(400),
+          description:
+            "E50: the link in the cart reminder email ({ userId, key }, the key an HMAC of the id). A signed-in customer whose cart has not changed for Store settings' cartReminderHours (6) gets one email; any change to the cart allows one more. Also PUT /api/auth/profile { cartReminders }.",
+        }),
       ],
       "Logged-in customer (Asha from the seed data). Every id is checked against its owner: another customer's id is a 404."
     ),
@@ -984,6 +991,16 @@ const collection = {
         request("Mark returned", "PATCH", "/api/orders/{{mockOrderId}}/status", {
           body: { status: "returned", note: "Strap too short" },
           description: "Stock goes back and the payment is marked refunded. An open return request of the order is closed as completed.",
+        }),
+        request("Credit note of the return", "GET", "/api/returns/{{returnId}}/credit-note", {
+          statusTest: statusIs(200, 400),
+          description:
+            "E51: the GST credit note PDF (CN/YY-YY/NNNNN) of a completed return with a refund, against the order's invoice; issued when the return completes or on first download. The customer gets it from GET /api/orders/:id/returns/:returnId/credit-note. 400 while the return is open or had no refund.",
+        }),
+        request("Buy again", "POST", "/api/orders/{{mockOrderId}}/buy-again", {
+          auth: "customer",
+          description:
+            "E49: the order's items back in the cart → { cart, added: [{ name, quantity, short }], skipped: [{ name, reason }] }. Free gifts and vintage pieces are left out; sold-out or switched-off items are skipped; quantities are capped at the stock. 403 for a guest order link.",
         }),
         request("Complete a closed return", "PATCH", "/api/returns/{{returnId}}/complete", {
           body: { note: "Refunded by UPI" },

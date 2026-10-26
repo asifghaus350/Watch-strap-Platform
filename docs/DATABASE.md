@@ -117,6 +117,7 @@ A customer or admin account.
 | `tokenVersion` | Number | Default `0`. Embedded in every JWT as `tv`. |
 | `isGuest` | Boolean | Default `false`. `true` for the user made by guest checkout (D44) for one order. It has no email, phone or password, so nobody can sign in to it; its token opens only its order and payment (`middleware/auth.js`). |
 | `guestEmail` | String | Lowercase. A guest's checkout email. Not unique: a guest may order many times, and the email may belong to an account too. |
+| `cartReminders` | Boolean | Default `true`. Cart reminder emails (E50); turned off from the email's link or the profile. |
 | `deletedAt` | Date | Default `null`. Set when the customer closed their account (customer item 7, `auth/accountDeletion.service.js`): the account is kept as an inactive shell named "Former customer" without email, phone, password or Google link, so its orders and invoices still add up. Email and password are not required once it is set. |
 
 **Indexes**
@@ -180,6 +181,7 @@ One cart per customer. It stores only variant ids and quantities. Prices, stock 
 | `items[].quantity` | Number | Required, at least 1, must be an integer. |
 | `items[].addedAt` | Date | Default `Date.now`. |
 | `revision` | Number | Bumped by every change. Carts saved before it existed have none. |
+| `reminderSentAt` | Date | Default `null`. When the cart reminder email went out (E50); `mutateCart` clears it on every change. |
 
 **Indexes**
 
@@ -935,6 +937,10 @@ A vintage piece held for one shopper at checkout. `variantId` (unique), `holder`
 ### Invoice (Part 4)
 
 One per order (`orderId` unique; claimed first, then numbered), `number` unique when set (partial index; `WSC/26-27/00001`, counter `invoice-<fy>` in `Counter` without `lastUsedAt`, so it never expires), `issuedAt`, `seller` and `buyer` copies, `intraState`, `lines [{ description, sku, hsn, quantity, serialNumbers, rate, gross, taxable, cgst, sgst, igst }]`, `totals`. Written once, never updated.
+
+### CreditNote (E51)
+
+One per completed return request with a refund (`returnId` unique; claimed first, then numbered), `number` unique when set (`CN/26-27/00001`, counter `credit-note-<fy>` without `lastUsedAt`), `returnNumber`, `orderId`, `orderNumber`, `invoiceNumber`, `issuedAt`, `seller` and `buyer` (copied from the invoice), `intraState`, `lines` (as the invoice's), `totals` (`total` = the refund). Written once, never updated. Index `{ orderId }`.
 
 ### PromoTile (Part 2)
 
