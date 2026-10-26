@@ -46,6 +46,7 @@ export default function CustomerDetailPage() {
   const toast = useToast()
   const [editing, setEditing] = useState(false)
   const [toggling, setToggling] = useState(false)
+  const [closing, setClosing] = useState(false)
   const [page, setPage] = useState(1)
 
   const account = useQuery({
@@ -86,6 +87,14 @@ export default function CustomerDetailPage() {
     queryClient.invalidateQueries({ queryKey: ['admin', 'users'] })
   }
 
+  // A customer asked (by phone or email) for their account to be deleted.
+  const closeAccount = async () => {
+    const { message } = await adminUserApi.close(user._id)
+    toast.show(message)
+    await account.refetch()
+    queryClient.invalidateQueries({ queryKey: ['admin', 'users'] })
+  }
+
   const toggle = async () => {
     const { data } = await adminUserApi.setStatus(user._id, !user.isActive)
     refresh(data.user)
@@ -101,7 +110,7 @@ export default function CustomerDetailPage() {
             {user.name}
             {isStaff(user) ? <Badge tone="info">{ROLE_LABELS[user.role]}</Badge> : null}
             {user.isGuest ? <Badge tone="muted">Guest checkout</Badge> : null}
-            <StatusPill active={user.isActive} />
+            {user.deletedAt ? <Badge tone="muted">Closed {formatDate(user.deletedAt)}</Badge> : <StatusPill active={user.isActive} />}
           </span>
         }
         description={
@@ -128,7 +137,7 @@ export default function CustomerDetailPage() {
         }
         actions={
           // Only an admin edits accounts and roles (D45).
-          me?.role !== 'admin' || user.isGuest ? null : (
+          me?.role !== 'admin' || user.isGuest || user.deletedAt ? null : (
           <>
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               Edit
@@ -136,6 +145,11 @@ export default function CustomerDetailPage() {
             {isSelf ? null : (
               <Button variant="outline" size="sm" onClick={() => setToggling(true)} className={user.isActive ? 'text-sale' : ''}>
                 {user.isActive ? 'Deactivate account' : 'Activate account'}
+              </Button>
+            )}
+            {isSelf || isStaff(user) ? null : (
+              <Button variant="outline" size="sm" onClick={() => setClosing(true)} className="text-sale">
+                Close account
               </Button>
             )}
           </>
@@ -192,6 +206,15 @@ export default function CustomerDetailPage() {
         tone={user.isActive ? 'danger' : 'primary'}
         onConfirm={toggle}
         onClose={() => setToggling(false)}
+      />
+
+      <ConfirmDialog
+        open={closing}
+        title={`Close the account of ${user.name}?`}
+        message="Only when the customer asked for it. Their name, email, mobile number, addresses, cart, wishlist and saved watches are deleted and they are signed out everywhere; their orders and invoices are kept, and reviews stay as a verified buyer. They get an email saying so. This cannot be undone."
+        confirmLabel="Close account"
+        onConfirm={closeAccount}
+        onClose={() => setClosing(false)}
       />
     </div>
   )

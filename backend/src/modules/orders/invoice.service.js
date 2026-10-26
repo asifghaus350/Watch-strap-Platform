@@ -317,4 +317,4 @@ const renderInvoicePdf = (invoice, { creditNote = false } = {}) =>
     doc.end();
   });
 
-module.exports = { discountShares, buildInvoice, invoiceFor, renderInvoicePdf, financialYear, nextInvoiceNumber, taxLine, share, ISSUABLE };
+module.exports = { SHIPPING_SAC, discountShares, buildInvoice, invoiceFor, renderInvoicePdf, financialYear, nextInvoiceNumber, taxLine, share, ISSUABLE };

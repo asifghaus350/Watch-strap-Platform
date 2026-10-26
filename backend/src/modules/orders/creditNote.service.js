@@ -2,7 +2,7 @@ const Counter = require("../../models/Counter");
 const CreditNote = require("../../models/CreditNote");
 const Order = require("../../models/Order");
 const AppError = require("../../errors/AppError");
-const { financialYear, invoiceFor, renderInvoicePdf, share, taxLine } = require("./invoice.service");
+const { SHIPPING_SAC, financialYear, invoiceFor, renderInvoicePdf, share, taxLine } = require("./invoice.service");
 
 /**
  * GST credit notes (E51) for completed return requests with a refund. The
@@ -27,12 +27,21 @@ const nextCreditNoteNumber = async (date = new Date()) => {
   return `${PREFIX}/${fy}/${String(counter.seq).padStart(5, "0")}`;
 };
 
-/** The note's lines: which invoice lines come back, and how many units of each. */
-const returnedLines = (invoice, request) => {
+/**
+ * The note's lines: which invoice lines come back, and how many units of
+ * each. A whole return takes back every unit still out (units of earlier
+ * partial returns had their own notes) and the delivery charge.
+ */
+const returnedLines = (invoice, request, order) => {
   const sold = invoice.lines.filter((line) => line.gross > 0);
-  if (request.wholeOrder) return sold.map((line) => ({ line, quantity: line.quantity }));
+  const delivery = sold.filter((line) => line.hsn === SHIPPING_SAC && !line.sku);
+  const items = request.wholeOrder
+    ? order.items
+        .filter((item) => !item.isGift && item.quantity - (item.returnedQuantity || 0) > 0)
+        .map((item) => ({ sku: item.sku, quantity: item.quantity - (item.returnedQuantity || 0) }))
+    : request.items;
   const used = new Set();
-  return request.items
+  const goods = items
     .map((item) => {
       // Lines are matched by SKU; the same SKU twice (rare) takes the next unused line.
       const index = sold.findIndex((line, at) => line.sku === item.sku && !used.has(at));
@@ -41,10 +50,11 @@ const returnedLines = (invoice, request) => {
       return { line: sold[index], quantity: Math.min(item.quantity, sold[index].quantity) };
     })
     .filter(Boolean);
+  return request.wholeOrder ? [...goods, ...delivery.map((line) => ({ line, quantity: line.quantity }))] : goods;
 };
 
-const buildCreditNote = (invoice, request) => {
-  const parts = returnedLines(invoice, request);
+const buildCreditNote = (invoice, request, order) => {
+  const parts = returnedLines(invoice, request, order);
   if (!parts.length) throw new AppError("The returned items are not on the invoice", 500);
   const grosses = share(
     request.refundAmount,
@@ -80,7 +90,7 @@ const creditNoteFor = async (request) => {
   const order = await Order.findById(request.orderId).lean();
   if (!order) throw new AppError("Order not found", 404);
   const invoice = await invoiceFor(order);
-  const content = buildCreditNote(invoice, request);
+  const content = buildCreditNote(invoice, request, order);
 
   // Claimed first, like invoices, so two requests at once cannot both take a number.
   const claim = await CreditNote.collection.updateOne(

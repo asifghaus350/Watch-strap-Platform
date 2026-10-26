@@ -101,6 +101,9 @@ Code (Claude can build these):
 - [x] E50. **Cart reminder email.** Done 2026-10-26: also a switch in the profile. A signed-in customer who leaves items in the cart gets one reminder after some hours; on/off and the number of hours in Store settings, an unsubscribe link.
 - [x] E51. **GST credit note for partial returns.** Done 2026-10-26: for every completed return with a refund (whole or partial), customer and staff download. A return that takes back only some items refunds the money but makes no credit note against the invoice yet.
 
+- [x] E52. **Credit note for an order marked returned on its own page.** Done 2026-10-27: the return is recorded as a completed request and gets its credit note.
+- [x] E53. **The owner closes a customer's account on request.** Done 2026-10-27: "Close account" on the admin customer page (privacy requests by phone or email).
+
 Asif's (accounts, data and paperwork): B23 live deployment (then M10 Part 4 launch QA), D40 photos and data, D41 policy texts review, D42 Razorpay, D46 MSG91, D47 SMTP, D48 Shiprocket and WhatsApp.
 
 Suggested order: A1 and C28 first (small and quick), then M7 Part 4.

@@ -412,17 +412,53 @@ const completeReturn = async (id, { refundAmount, note }, staff) => {
 };
 
 /**
- * An order marked returned on its own page (the whole parcel came back)
- * closes its open request, so it does not wait for a decision forever.
+ * An order marked returned on its own page (the whole parcel came back):
+ * its open request is completed, or, when there was none, a completed
+ * request is recorded for the units still out, so the return is on the
+ * Returns screen and the customer's order page and gets its GST credit
+ * note (E51) like any other. The refund is what the step paid back.
  */
 const closeForReturnedOrder = async (order, by) => {
-  await ReturnRequest.updateMany(
+  const refund = order.paymentStatus === "refunded" ? order.total - (order.refundedAmount || 0) : 0;
+  const done = { status: "completed", wholeOrder: true, refundAmount: refund };
+  let request = await ReturnRequest.findOneAndUpdate(
     { orderId: order._id, status: { $in: OPEN_RETURN_STATUSES } },
-    {
-      $set: { status: "completed", wholeOrder: true, refundAmount: order.paymentStatus === "refunded" ? order.total : 0 },
-      $push: { history: { status: "completed", by, note: "The whole order was marked returned" } },
-    }
-  );
+    { $set: done, $push: { history: { status: "completed", by, note: "The whole order was marked returned" } } },
+    { returnDocument: "after" }
+  ).lean();
+
+  if (!request) {
+    const items = order.items
+      .map((item, index) => ({ item, index, quantity: item.quantity - (item.returnedQuantity || 0) }))
+      .filter(({ item, quantity }) => !item.isGift && quantity > 0)
+      .map(({ item, index, quantity }) => ({
+        index,
+        variantId: item.variantId,
+        productName: item.productName,
+        variantName: item.variantName,
+        sku: item.sku,
+        image: item.image,
+        kind: item.kind,
+        condition: item.condition,
+        quantity,
+      }));
+    // Everything already came back through partial returns: nothing new to record.
+    if (!items.length) return;
+    request = (
+      await ReturnRequest.create({
+        returnNumber: await nextReturnNumber(),
+        orderId: order._id,
+        orderNumber: order.orderNumber,
+        userId: order.userId,
+        items,
+        reason: "other",
+        details: "Marked returned by the store",
+        ...done,
+        history: [{ status: "completed", by, note: "Marked returned on the order page" }],
+      })
+    ).toObject();
+  }
+  await creditNotes.issueQuietly(request);
 };
 
 /**

@@ -11,6 +11,8 @@ const { outbox: emails } = require("../src/modules/email/mailer");
 const { settleOrderUpdates } = require("../src/modules/notifications/orderUpdates.service");
 const { settleStaffAlerts } = require("../src/modules/notifications/staffAlerts.service");
 const { sendCartReminders, reminderKey } = require("../src/modules/cart/cartReminder.service");
+const ReturnRequest = require("../src/models/ReturnRequest");
+const ActivityLog = require("../src/models/ActivityLog");
 
 beforeAll(db.connect);
 afterEach(db.clear);
@@ -178,5 +180,83 @@ describe("GST credit notes (E51)", () => {
     const res = await api().get(`/api/returns/${request._id}/credit-note`).set(bearer(staff.token));
     expect(res.status).toBe(400);
     expect(res.body.message).toBe("A credit note is made once the return is complete with a refund");
+  });
+});
+
+describe("an order marked returned on its own page", () => {
+  it("records the return and credits the whole invoice, delivery included", async () => {
+    const { tan } = await seedShop();
+    const buyer = await shopper([[tan, 1]]);
+    const order = (await buyer.placeOrder()).body.data; // ₹999 + ₹99 delivery
+    const staff = await admin();
+    for (const status of ["confirmed", "processing", "shipped", "delivered", "returned"]) await staff.setStatus(order._id, status);
+
+    const [request] = await ReturnRequest.find({ orderId: order._id }).lean();
+    expect(request).toMatchObject({ status: "completed", wholeOrder: true, reason: "other", refundAmount: order.total, items: [{ sku: "CT-TAN", quantity: 1 }] });
+    const note = await CreditNote.findOne({ returnId: request._id }).lean();
+    expect(note.totals.total).toBe(order.total);
+    expect(note.lines.map((line) => [line.sku, line.gross])).toEqual([
+      ["CT-TAN", 99900],
+      ["", 9900],
+    ]);
+    const mine = (await api().get(`/api/orders/${order._id}`).set(bearer(buyer.token))).body.data.returns;
+    expect(mine).toMatchObject([{ status: "completed", creditNoteNumber: note.number }]);
+  });
+
+  it("after a partial return, credits only what was still out", async () => {
+    const flow = await deliveredOrder();
+    const first = await returnFlow(flow, [{ index: 0, quantity: 1 }], { refundAmount: 90000 });
+    await flow.staff.setStatus(flow.order._id, "returned");
+
+    const second = await ReturnRequest.findOne({ orderId: flow.order._id, _id: { $ne: first._id } }).lean();
+    expect(second).toMatchObject({ wholeOrder: true, refundAmount: flow.order.total - 90000 });
+    expect(second.items.map((item) => [item.sku, item.quantity])).toEqual([
+      ["CT-TAN", 1],
+      ["CT-BLK", 1],
+    ]);
+    const note = await CreditNote.findOne({ returnId: second._id }).lean();
+    expect(note.totals.total).toBe(flow.order.total - 90000);
+    expect(note.lines.map((line) => [line.sku, line.quantity])).toEqual([
+      ["CT-TAN", 1],
+      ["CT-BLK", 1],
+    ]);
+  });
+});
+
+describe("the owner closes a customer's account on request", () => {
+  const close = (token, id) => api().post(`/api/users/${id}/close`).set(bearer(token));
+
+  it("deletes the personal details, keeps the orders and logs who did it", async () => {
+    const { order, buyer, staff } = await deliveredOrder();
+    const closed = await close(staff.token, buyer.user._id);
+    expect(closed.status).toBe(200);
+    expect(closed.body.message).toBe("The account of Test User is closed");
+    expect(closed.body.data).toEqual({ keptOrders: 1, closedName: "Test User" });
+
+    const shell = await User.findById(buyer.user._id).lean();
+    expect(shell).toMatchObject({ name: "Former customer", isActive: false });
+    expect(shell).not.toHaveProperty("email");
+    expect(await Order.countDocuments({ _id: order._id })).toBe(1);
+    expect(emails.some((email) => email.to === buyer.user.email && email.subject.includes("account is closed"))).toBe(true);
+    expect((await api().get("/api/auth/profile").set(bearer(buyer.token))).status).toBe(401);
+    expect((await close(staff.token, buyer.user._id)).body.message).toBe("This account is already closed");
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const [entry] = await ActivityLog.find({ action: "user.close" }).lean();
+    expect(entry.summary).toBe("Closed the account of Test User at their request");
+  });
+
+  it("is for the owner only, never a staff account, and waits for open orders", async () => {
+    const { tan } = await seedShop();
+    const buyer = await shopper([[tan, 1]]);
+    const order = (await buyer.placeOrder()).body.data;
+    const staff = await admin();
+    const { user: ops, token: opsToken } = await createUser({ role: "operations" });
+
+    expect((await close(opsToken, buyer.user._id)).status).toBe(403);
+    expect((await close(staff.token, ops._id)).body.message).toBe("Change this account's role to customer before closing it");
+    const blocked = await close(staff.token, buyer.user._id);
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.message).toBe(`Order ${order.orderNumber} is still on its way. Close the account once it is delivered or cancelled.`);
   });
 });
