@@ -120,6 +120,20 @@ const UserSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+
+    /**
+     * Two-step sign-in for staff (auth/twoFactor.service.js). The secret is
+     * encrypted, recovery codes are hashes, lastStep stops a code being used
+     * twice; none of them is ever loaded unless asked for.
+     */
+    twoFactor: {
+      enabled: { type: Boolean, default: false },
+      enabledAt: { type: Date, default: null },
+      secret: { type: String, select: false, default: null },
+      pendingSecret: { type: String, select: false, default: null },
+      recoveryCodes: { type: [String], select: false, default: undefined },
+      lastStep: { type: Number, select: false, default: null },
+    },
   },
   {
     timestamps: true,
@@ -175,6 +189,8 @@ UserSchema.methods.toJSON = function () {
   delete user.password;
   delete user.tokenVersion;
   delete user.__v;
+  // Only whether it is on: never the secret or the recovery codes.
+  user.twoFactor = { enabled: Boolean(this.twoFactor?.enabled) };
 
   return user;
 };

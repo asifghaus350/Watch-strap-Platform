@@ -110,6 +110,31 @@ function InvoiceButton({ order }) {
   )
 }
 
+/** The packing slip: what goes in the box, where it goes, what the courier collects (confirmed orders on). */
+function PackingSlipButton({ order }) {
+  const toast = useToast()
+  const { user } = useAuth()
+  const [busy, setBusy] = useState(false)
+  if (!can(user, 'fulfilment') || !['confirmed', 'processing', 'shipped', 'delivered'].includes(order.orderStatus)) return null
+  const download = async () => {
+    setBusy(true)
+    try {
+      const { blob, filename } = await orderApi.packingSlip(order._id)
+      saveBlob(blob, filename)
+    } catch (error) {
+      toast.show(error.message, { tone: 'error' })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Button size="sm" variant="outline" className="mt-3" onClick={download} loading={busy}>
+      <Icon name="box" className="size-4" />
+      Packing slip
+    </Button>
+  )
+}
+
 /** The forward steps an admin can take, in words, with a hint for the note. */
 const STEPS = {
   confirmed: { action: 'Confirm order', hint: 'e.g. Called the customer to confirm the COD order' },
@@ -661,7 +686,10 @@ export default function OrderDetailPage() {
                 </Row>
               ) : null}
             </dl>
-            <InvoiceButton order={order} />
+            <div className="flex flex-wrap gap-2">
+              <InvoiceButton order={order} />
+              <PackingSlipButton order={order} />
+            </div>
           </Panel>
 
           <SerialsPanel key={order.updatedAt} order={order} onSave={saveSerials} />

@@ -5,6 +5,7 @@ import { can } from '../utils/permissions'
 
 import AdminLayout from './AdminLayout'
 import ActivityPage from './pages/ActivityPage'
+import SecurityPage from './pages/SecurityPage'
 import CatalogSettingsPage from './pages/CatalogSettingsPage'
 import { GalleryAdminPage, SubscribersPage, SupportInboxPage, SupportRequestAdminPage } from './pages/CommunityAdminPages'
 import CompatibilityPage from './pages/CompatibilityPage'
@@ -93,6 +94,8 @@ export default function AdminApp() {
         <Route path="settings" element={<Allowed area="admin"><StoreSettingsPage /></Allowed>} />
         <Route path="homepage" element={<Allowed area="admin"><HomepagePage /></Allowed>} />
         <Route path="activity" element={<Allowed area="admin"><ActivityPage /></Allowed>} />
+        {/* Every staff member: their own two-step sign-in. */}
+        <Route path="security" element={<Allowed area="dashboard"><SecurityPage /></Allowed>} />
         <Route path="*" element={<AdminNotFound />} />
       </Route>
     </Routes>

@@ -189,6 +189,9 @@ const orderSchema = new mongoose.Schema(
 
     statusHistory: [statusEventSchema],
 
+    // When the store team was emailed about this new order (sent once).
+    staffAlertedAt: { type: Date, default: null },
+
     // Optional delivery instructions from the customer.
     notes: {
       type: String,

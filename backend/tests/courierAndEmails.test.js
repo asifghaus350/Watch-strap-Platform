@@ -8,10 +8,13 @@ const { outbox: texts } = require("../src/modules/notifications/sms");
 const { outbox: whatsapps } = require("../src/modules/notifications/whatsapp");
 const { settleOrderUpdates } = require("../src/modules/notifications/orderUpdates.service");
 const shiprocket = require("../src/modules/shipping/shiprocket");
+const StoreSettings = require("../src/models/StoreSettings");
+const { settleStaffAlerts } = require("../src/modules/notifications/staffAlerts.service");
 
 beforeAll(db.connect);
 afterEach(async () => {
   await settleOrderUpdates();
+  await settleStaffAlerts();
   await db.clear();
   jest.restoreAllMocks();
   delete process.env.SMS_PROVIDER;
@@ -21,7 +24,9 @@ afterEach(async () => {
   shiprocket.forgetToken();
 });
 afterAll(db.disconnect);
-beforeEach(() => {
+beforeEach(async () => {
+  // These tests count the customer's emails; the team's alerts have their own (staffAlerts.test.js).
+  await StoreSettings.create({ key: "store", alertNewOrders: false, alertLowStock: false });
   emails.length = 0;
   texts.length = 0;
   whatsapps.length = 0;

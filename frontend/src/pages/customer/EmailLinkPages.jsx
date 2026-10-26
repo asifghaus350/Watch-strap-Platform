@@ -108,7 +108,7 @@ export function ResetPasswordPage() {
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token') || ''
   const navigate = useNavigate()
-  const { startSession } = useAuth()
+  const { finishSignIn } = useAuth()
   const [values, setValues] = useState({ password: '', confirm: '' })
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
@@ -149,8 +149,9 @@ export function ResetPasswordPage() {
     setBusy(true)
     try {
       const { data } = await authApi.resetPassword(token, values.password)
-      startSession(data)
-      navigate(data.user.role === 'admin' ? '/admin' : '/account', { replace: true, state: { passwordReset: true } })
+      // Staff with two-step sign-in enter their code before the session starts.
+      const session = await finishSignIn(data)
+      navigate(session.user.role === 'admin' ? '/admin' : '/account', { replace: true, state: { passwordReset: true } })
     } catch (err) {
       setFormError(err.message)
     } finally {

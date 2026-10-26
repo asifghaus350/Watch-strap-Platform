@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const staffAlerts = require("./staffAlerts.service");
 
 const Notification = require("../../models/Notification");
 const Order = require("../../models/Order");
@@ -167,6 +168,8 @@ const deliver = async (orderId, event) => {
  * @param {"placed" | "shipped" | "delivered" | "cancelled" | "returned"} event
  */
 const notifyOrder = (orderId, event) => {
+  // The store team hears about every new order too.
+  if (event === "placed") staffAlerts.alertNewOrder(orderId);
   const job = new Promise((resolve) => setImmediate(resolve))
     .then(() => deliver(orderId, event))
     .catch((error) => console.error(`[order updates] Could not send "${event}" for order ${orderId}: ${error.message}`))

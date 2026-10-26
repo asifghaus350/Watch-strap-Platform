@@ -11,6 +11,10 @@ const storeDefaults = Object.freeze({
   // A photo behind the Watch Reborn footer ("" for the plain green).
   rebornFooterImage: "",
   supportEmail: "support@watchstrap.local",
+  // Alerts for the store team ("" sends them to the support email).
+  alertEmail: "",
+  alertNewOrders: true,
+  alertLowStock: true,
   supportPhone: "",
   supportHours: "We reply within 1 business day",
   // A 10-digit Indian mobile number for "Chat with us on WhatsApp"; empty hides it.

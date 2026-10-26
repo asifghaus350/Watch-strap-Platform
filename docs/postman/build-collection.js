@@ -173,6 +173,14 @@ const collection = {
           save("customerId", "pm.response.json().data.user._id"),
         ],
       }),
+      request("Two-step sign-in: status (staff)", "GET", "/api/auth/2fa", {
+        description: "Staff accounts can turn on a 6-digit code from an authenticator app (POST /api/auth/2fa/setup, then /enable with the first code). With it on, sign-in answers { twoFactorRequired, challenge } and POST /api/auth/login/2fa gives the session.",
+      }),
+      request("Two-step sign-in: expired challenge", "POST", "/api/auth/login/2fa", {
+        auth: "none",
+        body: { challenge: "not-a-challenge", code: "123456" },
+        statusTest: statusIs(401),
+      }),
       request("Register customer", "POST", "/api/auth/register", {
         auth: "none",
         body: {
@@ -631,6 +639,10 @@ const collection = {
           statusTest: 'pm.test("same order, not a new one", () => pm.response.to.have.status(200));',
           description: "Same Idempotency-Key → returns the first order with 200 instead of placing another.",
         }),
+        request("Packing slip before confirmation", "GET", "/api/orders/{{orderId}}/packing-slip", {
+          statusTest: statusIs(400),
+          description: "Staff who pack orders (fulfilment area): a PDF with what goes in the box, the address and what the courier collects. A pending order has nothing to pack yet; once confirmed this answers application/pdf.",
+        }),
         request("Invoice before confirmation", "GET", "/api/orders/{{orderId}}/invoice", {
           auth: "customer",
           statusTest: statusIs(400),
@@ -1033,6 +1045,11 @@ const collection = {
         body: { variantId: "{{variantId}}", change: -1, reason: "Damaged in storage" },
       }),
       request("Stock history", "GET", "/api/inventory/{{variantId}}/history"),
+      request("Bulk update from a CSV: preview", "POST", "/api/inventory/bulk-update/preview", {
+        body: { csv: "SKU,Low-stock alert at,Active\nPWL-41-BLACK,5,yes\n" },
+        description:
+          "The inventory CSV export is the template: edit Stock, Low-stock alert at, Price (INR), Was price (INR) or Active and send its text. The preview saves nothing; POST /api/inventory/bulk-update applies a file with no problems.",
+      }),
     ]),
 
     folder("Coupons (admin)", [

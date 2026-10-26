@@ -110,4 +110,43 @@ const newsletterEmail = ({ storeName, subject, html, text, unsubscribeUrl }) => 
 </table></td></tr></table></body></html>`,
 });
 
-module.exports = { passwordResetEmail, verifyEmailEmail, backInStockEmail, orderUpdateEmail, supportReceivedEmail, supportReplyEmail, newsletterEmail };
+/** For the store team: a new order to pack. */
+const newOrderAlertEmail = ({ storeName, orderNumber, customer, place, total, payment, items, hasWatch, url }) => {
+  const lines = [
+    `${customer}${place ? ` (${place})` : ""} placed order ${orderNumber}: ${total}, ${payment}.`,
+    ...items,
+    ...(hasWatch ? ["It has a watch: enter its serial number before it ships."] : []),
+  ];
+  const footer = "You get this email because new-order alerts are on in Store settings.";
+  return {
+    subject: `New order ${orderNumber} · ${total} · ${storeName}`,
+    text: `${lines.join("\n")}\n\nOpen the order: ${url}\n\n${footer}`,
+    html: layout({ storeName, heading: "New order", lines, button: "Open the order", url, footer }),
+  };
+};
+
+/** For the store team: a product fell to its low-stock level. */
+const lowStockAlertEmail = ({ storeName, product, sku, stock, threshold, url }) => {
+  const lines = [
+    stock > 0 ? `${product} (${sku}) is running low: ${stock} left (alert level ${threshold}).` : `${product} (${sku}) has sold out.`,
+    "Restock it, or turn it off if it will not come back.",
+  ];
+  const footer = "You get this email because low-stock alerts are on in Store settings.";
+  return {
+    subject: `${stock > 0 ? "Low stock" : "Sold out"}: ${product} (${sku}) · ${storeName}`,
+    text: `${lines.join("\n\n")}\n\nOpen inventory: ${url}\n\n${footer}`,
+    html: layout({ storeName, heading: stock > 0 ? "Running low" : "Sold out", lines, button: "Open inventory", url, footer }),
+  };
+};
+
+module.exports = {
+  passwordResetEmail,
+  verifyEmailEmail,
+  backInStockEmail,
+  orderUpdateEmail,
+  supportReceivedEmail,
+  supportReplyEmail,
+  newsletterEmail,
+  newOrderAlertEmail,
+  lowStockAlertEmail,
+};

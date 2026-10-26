@@ -22,6 +22,14 @@ export const authApi = {
   /** Sets the password from an emailed link; returns { user, token }. */
   resetPassword: (token, password) => request({ method: 'post', url: '/auth/reset-password', data: { token, password } }),
   verifyEmail: (token) => request({ method: 'post', url: '/auth/verify-email', data: { token } }),
+  /** The second step of a staff sign-in: { challenge, code } gives { user, token }. */
+  completeTwoFactor: (challenge, code) => request({ method: 'post', url: '/auth/login/2fa', data: { challenge, code } }),
+  twoFactorStatus: () => request({ url: '/auth/2fa' }),
+  twoFactorSetup: () => request({ method: 'post', url: '/auth/2fa/setup' }),
+  twoFactorEnable: (code) => request({ method: 'post', url: '/auth/2fa/enable', data: { code } }),
+  /** { password?, code } */
+  twoFactorDisable: (body) => request({ method: 'post', url: '/auth/2fa/disable', data: body }),
+  twoFactorRecoveryCodes: (code) => request({ method: 'post', url: '/auth/2fa/recovery-codes', data: { code } }),
   resendVerification: () => request({ method: 'post', url: '/auth/verify-email/resend' }),
   /** { name?, email?, currentPassword?, avatar? } */
   updateProfile: (body) => request({ method: 'put', url: '/auth/profile', data: body }),
@@ -166,6 +174,12 @@ export const orderApi = {
     const match = /filename="([^"]+)"/.exec(response.headers['content-disposition'] || '')
     return { blob: response.data, filename: match?.[1] ?? 'invoice.pdf' }
   },
+  /** Staff who pack orders: the packing slip PDF as a Blob. */
+  packingSlip: async (id) => {
+    const response = await api.get(`/orders/${id}/packing-slip`, { responseType: 'blob' })
+    const match = /filename="([^"]+)"/.exec(response.headers['content-disposition'] || '')
+    return { blob: response.data, filename: match?.[1] ?? 'packing-slip.pdf' }
+  },
   /** Staff: each watch unit's serial number, [{ index, serialNumbers }]. */
   setSerials: (id, items) => request({ method: 'patch', url: `/orders/${id}/serials`, data: { items } }),
   /** Staff: move an order along its lifecycle; marking it shipped may carry the courier details. */
@@ -285,6 +299,10 @@ export const adminInventoryApi = {
   /** change is signed: +10 received, -2 damaged. */
   adjust: (body) => request({ method: 'post', url: '/inventory/adjust', data: body }),
   history: (variantId, params) => request({ url: `/inventory/${variantId}/history`, params: cleanParams(params) }),
+  /** A CSV's text: what it would change (nothing saved). */
+  bulkPreview: (csv) => request({ method: 'post', url: '/inventory/bulk-update/preview', data: { csv } }),
+  /** Saves the changes; refused while any row has a problem. */
+  bulkApply: (csv) => request({ method: 'post', url: '/inventory/bulk-update', data: { csv } }),
 }
 
 export const adminUserApi = {

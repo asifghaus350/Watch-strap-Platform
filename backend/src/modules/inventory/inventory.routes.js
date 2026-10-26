@@ -2,6 +2,7 @@ const express = require("express");
 const { body, param, query } = require("express-validator");
 
 const inventoryService = require("./inventory.service");
+const bulkUpdate = require("./bulkUpdate.service");
 const validate = require("../../middleware/validate");
 const { staffOnly } = require("../../middleware/auth");
 const { sendSuccess } = require("../../utils/response");
@@ -66,6 +67,26 @@ router.get("/", validate(listRules), async (req, res) => {
 router.post("/adjust", validate(adjustRules), async (req, res) => {
   const data = await inventoryService.adjustStock({ ...req.body, performedBy: req.user.userId });
   sendSuccess(res, { status: 201, message: "Stock updated", data });
+});
+
+const csvRules = [
+  body("csv")
+    .isString()
+    .withMessage("Choose a CSV file")
+    .bail()
+    .isLength({ min: 1, max: 900000 })
+    .withMessage("The file is empty or too big (split it)"),
+];
+
+// POST /api/inventory/bulk-update/preview — { csv }: what the file would change (nothing saved)
+router.post("/bulk-update/preview", validate(csvRules), async (req, res) => {
+  sendSuccess(res, { message: "Preview ready", data: await bulkUpdate.preview(req.body.csv) });
+});
+
+// POST /api/inventory/bulk-update — { csv }: saves the changes; refused while any row has a problem
+router.post("/bulk-update", validate(csvRules), async (req, res) => {
+  const data = await bulkUpdate.apply(req.body.csv, { performedBy: req.user.userId });
+  sendSuccess(res, { message: `${data.updated} variant(s) updated`, data });
 });
 
 // GET /api/inventory/:variantId/history — ledger, newest first

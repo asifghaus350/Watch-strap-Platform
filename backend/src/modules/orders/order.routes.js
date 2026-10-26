@@ -1,4 +1,5 @@
 const express = require("express");
+const { packingSlipPdf } = require("./packingSlip.service");
 const { body, header, param, query } = require("express-validator");
 
 const checkoutService = require("./checkout.service");
@@ -335,6 +336,17 @@ router.patch(
     sendSuccess(res, { message: "Serial numbers saved", data });
   }
 );
+
+// GET /api/orders/:id/packing-slip — the packing slip PDF (staff who pack orders)
+router.get("/:id/packing-slip", allow("fulfilment"), validate([idParam()]), async (req, res) => {
+  const { order, pdf } = await packingSlipPdf(req.params.id);
+  res.set({
+    "Content-Type": "application/pdf",
+    "Content-Disposition": `attachment; filename="packing-slip-${order.orderNumber}.pdf"`,
+    "Cache-Control": "private, no-store",
+  });
+  res.send(pdf);
+});
 
 // GET /api/orders/:id/invoice — the GST invoice PDF (owner, guest link or staff); issued on first request
 router.get("/:id/invoice", validate([idParam()]), async (req, res) => {

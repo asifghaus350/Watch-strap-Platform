@@ -9,6 +9,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { formatPrice } from '../../utils/format'
 import { formatDateTime } from '../../utils/orders'
 import DataTable from '../components/DataTable'
+import BulkUpdateDialog from '../components/BulkUpdateDialog'
 import DownloadCsvButton from '../components/DownloadCsvButton'
 import { SearchInput, TextAreaField, TextField, ToggleField } from '../components/fields'
 import { Modal } from '../components/Modal'
@@ -213,6 +214,7 @@ function History({ row }) {
 }
 
 export default function InventoryPage() {
+  const [bulkOpen, setBulkOpen] = useState(false)
   useDocumentTitle('Inventory · Admin')
   const queryClient = useQueryClient()
   const toast = useToast()
@@ -285,7 +287,23 @@ export default function InventoryPage() {
       <PageHeader
         title="Inventory"
         description="Stock for every variant, lowest first. Every change is kept in its history."
-        actions={<DownloadCsvButton kind="inventory" params={{ lowStock: params.lowStock, outOfStock: params.outOfStock, search: params.search }} />}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <DownloadCsvButton kind="inventory" params={{ lowStock: params.lowStock, outOfStock: params.outOfStock, search: params.search }} />
+            <Button variant="outline" size="sm" onClick={() => setBulkOpen(true)}>
+              Bulk update (CSV)
+            </Button>
+          </div>
+        }
+      />
+      <BulkUpdateDialog
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        onApplied={(message) => {
+          toast.show(message)
+          queryClient.invalidateQueries({ queryKey: ['admin', 'inventory'] })
+          queryClient.invalidateQueries({ queryKey: ['admin', 'inventoryHistory'] })
+        }}
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-4">

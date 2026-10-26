@@ -2,7 +2,11 @@ const authService = require("./auth.service");
 const otpService = require("./otp.service");
 const emailLinks = require("./emailLinks.service");
 const googleService = require("./google.service");
+const twoFactor = require("./twoFactor.service");
 const { sendSuccess } = require("../../utils/response");
+
+// Staff with two-step sign-in get a challenge instead of a session.
+const TWO_STEP = "Enter the 6-digit code from your authenticator app";
 
 const register = async (req, res) => {
   const data = await authService.registerCustomer(req.body);
@@ -17,7 +21,7 @@ const register = async (req, res) => {
 const login = async (req, res) => {
   const data = await authService.loginUser(req.body);
 
-  sendSuccess(res, { message: "Login successful", data });
+  sendSuccess(res, { message: data.twoFactorRequired ? TWO_STEP : "Login successful", data });
 };
 
 /**
@@ -41,7 +45,8 @@ const googleConfig = async (req, res) => {
 
 const googleSignIn = async (req, res) => {
   const data = await googleService.signInWithGoogle(req.body);
-  sendSuccess(res, { status: data.created ? 201 : 200, message: data.created ? "Account created successfully" : "Login successful", data });
+  if (data.twoFactorRequired) return sendSuccess(res, { message: TWO_STEP, data });
+  return sendSuccess(res, { status: data.created ? 201 : 200, message: data.created ? "Account created successfully" : "Login successful", data });
 };
 
 const getProfile = async (req, res) => {
@@ -70,6 +75,7 @@ const requestOtp = async (req, res) => {
 const verifyOtp = async (req, res) => {
   const data = await otpService.verifyCode(req.body);
   if (data.needsName) return sendSuccess(res, { message: "Tell us your name to create your account", data });
+  if (data.twoFactorRequired) return sendSuccess(res, { message: TWO_STEP, data });
   return sendSuccess(res, {
     status: data.created ? 201 : 200,
     message: data.created ? "Account created successfully" : "Login successful",
@@ -84,7 +90,7 @@ const forgotPassword = async (req, res) => {
 
 const resetPassword = async (req, res) => {
   const data = await emailLinks.resetPassword(req.body);
-  sendSuccess(res, { message: "Password changed. You are signed in.", data });
+  sendSuccess(res, { message: data.twoFactorRequired ? `Password changed. ${TWO_STEP} to sign in.` : "Password changed. You are signed in.", data });
 };
 
 const resendVerification = async (req, res) => {
@@ -97,7 +103,38 @@ const verifyEmail = async (req, res) => {
   sendSuccess(res, { message: "Email verified. Thank you!", data });
 };
 
+const completeTwoFactor = async (req, res) => {
+  const data = await twoFactor.completeSignIn(req.body);
+  sendSuccess(res, { message: "Login successful", data });
+};
+
+const twoFactorStatus = async (req, res) => {
+  sendSuccess(res, { message: "Two-step sign-in", data: await twoFactor.status(req.user.userId) });
+};
+
+const twoFactorSetup = async (req, res) => {
+  sendSuccess(res, { message: "Add this key to your authenticator app", data: await twoFactor.startSetup(req.user.userId) });
+};
+
+const twoFactorEnable = async (req, res) => {
+  sendSuccess(res, { message: "Two-step sign-in is on", data: await twoFactor.enable(req.user.userId, req.body.code) });
+};
+
+const twoFactorDisable = async (req, res) => {
+  sendSuccess(res, { message: "Two-step sign-in is off", data: await twoFactor.disable(req.user.userId, req.body) });
+};
+
+const twoFactorRecoveryCodes = async (req, res) => {
+  sendSuccess(res, { message: "New recovery codes", data: await twoFactor.renewRecoveryCodes(req.user.userId, req.body.code) });
+};
+
 module.exports = {
+  completeTwoFactor,
+  twoFactorStatus,
+  twoFactorSetup,
+  twoFactorEnable,
+  twoFactorDisable,
+  twoFactorRecoveryCodes,
   logoutEverywhere,
   googleConfig,
   googleSignIn,

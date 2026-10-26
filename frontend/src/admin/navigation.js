@@ -64,6 +64,8 @@ export const ADMIN_NAV = [
       { to: '/admin/settings', area: 'admin', label: 'Store settings', icon: 'settings' },
       { to: '/admin/homepage', area: 'admin', label: 'Homepage', icon: 'home' },
       { to: '/admin/activity', area: 'admin', label: 'Activity log', icon: 'clock' },
+      // Every staff member's own two-step sign-in.
+      { to: '/admin/security', area: 'dashboard', label: 'Sign-in security', icon: 'shield' },
     ],
   },
 ]
