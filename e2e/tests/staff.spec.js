@@ -46,7 +46,7 @@ test.describe('back office', () => {
     await signIn(page, 'support')
     await page.goto('/admin')
     const nav = page.getByRole('navigation', { name: 'Admin' })
-    await expect(nav.getByRole('link')).toHaveText(['Dashboard', 'Orders', 'Customers', 'Reviews', 'Support requests', 'Customer gallery', 'Sign-in security'])
+    await expect(nav.getByRole('link')).toHaveText(['Dashboard', 'Orders', 'Returns', 'Customers', 'Reviews', 'Support requests', 'Customer gallery', 'Sign-in security'])
 
     await page.goto('/admin/settings')
     await expect(page.getByRole('heading', { name: 'This screen is not part of your role' })).toBeVisible()

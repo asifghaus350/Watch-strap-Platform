@@ -35,6 +35,8 @@ export const authApi = {
   updateProfile: (body) => request({ method: 'put', url: '/auth/profile', data: body }),
   /** { currentPassword?, newPassword }: returns a fresh { user, token }. */
   changePassword: (body) => request({ method: 'put', url: '/auth/change-password', data: body }),
+  /** Closes the account (customer item 7): { password? } → { keptOrders }. */
+  deleteAccount: (password) => request({ method: 'delete', url: '/auth/account', data: password ? { password } : {} }),
   uploadAvatar: (file) => {
     const form = new FormData()
     form.append('images', file)
@@ -180,6 +182,10 @@ export const orderApi = {
     const match = /filename="([^"]+)"/.exec(response.headers['content-disposition'] || '')
     return { blob: response.data, filename: match?.[1] ?? 'packing-slip.pdf' }
   },
+  /** Return request (customer item 6): { items: [{ index, quantity }], reason, details?, images? }. */
+  requestReturn: (id, body) => request({ method: 'post', url: `/orders/${id}/returns`, data: body, headers: guestOrderHeaders(id) }),
+  /** Withdraw a return request the team has not answered yet. */
+  cancelReturn: (id, returnId) => request({ method: 'patch', url: `/orders/${id}/returns/${returnId}/cancel`, headers: guestOrderHeaders(id) }),
   /** Staff: each watch unit's serial number, [{ index, serialNumbers }]. */
   setSerials: (id, items) => request({ method: 'patch', url: `/orders/${id}/serials`, data: { items } }),
   /** Staff: move an order along its lifecycle; marking it shipped may carry the courier details. */
@@ -430,6 +436,16 @@ export const adminSupportApi = {
   get: (id) => request({ url: `/support/${id}` }),
   reply: (id, body) => request({ method: 'post', url: `/support/${id}/replies`, data: body }),
   setStatus: (id, status) => request({ method: 'patch', url: `/support/${id}/status`, data: { status } }),
+}
+
+/** Return requests (customer item 6): decide, then complete once the parcel is back. */
+export const adminReturnsApi = {
+  list: (params) => request({ url: '/returns', params: cleanParams(params) }),
+  get: (id) => request({ url: `/returns/${id}` }),
+  approve: (id, message) => request({ method: 'patch', url: `/returns/${id}/approve`, data: message ? { message } : {} }),
+  reject: (id, message) => request({ method: 'patch', url: `/returns/${id}/reject`, data: { message } }),
+  /** { refundAmount? (paise), note? }: stock back in and the refund out. */
+  complete: (id, body) => request({ method: 'patch', url: `/returns/${id}/complete`, data: body }),
 }
 
 export const adminNewsletterApi = {

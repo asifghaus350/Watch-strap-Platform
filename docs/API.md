@@ -352,6 +352,24 @@ Returns `Logout successful`. Every token carries its own id (`jti`); signing out
 
 Ends **every** session of the account, this one included, by raising `tokenVersion` (the same mechanism as a password change). Returns `Signed out on every device`. An admin doing this is written to the activity log.
 
+### DELETE /auth/account
+
+**Access:** Signed in (customers; staff get `403 Staff accounts are closed by the store owner from the customers list`). Auth rate limit.
+
+Closes the account (customer item 7). Body `{ password }` for an account with a password; an account without one (mobile or Google sign-in) needs a token issued in the last 15 minutes instead (`403 For your safety, sign in again (in the last 15 minutes) before closing your account`).
+
+- The account stays as an empty shell (`name: "Former customer"`, `deletedAt`, inactive, no email, phone, password, Google link or photo), so its orders and GST invoices still add up. Every session ends (`tokenVersion` goes up).
+- Deleted: addresses, cart, wishlist, saved watches, stock alerts, the newsletter subscription, gallery photos, sign-in links and codes, checkout holds. Support requests stay without the name and contact. Reviews stay, shown as "Verified buyer". WhatsApp order updates stop.
+- An email to the old address confirms it. The email (and mobile) can be used for a new account.
+
+Answer: `200 Your account is closed` with `{ keptOrders }`.
+
+| Error | Status |
+|---|---|
+| `The password is not right` | 400 |
+| `Order <number> is still on its way. You can close your account once it is delivered or cancelled.` | 409 |
+| `Return <number> is still open. You can close your account once it is finished.` | 409 |
+
 ### GET /auth/google/config
 
 **Access:** Public. `data: { enabled, clientId }`. Google sign-in is on when the server has `GOOGLE_CLIENT_ID`; the storefront then shows Google's "Continue with Google" button on sign-in, sign-up and the sign-in box.
@@ -1935,6 +1953,24 @@ Side effects are described under [Order and payment states](#order-and-payment-s
 | `An order that is <status> cannot be cancelled` | 400 |
 | Not found | 404 |
 | `This order was just updated by someone else. Refresh and try again.` | 409 |
+
+### Return requests (customer item 6)
+
+A customer asks to send back items of a **delivered** order that are still inside their return window (straps and new watches in days, vintage pieces in hours, from Store settings, counted from delivery). The team approves or rejects; once the parcel is back, operations complete it, which puts the stock back and refunds the money.
+
+`GET /orders/:id` carries `returns` (this order's requests), `returnable` (customer only: `[{ index, productName, variantName, sku, kind, condition, policy, left, until, open }]`, the lines that can still be asked back) and `actions.canRequestReturn` (one open request per order).
+
+| Route | Access | Body | Answer |
+|---|---|---|---|
+| `POST /orders/:id/returns` | Owner or guest order link, form rate limit | `{ items: [{ index, quantity }], reason, details? (up to 1,000), images? (up to 3, uploaded through /uploads/reviews) }`. `reason`: `damaged`, `wrong_item`, `not_as_described`, `does_not_fit`, `changed_mind`, `other`; a vintage piece only the first three | `201` the request (`returnNumber` `RR-YYMMDD-NNNN`, `status: "requested"`). The customer gets an email; the team gets one too (with the new-order alerts). `400 A return can be asked for once the order is delivered`, `400 The return window for <item> has closed`, `400 <item>: you can return up to <n>`, `409 This order already has a return request (RR-...)` |
+| `PATCH /orders/:id/returns/:returnId/cancel` | Owner or guest order link | | The request, `cancelled`. Only while `requested` (`400` after the team answered) |
+| `GET /returns` | Staff: orders area | `?status=&search=&page=&limit=` | Newest first; `meta.statusCounts`. `search` matches an `RR-`/`WS-` number from its start, or a customer's name or email |
+| `GET /returns/:id` | Staff: orders area | | The request with `customer`, `order` (status, payment, total, `refundedAmount`, items with `returnedQuantity`) and `completion: { wholeOrder, refund, maxRefund, byRazorpay }` (`refund` is the suggested amount in paise) |
+| `PATCH /returns/:id/approve` | Staff: orders area | `{ message? }`: how to send it back | The request, `approved`; the message is emailed to the customer |
+| `PATCH /returns/:id/reject` | Staff: orders area | `{ message }` (5 to 1,000 characters, required) | `rejected` (from `requested` or `approved`); emailed |
+| `PATCH /returns/:id/complete` | Staff: fulfilment area (admin, operations) | `{ refundAmount? (paise), note? }` | `completed`. **Every unit of the order back** (and no earlier partial refund): the order moves to `returned` through the normal step (all stock back, full refund, the customer's "returned" update). **Only some units:** those units go back into stock (ledger type `return`), `soldCount` drops, `items[i].returnedQuantity` grows, `refundAmount` (default: the units' share of what was paid for the goods, rounded to rupees; up to what is left of the total) is added to `order.refundedAmount` and refunded through Razorpay when the order was paid with Razorpay (`refundId` kept on the request), otherwise the team pays it back by hand (UPI or bank) and the customer is told so |
+
+Staff actions are written to the activity log. Marking an order `returned` on its own page closes its open request as completed. Reports, the dashboard and customers' total spent count an order's total less `refundedAmount`; marking an order returned after a partial return restocks and refunds only what is still out.
 
 ### WhatsApp order updates
 

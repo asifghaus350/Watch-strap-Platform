@@ -117,6 +117,7 @@ A customer or admin account.
 | `tokenVersion` | Number | Default `0`. Embedded in every JWT as `tv`. |
 | `isGuest` | Boolean | Default `false`. `true` for the user made by guest checkout (D44) for one order. It has no email, phone or password, so nobody can sign in to it; its token opens only its order and payment (`middleware/auth.js`). |
 | `guestEmail` | String | Lowercase. A guest's checkout email. Not unique: a guest may order many times, and the email may belong to an account too. |
+| `deletedAt` | Date | Default `null`. Set when the customer closed their account (customer item 7, `auth/accountDeletion.service.js`): the account is kept as an inactive shell named "Former customer" without email, phone, password or Google link, so its orders and invoices still add up. Email and password are not required once it is set. |
 
 **Indexes**
 
@@ -595,6 +596,7 @@ A placed order. It holds snapshots of items and address, the money breakdown, th
 | `items[].kind` | String | `strap` (default, older orders) or `watch` (M11) |
 | `items[].condition` | String | Watches: `new` or `vintage` (return window); null for straps |
 | `items[].serialNumbers` | [String] | Watches: one per unit, entered by staff before shipping (M11 Part 4) |
+| `items[].returnedQuantity` | Number | Default 0. Units back through a completed partial return (customer item 6). |
 | `items[].variantName` | String | For example `Tan · 20mm`. |
 | `items[].sku` | String | Required. |
 | `items[].image` | String | Default `null`. |
@@ -611,6 +613,7 @@ A placed order. It holds snapshots of items and address, the money breakdown, th
 | `shippingFee` | Number (paise) | Default `0`, at least 0. |
 | `tax` | Number (paise) | Default `0`, at least 0. Prices are GST-inclusive. |
 | `total` | Number (paise) | Required, at least 0. |
+| `refundedAmount` | Number | Default `0`. Paid back through completed partial returns (customer item 6); a whole return refunds `total` instead. |
 | `couponCode` | String | Default `null`. |
 | `whatsapp` | `{ phone, optedInAt }` | Where WhatsApp order updates go: the delivery phone, or `null` when the customer did not ask or turned them off. |
 | `shipment` | Subdocument (`_id: false`) or `null` | The parcel (D43): `provider` (`manual`, `shiprocket`), `courier`, `awb` (tracking number), `trackingUrl`, `shiprocketOrderId`, `shiprocketShipmentId`, `lastStatus` and `lastEventAt` (from the courier webhook), `bookedAt`. Partial index on `shipment.awb` for the webhook. |
@@ -902,6 +905,26 @@ A message from the contact form and its conversation (`modules/support`).
 | `lastMessageAt`, `lastMessageFrom` | Date, String | For sorting the inbox and "Needs a reply". |
 
 A guest follows their request with a private link whose key is an HMAC of the request id with `JWT_SECRET` (nothing stored).
+
+## ReturnRequest
+
+A customer's request to send back items of a delivered order (customer item 6, `modules/returns`).
+
+| Field | Type | Notes |
+|---|---|---|
+| `returnNumber` | String | Required, unique. `RR-YYMMDD-NNNN` from the `Counter` key `return-YYMMDD`. |
+| `orderId`, `orderNumber` | ObjectId → Order, String | Required. |
+| `userId` | ObjectId → User | Required. The order's owner (a guest order's guest user). |
+| `items[]` | Subdocument array | `{ index (place in order.items), variantId, productName, variantName, sku, image, kind, condition, quantity }`. At least one. |
+| `reason` | String | `damaged`, `wrong_item`, `not_as_described`, `does_not_fit`, `changed_mind`, `other` (`RETURN_REASONS`). A vintage piece only the first three. |
+| `details`, `images` | String, [String] | Up to 1,000 characters; up to 3 uploaded photos. |
+| `status` | String | `requested` (default), `approved`, `rejected`, `cancelled` (withdrawn by the customer), `completed`. |
+| `staffMessage` | String | Shown to the customer: how to send it back, or why not. |
+| `refundAmount`, `refundNote`, `refundId` | Number, String, String | Set when completed. `refundId` is Razorpay's; `null` when the team paid it back by hand. |
+| `wholeOrder` | Boolean | `true` when completing it returned the whole order. |
+| `history[]` | Array | `{ status, at, by, note }`. |
+
+**Indexes:** `{ status, createdAt }` (admin list), `{ userId, createdAt }`, `{ orderId, createdAt }`, and `{ orderId }` unique for `status` in `requested`/`approved`: one open request per order.
 
 ## Watch Reborn (M11)
 
@@ -1261,7 +1284,8 @@ The services enforce these rules across collections. Each one gives the code tha
   - `cancelled` or `returned`: stock goes back with a ledger row and `soldCount` goes down. A paid order also becomes `paymentStatus: "refunded"`, and its `Payment` becomes `refunded` with `refundedAt` set.
   - `cancelled` only: the coupon use is released.
   - `delivered` with COD: the order becomes `paymentStatus: "paid"`. The `Payment` becomes `paid` with `paidAt` and `transactionId: "COD-<orderNumber>"`.
-- **Which orders count as sales.** An order counts if it is not `cancelled` or `returned` and it is either COD or has `paymentStatus: "paid"` (`admin/salesFilter.js` `COUNTED_ORDERS`). The dashboard, the sales report and the per-customer "total spent" all use this rule.
+- **Which orders count as sales.** An order counts if it is not `cancelled` or `returned` and it is either COD or has `paymentStatus: "paid"` (`admin/salesFilter.js` `COUNTED_ORDERS`). The dashboard, the sales report and the per-customer "total spent" all use this rule, and count `total - refundedAmount` (`NET_TOTAL`) and units less `returnedQuantity` (`keptUnits`).
+- **Partial returns** (return requests, customer item 6). Completing one runs in `runAtomic`: the request is claimed (`approved` → `completed`), each line's `returnedQuantity` grows only from the value read (a second completion cannot count twice), stock goes back with a `return` ledger row, `soldCount` drops, `refundedAmount` grows only while it stays within `total`, and a Razorpay refund is the last step. A later `returned` step restocks only `quantity - returnedQuantity` and refunds only `amount - refundedAmount` through Razorpay.
 
 ### Coupons
 

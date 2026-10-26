@@ -155,6 +155,16 @@ export function AuthProvider({ children }) {
     clearSession()
   }, [clearSession])
 
+  /** Closes the account (customer item 7); the server ends every session, then this browser forgets it. */
+  const closeAccount = useCallback(
+    async (password) => {
+      const { data } = await authApi.deleteAccount(password)
+      clearSession()
+      return data
+    },
+    [clearSession]
+  )
+
   const logout = useCallback(async () => {
     try {
       await authApi.logout()
@@ -178,6 +188,7 @@ export function AuthProvider({ children }) {
       signInWithGoogle,
       logout,
       logoutEverywhere,
+      closeAccount,
       // After a profile change: the server's copy of the user.
       setUser,
       // After a password change: the new token replaces the old one.
@@ -187,7 +198,7 @@ export function AuthProvider({ children }) {
       claimedOrders,
       setClaimedOrders,
     }),
-    [user, status, login, register, verifyOtp, signInWithGoogle, logout, logoutEverywhere, startSession, finishSignIn, claimedOrders]
+    [user, status, login, register, verifyOtp, signInWithGoogle, logout, logoutEverywhere, closeAccount, startSession, finishSignIn, claimedOrders]
   )
 
   return (

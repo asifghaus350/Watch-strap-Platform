@@ -4,6 +4,7 @@ const emailLinks = require("./emailLinks.service");
 const googleService = require("./google.service");
 const twoFactor = require("./twoFactor.service");
 const { sendSuccess } = require("../../utils/response");
+const accountDeletion = require("./accountDeletion.service");
 
 // Staff with two-step sign-in get a challenge instead of a session.
 const TWO_STEP = "Enter the 6-digit code from your authenticator app";
@@ -32,6 +33,11 @@ const login = async (req, res) => {
 const logout = async (req, res) => {
   await authService.logout(req.user.userId, req.auth);
   sendSuccess(res, { message: "Logout successful" });
+};
+
+const deleteAccount = async (req, res) => {
+  const data = await accountDeletion.deleteAccount(req.user.userId, req.body, req.auth);
+  sendSuccess(res, { message: "Your account is closed", data });
 };
 
 const logoutEverywhere = async (req, res) => {
@@ -136,6 +142,7 @@ module.exports = {
   twoFactorDisable,
   twoFactorRecoveryCodes,
   logoutEverywhere,
+  deleteAccount,
   googleConfig,
   googleSignIn,
   forgotPassword,

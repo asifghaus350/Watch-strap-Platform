@@ -17,7 +17,7 @@ const UserSchema = new mongoose.Schema(
       type: String,
       required: [
         function emailNeeded() {
-          return !this.phone && !this.isGuest;
+          return !this.phone && !this.isGuest && !this.deletedAt;
         },
         "Email is required",
       ],
@@ -62,7 +62,7 @@ const UserSchema = new mongoose.Schema(
       type: String,
       required: [
         function passwordNeeded() {
-          return !this.phone && !this.googleId && !this.isGuest;
+          return !this.phone && !this.googleId && !this.isGuest && !this.deletedAt;
         },
         "Password is required",
       ],
@@ -104,6 +104,15 @@ const UserSchema = new mongoose.Schema(
     avatar: {
       type: String,
       trim: true,
+      default: null,
+    },
+
+    /**
+     * Set when the customer closed their account (auth/accountDeletion.service.js):
+     * the shell keeps their orders together, with nothing personal left.
+     */
+    deletedAt: {
+      type: Date,
       default: null,
     },
 

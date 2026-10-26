@@ -71,6 +71,8 @@ const PATHS = {
   external: <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />,
   logout: <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />,
   edit: <path d="M4 20h4L19 9l-4-4L4 16v4Zm9-13 4 4" />,
+  // A parcel going back: an arrow turning left (returns).
+  undo: <path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2" />,
 }
 
 export default function Icon({ name, className = 'size-5', strokeWidth = 1.75, title, filled = false }) {

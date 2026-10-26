@@ -209,7 +209,25 @@ const NOTIFICATION_CHANNELS = Object.freeze(["whatsapp", "email", "sms"]);
 // How a parcel was booked: typed in by staff, or through Shiprocket.
 const COURIER_PROVIDERS = Object.freeze(["manual", "shiprocket"]);
 
+/**
+ * Return requests (customer item 6):
+ * - requested: sent by the customer, waiting for the team
+ * - approved:  the team agreed; the customer sends the item back
+ * - rejected:  refused, with the reason (closed)
+ * - cancelled: withdrawn by the customer before a decision (closed)
+ * - completed: the item came back, stock is in and the refund is done (closed)
+ */
+const RETURN_STATUSES = Object.freeze(["requested", "approved", "rejected", "cancelled", "completed"]);
+const OPEN_RETURN_STATUSES = Object.freeze(["requested", "approved"]);
+const RETURN_REASONS = Object.freeze(["damaged", "wrong_item", "not_as_described", "does_not_fit", "changed_mind", "other"]);
+// A vintage piece comes back only when it is not what was promised.
+const VINTAGE_RETURN_REASONS = Object.freeze(["damaged", "wrong_item", "not_as_described"]);
+
 module.exports = {
+  RETURN_STATUSES,
+  OPEN_RETURN_STATUSES,
+  RETURN_REASONS,
+  VINTAGE_RETURN_REASONS,
   NOTIFICATION_CHANNELS,
   COURIER_PROVIDERS,
   HOMEPAGE_SECTION_TYPES,

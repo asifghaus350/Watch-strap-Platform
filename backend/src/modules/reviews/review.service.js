@@ -4,11 +4,14 @@ const Review = require("../../models/Review");
 const Order = require("../../models/Order");
 const Product = require("../../models/Product");
 const AppError = require("../../errors/AppError");
+const { DELETED_NAME } = require("../auth/accountDeletion.service");
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** "Asha Rao" → "Asha R." — reviews show a first name and an initial only. */
 const publicName = (name = "") => {
+  // A closed account (customer item 7) keeps its reviews without a name.
+  if (name === DELETED_NAME) return "Verified buyer";
   const [first, ...rest] = name.trim().split(/\s+/);
   const last = rest.at(-1);
   return last ? `${first} ${last[0].toUpperCase()}.` : first || "Customer";

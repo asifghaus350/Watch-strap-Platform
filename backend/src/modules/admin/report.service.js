@@ -1,6 +1,6 @@
 const Order = require("../../models/Order");
 const AppError = require("../../errors/AppError");
-const { COUNTED_ORDERS, averageOrder } = require("./salesFilter");
+const { COUNTED_ORDERS, NET_TOTAL, keptUnits, averageOrder } = require("./salesFilter");
 const { revenueByDay, topProducts } = require("./dashboard.service");
 const { istDateString, istDayStart, addDays, daysBetween, isValidDay } = require("../../utils/indiaTime");
 const { csvCell, toCsv, rupees } = require("../../utils/csv");
@@ -43,7 +43,7 @@ const getSalesReport = async (query, now) => {
               $map: {
                 // Free gifts ship with the order but are not sold.
                 input: { $filter: { input: "$items", cond: { $ne: ["$$this.isGift", true] } } },
-                in: "$$this.quantity",
+                in: keptUnits("$$this"),
               },
             },
           } },
@@ -51,14 +51,16 @@ const getSalesReport = async (query, now) => {
           // Promotions and coupons together.
           discounts: { $sum: { $add: ["$discount", { $ifNull: ["$promotionDiscount", 0] }] } },
           shipping: { $sum: "$shippingFee" },
-          revenue: { $sum: "$total" },
+          revenue: { $sum: NET_TOTAL },
+          // Paid back for partial returns (return requests); whole returns are counted below.
+          partialRefunds: { $sum: { $ifNull: ["$refundedAmount", 0] } },
           couponOrders: { $sum: { $cond: [{ $ifNull: ["$couponCode", false] }, 1, 0] } },
         },
       },
     ]),
     Order.aggregate([
       { $match: { ...COUNTED_ORDERS, ...inRange } },
-      { $group: { _id: "$paymentMethod", orders: { $sum: 1 }, revenue: { $sum: "$total" } } },
+      { $group: { _id: "$paymentMethod", orders: { $sum: 1 }, revenue: { $sum: NET_TOTAL } } },
       { $project: { _id: 0, method: "$_id", orders: 1, revenue: 1 } },
       { $sort: { revenue: -1 } },
     ]),
@@ -87,7 +89,7 @@ const getSalesReport = async (query, now) => {
     couponOrders: totals?.couponOrders ?? 0,
     cancelledOrders: lost?.cancelled ?? 0,
     returnedOrders: lost?.returned ?? 0,
-    refunded: lost?.refunded ?? 0,
+    refunded: (lost?.refunded ?? 0) + (totals?.partialRefunds ?? 0),
   };
   summary.averageOrderValue = averageOrder(summary.revenue, summary.orders);
 
@@ -111,6 +113,7 @@ const CSV_COLUMNS = [
   ["Coupon", (order) => order.couponCode],
   ["Shipping (INR)", (order) => rupees(order.shippingFee)],
   ["Total (INR)", (order) => rupees(order.total)],
+  ["Refunded for returns (INR)", (order) => rupees(order.refundedAmount ?? 0)],
   ["Counted in revenue", (order) => (order.counted ? "yes" : "no")],
 ];
 

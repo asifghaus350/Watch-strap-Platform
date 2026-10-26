@@ -23,6 +23,7 @@ import ProductsPage from './pages/ProductsPage'
 import PromotionsPage from './pages/PromotionsPage'
 import BundlesPage from './pages/BundlesPage'
 import ReportsPage from './pages/ReportsPage'
+import { ReturnDetailPage, ReturnsPage } from './pages/ReturnsPages'
 import ReviewsPage from './pages/ReviewsPage'
 import StoreSettingsPage from './pages/StoreSettingsPage'
 import WatchesPage from './pages/WatchesPage'
@@ -68,6 +69,8 @@ export default function AdminApp() {
         <Route path="reports" element={<Allowed area="admin"><ReportsPage /></Allowed>} />
         <Route path="orders" element={<Allowed area="orders"><OrdersPage /></Allowed>} />
         <Route path="orders/:id" element={<Allowed area="orders"><OrderDetailPage /></Allowed>} />
+        <Route path="returns" element={<Allowed area="orders"><ReturnsPage /></Allowed>} />
+        <Route path="returns/:id" element={<Allowed area="orders"><ReturnDetailPage /></Allowed>} />
         <Route path="customers" element={<Allowed area="customers"><CustomersPage /></Allowed>} />
         <Route path="customers/:id" element={<Allowed area="customers"><CustomerDetailPage /></Allowed>} />
         <Route path="coupons" element={<Allowed area="admin"><CouponsPage /></Allowed>} />

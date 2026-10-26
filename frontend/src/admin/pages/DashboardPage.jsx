@@ -144,7 +144,7 @@ export default function DashboardPage() {
             formatValue={formatCompactPrice}
           />
           <p className="mt-3 text-xs text-muted">
-            Counts cash-on-delivery orders when placed and online orders once paid. Cancelled and returned orders are left out.
+            Counts cash-on-delivery orders when placed and online orders once paid. Cancelled and returned orders are left out, and refunds for partial returns are taken off.
           </p>
         </Panel>
 
@@ -158,6 +158,8 @@ export default function DashboardPage() {
             <ActionRow count={needsAction.reviewsToModerate ?? 0} label="Reviews to moderate" to="/admin/reviews" />
             <ActionRow count={needsAction.photosToModerate ?? 0} label="Gallery photos to approve" to="/admin/gallery" />
             <ActionRow count={needsAction.supportWaiting ?? 0} label="Support requests waiting for a reply" to="/admin/support" />
+            <ActionRow count={needsAction.returnsToDecide ?? 0} label="Return requests to decide" to="/admin/returns?status=requested" />
+            <ActionRow count={needsAction.returnsToReceive ?? 0} label="Approved returns to receive" to="/admin/returns?status=approved" />
           </ul>
         </Panel>
       </div>

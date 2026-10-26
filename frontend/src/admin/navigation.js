@@ -11,6 +11,7 @@ export const ADMIN_NAV = [
     title: 'Sales',
     items: [
       { to: '/admin/orders', area: 'orders', label: 'Orders', icon: 'box' },
+      { to: '/admin/returns', area: 'orders', label: 'Returns', icon: 'undo' },
       { to: '/admin/customers', area: 'customers', label: 'Customers', icon: 'users' },
       { to: '/admin/coupons', area: 'admin', label: 'Coupons', icon: 'tag' },
       { to: '/admin/promotions', area: 'admin', label: 'Promotions', icon: 'gift' },

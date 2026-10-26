@@ -3,7 +3,7 @@ const ProductVariant = require("../../models/ProductVariant");
 const Product = require("../../models/Product");
 const { getSettings } = require("../settings/settings.service");
 const { appUrl, canSendEmail, sendEmail } = require("../email/mailer");
-const { newOrderAlertEmail, lowStockAlertEmail } = require("../email/templates");
+const { newOrderAlertEmail, lowStockAlertEmail, newReturnAlertEmail } = require("../email/templates");
 const { formatRupees } = require("../../utils/money");
 
 /**
@@ -96,4 +96,30 @@ const alertLowStock = (variantId, previousStock, newStock) =>
     });
   });
 
-module.exports = { alertNewOrder, alertLowStock, settleStaffAlerts };
+/** A customer asked to return items (customer item 6): sent with the new-order alerts. */
+const alertNewReturn = (returnId) =>
+  inBackground(`return ${returnId}`, async () => {
+    const target = await recipient("alertNewOrders");
+    if (!target) return;
+    // Required here: the return model is not needed by the other alerts.
+    const ReturnRequest = require("../../models/ReturnRequest");
+    const { REASON_WORDS } = require("../returns/return.service");
+    const request = await ReturnRequest.findById(returnId).lean();
+    if (!request) return;
+    const order = await Order.findById(request.orderId).select("shippingAddress").lean();
+    await sendEmail({
+      to: target.to,
+      ...newReturnAlertEmail({
+        storeName: target.storeName,
+        returnNumber: request.returnNumber,
+        orderNumber: request.orderNumber,
+        customer: order?.shippingAddress?.fullName || "A customer",
+        reason: REASON_WORDS[request.reason] || request.reason,
+        items: request.items.map((item) => `${item.quantity} × ${item.productName}${item.variantName ? ` (${item.variantName})` : ""}`),
+        details: request.details,
+        url: appUrl(`/admin/returns/${request._id}`),
+      }),
+    });
+  });
+
+module.exports = { alertNewOrder, alertLowStock, alertNewReturn, settleStaffAlerts };

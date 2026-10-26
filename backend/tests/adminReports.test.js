@@ -52,7 +52,7 @@ describe("GET /api/admin/dashboard", () => {
     expect(sales.today).toEqual({ orders: 2, revenue: expected });
     expect(sales.last30Days).toMatchObject({ orders: 2, revenue: expected, averageOrderValue: 204800 });
     // The paid online order was confirmed by its payment: it is waiting to be packed.
-    expect(needsAction).toEqual({ toConfirm: 1, toPack: 1, toShip: 0, awaitingPayment: 1, reviewsToModerate: 0, photosToModerate: 0, supportWaiting: 0 });
+    expect(needsAction).toEqual({ toConfirm: 1, toPack: 1, toShip: 0, awaitingPayment: 1, reviewsToModerate: 0, photosToModerate: 0, supportWaiting: 0, returnsToDecide: 0, returnsToReceive: 0 });
 
     expect(revenueByDay).toHaveLength(30);
     expect(revenueByDay.at(-1)).toEqual({ date: istDateString(), orders: 2, revenue: expected });
@@ -167,11 +167,11 @@ describe("GET /api/admin/reports/sales", () => {
     expect(res.headers["content-disposition"]).toBe('attachment; filename="sales-2026-09-01-to-2026-09-30.csv"');
     const lines = res.text.replace(/^﻿/, "").trim().split("\r\n");
     expect(lines[0]).toBe(
-      "Date (IST),Order number,Customer,Email,Mobile,Status,Payment method,Payment status,Items,Subtotal (INR),Promotion discount (INR),Coupon discount (INR),Coupon,Shipping (INR),Total (INR),Counted in revenue"
+      "Date (IST),Order number,Customer,Email,Mobile,Status,Payment method,Payment status,Items,Subtotal (INR),Promotion discount (INR),Coupon discount (INR),Coupon,Shipping (INR),Total (INR),Refunded for returns (INR),Counted in revenue"
     );
     expect(lines).toHaveLength(3);
     expect(lines[1]).toMatch(/^2026-09-10,WS-\d{6}-\d{4},"Rao, ""Asha""",/);
-    expect(lines[1]).toMatch(/,cod,pending,1,999\.00,0\.00,0\.00,,99\.00,1098\.00,yes$/);
+    expect(lines[1]).toMatch(/,cod,pending,1,999\.00,0\.00,0\.00,,99\.00,1098\.00,0\.00,yes$/);
     expect(lines[2]).toContain(",'=HYPERLINK(1),");
   });
 

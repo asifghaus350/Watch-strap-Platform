@@ -139,7 +139,58 @@ const lowStockAlertEmail = ({ storeName, product, sku, stock, threshold, url }) 
   };
 };
 
+const RETURN_EMAILS = {
+  requested: { subject: "We have your return request {r}", heading: "We have your return request" },
+  approved: { subject: "Your return {r} is approved", heading: "Your return is approved" },
+  rejected: { subject: "About your return request {r}", heading: "We cannot accept this return" },
+  completed: { subject: "Your return {r} is complete", heading: "Your return is complete" },
+};
+
+/** A return request's progress (customer item 6); `lines` are ready-made sentences. */
+const returnUpdateEmail = ({ storeName, event, returnNumber, orderNumber, name, lines, url }) => {
+  const copy = RETURN_EMAILS[event];
+  const all = [`Hi ${name},`, ...lines];
+  const footer = `Order ${orderNumber}. Questions? Reply to this email or use the contact page on our website.`;
+  return {
+    subject: `${copy.subject.replace("{r}", returnNumber)} · ${storeName}`,
+    text: `${all.join("\n\n")}\n\nSee your order: ${url}\n\n${footer}`,
+    html: layout({ storeName, heading: copy.heading, lines: all, button: "See your order", url, footer }),
+  };
+};
+
+/** For the store team: a customer asked to return items. */
+const newReturnAlertEmail = ({ storeName, returnNumber, orderNumber, customer, reason, items, details, url }) => {
+  const lines = [`${customer} asked to return items of order ${orderNumber} (${returnNumber}). Reason: ${reason}.`, ...items, ...(details ? [`"${details}"`] : [])];
+  const footer = "You get this email because new-order alerts are on in Store settings (they include return requests).";
+  return {
+    subject: `Return request ${returnNumber} · order ${orderNumber} · ${storeName}`,
+    text: `${lines.join("\n")}\n\nOpen the request: ${url}\n\n${footer}`,
+    html: layout({ storeName, heading: "New return request", lines, button: "Open the request", url, footer }),
+  };
+};
+
+/** Sent to the old address when a customer closes their account (customer item 7). */
+const accountDeletedEmail = ({ storeName, name, keptOrders, url }) => {
+  const lines = [
+    `Hi ${name},`,
+    `Your ${storeName} account is closed and your personal details (name, email, mobile number, addresses, wishlist and saved watches) are deleted.`,
+    keptOrders
+      ? `We keep the records of your ${keptOrders} order${keptOrders === 1 ? "" : "s"} and their GST invoices (with the delivery details printed on them), because tax law asks us to.`
+      : "You had no orders with us, so nothing else is kept.",
+    "You are signed out everywhere. You can create a new account at any time.",
+  ];
+  const footer = "If you did not close your account, write to us straight away through the contact page.";
+  return {
+    subject: `Your ${storeName} account is closed`,
+    text: `${lines.join("\n\n")}\n\n${footer}`,
+    html: layout({ storeName, heading: "Your account is closed", lines, button: `Visit ${storeName}`, url, footer }),
+  };
+};
+
 module.exports = {
+  returnUpdateEmail,
+  newReturnAlertEmail,
+  accountDeletedEmail,
   passwordResetEmail,
   verifyEmailEmail,
   backInStockEmail,

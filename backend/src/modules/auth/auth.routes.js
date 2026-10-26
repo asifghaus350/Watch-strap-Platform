@@ -108,4 +108,14 @@ router.post(
 // POST /api/auth/2fa/recovery-codes — { code }: a new set (the old ones stop working)
 router.post("/2fa/recovery-codes", authenticate, authLimiter, validate([codeRule]), authController.twoFactorRecoveryCodes);
 
+// DELETE /api/auth/account — { password? }: the customer closes their own account (customer item 7).
+// A password account sends its password; one without a password must have signed in recently.
+router.delete(
+  "/account",
+  authenticate,
+  authLimiter,
+  validate([body("password").optional({ values: "falsy" }).isString().isLength({ max: 200 })]),
+  authController.deleteAccount
+);
+
 module.exports = router;

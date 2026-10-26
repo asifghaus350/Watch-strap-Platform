@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 
 import { orderApi } from '../../api/endpoints'
 import OrderStatusTimeline from '../../components/account/OrderStatusTimeline'
@@ -18,6 +18,7 @@ import { ConfirmDialog } from '../components/Modal'
 import PageHeader, { Panel } from '../components/PageHeader'
 import { thumbnail } from '../../utils/images'
 import { saveBlob } from '../../utils/download'
+import { RETURN_STATUS } from '../../utils/returns'
 
 /**
  * Each watch unit's serial number (M11 Part 4): needed before the order
@@ -598,6 +599,7 @@ export default function OrderDetailPage() {
                     <p className="text-muted">{[item.variantName, item.attributes?.material].filter(Boolean).join(' · ')}</p>
                     <p className="text-xs text-muted">SKU {item.sku}</p>
                     {item.serialNumbers?.length ? <p className="text-xs text-muted">Serial {item.serialNumbers.join(', ')}</p> : null}
+                    {item.returnedQuantity ? <p className="text-xs font-medium text-sale">{item.returnedQuantity} returned</p> : null}
                   </div>
                   <div className="shrink-0 text-right text-sm">
                     <p className="font-medium">{formatPrice(item.lineTotal)}</p>
@@ -623,6 +625,7 @@ export default function OrderDetailPage() {
                 <dt>Total</dt>
                 <dd>{formatPrice(order.total)}</dd>
               </div>
+              {order.refundedAmount > 0 ? <Row label="Refunded for returns">−{formatPrice(order.refundedAmount)}</Row> : null}
             </dl>
           </Panel>
 
@@ -691,6 +694,21 @@ export default function OrderDetailPage() {
               <PackingSlipButton order={order} />
             </div>
           </Panel>
+
+          {order.returns?.length ? (
+            <Panel title="Return requests">
+              <ul className="space-y-2">
+                {order.returns.map((request) => (
+                  <li key={request._id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <Link to={`/admin/returns/${request._id}`} className="font-medium underline-offset-2 hover:underline">
+                      {request.returnNumber}
+                    </Link>
+                    <Badge tone={RETURN_STATUS[request.status].tone}>{RETURN_STATUS[request.status].staffLabel}</Badge>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          ) : null}
 
           <SerialsPanel key={order.updatedAt} order={order} onSave={saveSerials} />
 

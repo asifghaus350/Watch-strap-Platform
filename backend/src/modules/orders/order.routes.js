@@ -1,5 +1,6 @@
 const express = require("express");
 const { packingSlipPdf } = require("./packingSlip.service");
+const { customerRoutes: customerReturnRoutes } = require("../returns/return.routes");
 const { body, header, param, query } = require("express-validator");
 
 const checkoutService = require("./checkout.service");
@@ -358,6 +359,9 @@ router.get("/:id/invoice", validate([idParam()]), async (req, res) => {
   });
   res.send(pdf);
 });
+
+// Return requests (customer item 6): POST /:id/returns and PATCH /:id/returns/:returnId/cancel
+customerReturnRoutes(router);
 
 // PATCH /api/orders/:id/status — { status, note?, shipment? }: admin and operations; support may only cancel
 router.patch("/:id/status", allow("orders"), validate(statusRules), async (req, res) => {

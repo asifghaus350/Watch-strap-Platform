@@ -72,7 +72,7 @@ describe("staff roles (D45)", () => {
 
     const asSupport = await api().get(`/api/orders/${order._id}`).set(bearer(support.token));
     expect(asSupport.status).toBe(200);
-    expect(asSupport.body.data.actions).toEqual({ nextStatuses: ["cancelled"], canCancel: true, canPay: false });
+    expect(asSupport.body.data.actions).toEqual({ nextStatuses: ["cancelled"], canCancel: true, canPay: false, canRequestReturn: false });
     expect(asSupport.body.data.userId).toMatchObject({ name: "Test User" }); // the staff view
 
     const asOps = await api().get(`/api/orders/${order._id}`).set(bearer(ops.token));

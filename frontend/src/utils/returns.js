@@ -9,6 +9,30 @@ export const RETURN_RULES = {
   vintage: { label: 'Vintage pieces', terms: 'only if the piece is not as described' },
 }
 
+/** Why a customer sends something back (customer item 6); same keys as the API. */
+export const RETURN_REASONS = [
+  { value: 'damaged', label: 'Arrived damaged' },
+  { value: 'wrong_item', label: 'Wrong item sent' },
+  { value: 'not_as_described', label: 'Not as described' },
+  { value: 'does_not_fit', label: 'Does not fit my watch' },
+  { value: 'changed_mind', label: 'Changed my mind' },
+  { value: 'other', label: 'Other' },
+]
+
+// A vintage piece comes back only when it is not what was promised.
+export const VINTAGE_REASONS = ['damaged', 'wrong_item', 'not_as_described']
+
+export const reasonLabel = (value) => RETURN_REASONS.find((reason) => reason.value === value)?.label ?? value
+
+/** A return request's state, for customers and staff. */
+export const RETURN_STATUS = {
+  requested: { label: 'Waiting for our team', staffLabel: 'To decide', tone: 'info' },
+  approved: { label: 'Approved: send it back', staffLabel: 'Approved, on its way back', tone: 'info' },
+  rejected: { label: 'Not accepted', staffLabel: 'Rejected', tone: 'sale' },
+  cancelled: { label: 'Withdrawn', staffLabel: 'Withdrawn', tone: 'muted' },
+  completed: { label: 'Complete', staffLabel: 'Completed', tone: 'new' },
+}
+
 const policyOf = (item) => (item.kind === 'watch' ? (item.condition === 'vintage' ? 'vintage' : 'watch') : 'strap')
 
 /** When the order was delivered (from its status history), or null. */

@@ -1,7 +1,7 @@
 const User = require("../../models/User");
 const Order = require("../../models/Order");
 const AppError = require("../../errors/AppError");
-const { COUNTED_ORDERS } = require("../admin/salesFilter");
+const { COUNTED_ORDERS, NET_TOTAL } = require("../admin/salesFilter");
 const { STAFF_ROLES } = require("../../constants/permissions");
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -36,7 +36,7 @@ const orderStats = async (userIds) => {
                   { $or: [{ $eq: ["$paymentMethod", "cod"] }, { $eq: ["$paymentStatus", "paid"] }] },
                 ],
               },
-              "$total",
+              NET_TOTAL,
               0,
             ],
           },
