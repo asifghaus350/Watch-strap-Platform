@@ -91,5 +91,16 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 - [x] D44. Guest checkout. Done 2026-10-15: checkout without an account (email + address), order link kept in the browser for 30 days (pay online, cancel), public Track order page by order number and email or mobile, guests apart in the admin, per-customer limits by email.
 - [x] D45. Staff roles. Done 2026-10-15: `operations` (orders and shipping, catalogue, watches, sets, stock) and `support` (orders and cancelling, customers, reviews, inbox, gallery) next to `admin`; the panel shows each role its screens, the API checks every route (`constants/permissions.js`), demo staff in the seed.
 - [ ] D46. SMS provider for mobile OTP sign-in. (2026-10-20: code done: MSG91 flow template `MSG91_TEMPLATE_OTP`. Left: MSG91 account, DLT sender ID and template registration, then one real sign-in.)
+- [ ] D47. Email service (SMTP). Set `SMTP_URL` so order updates, password and verification links, team alerts (new orders, low stock, return requests), return updates and the account-closed note really go out. Without it, development only prints them and production sends nothing.
+- [ ] D48. Shiprocket and WhatsApp Business accounts (optional). Code done (D43, B26). Left: the accounts, the Shiprocket webhook token and approved WhatsApp templates, then one real parcel and one real message.
+
+## E. Later (noted 2026-10-26, to do after the current work)
+
+Code (Claude can build these):
+- [ ] E49. **Buy again.** A button on an order (My orders and the order page) that puts its items back in the cart in one click; items out of stock or switched off are skipped and named, and vintage pieces are left out.
+- [ ] E50. **Cart reminder email.** A signed-in customer who leaves items in the cart gets one reminder after some hours; on/off and the number of hours in Store settings, an unsubscribe link.
+- [ ] E51. **GST credit note for partial returns.** A return that takes back only some items refunds the money but makes no credit note against the invoice yet.
+
+Asif's (accounts, data and paperwork): B23 live deployment (then M10 Part 4 launch QA), D40 photos and data, D41 policy texts review, D42 Razorpay, D46 MSG91, D47 SMTP, D48 Shiprocket and WhatsApp.
 
 Suggested order: A1 and C28 first (small and quick), then M7 Part 4.
