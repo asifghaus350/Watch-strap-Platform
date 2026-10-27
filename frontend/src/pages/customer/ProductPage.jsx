@@ -327,17 +327,21 @@ function ProductDetail({ product }) {
       </nav>
 
       <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
-        <Gallery
-          key={variant?._id}
-          images={images}
-          name={product.name}
-          preview={variant ? <StrapPreview product={product} variant={variant} /> : null}
-          onWatch={onWatch}
-          onWatchChange={setOnWatch}
-          initialImage={shownImage}
-          onPick={pickImage}
-          labelFor={(image) => (otherColourOf(image) ? `Show the ${otherColourOf(image).name} strap` : null)}
-        />
+        {/* On wide screens the photos stay in view while the details scroll (below the sticky header);
+            the width is capped by the screen height so the photo and its thumbnails both fit. */}
+        <div className="lg:sticky lg:top-64 lg:w-full lg:max-w-[calc((100vh-19rem)/1.25)] lg:self-start">
+          <Gallery
+            key={variant?._id}
+            images={images}
+            name={product.name}
+            preview={variant ? <StrapPreview product={product} variant={variant} /> : null}
+            onWatch={onWatch}
+            onWatchChange={setOnWatch}
+            initialImage={shownImage}
+            onPick={pickImage}
+            labelFor={(image) => (otherColourOf(image) ? `Show the ${otherColourOf(image).name} strap` : null)}
+          />
+        </div>
 
         <div>
           <div className="flex flex-wrap gap-2">

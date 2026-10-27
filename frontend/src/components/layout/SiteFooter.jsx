@@ -185,7 +185,7 @@ export default function SiteFooter({
       {/* A soft light from the top left, so the colour is not flat. */}
       <span aria-hidden="true" className={`pointer-events-none absolute inset-0 ${look.glow}`} />
 
-      <div className="container-page relative grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:grid-cols-3 xl:grid-cols-[1.3fr_1.05fr_1.2fr_1.35fr_1.15fr] xl:gap-x-7">
+      <div className="container-page relative grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:grid-cols-3 xl:grid-cols-[1.25fr_1fr_1.15fr_1.5fr_1.1fr] xl:gap-x-7">
         <div className="col-span-2 md:col-span-3 xl:col-span-1">
           <p className="font-display text-3xl text-white">{settings.storeName}</p>
           <p className="mt-2 flex items-center gap-3 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.22em] text-cognac-soft">
@@ -323,16 +323,21 @@ export default function SiteFooter({
                 className={`${linkClass} [overflow-wrap:anywhere]`}
               >
                 <LinkIcon name="mail" />
-                <EmailText email={settings.supportEmail} />
+                {/* One line where the column is wide enough; phones may break it after the @. */}
+                <span className="xl:whitespace-nowrap">
+                  <EmailText email={settings.supportEmail} />
+                </span>
               </a>
             </li>
             {settings.businessHours || settings.supportHours ? (
               <li className="flex items-start gap-3 text-sand/65">
                 <LinkIcon name="clock" />
                 <span>
-                  {settings.businessHours}
-                  {settings.businessHours && settings.supportHours ? <br /> : null}
-                  {settings.supportHours}
+                  {settings.businessHours ? <span className="block">{settings.businessHours}</span> : null}
+                  {/* How fast we answer reads as a note under the hours, not part of them. */}
+                  {settings.supportHours ? (
+                    <span className={`block text-xs text-sand/50 ${settings.businessHours ? "mt-1.5" : ""}`}>{settings.supportHours}</span>
+                  ) : null}
                 </span>
               </li>
             ) : null}

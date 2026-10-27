@@ -8,12 +8,14 @@ import Icon from '../../components/common/Icon'
 import NewsletterForm from '../../components/common/NewsletterForm'
 import { Button, ErrorState, SectionHeading } from '../../components/common/ui'
 import HeroArt from '../../components/home/HeroArt'
+import StrapTypeArt from '../../components/home/StrapTypeArt'
 import { TrustBlocks } from '../../components/layout/Footer'
 import { ProductGrid } from '../../components/product/ProductCard'
 import RatingStars from '../../components/product/RatingStars'
 import { useColors, useLugWidths, useProducts, useStrapTypes, useWatchBrands } from '../../hooks/queries'
 import { useSeo } from '../../hooks/useSeo'
 import { useSettings } from '../../hooks/useSettings'
+import { thumbnail } from '../../utils/images'
 
 /** Find My Strap, right under the hero: pick the watch brand, see the straps that fit. */
 function FindStrapBand() {
@@ -172,21 +174,34 @@ function StrapTypes({ title, eyebrow }) {
   return (
     <section className="container-page py-16">
       <SectionHeading eyebrow={eyebrow} title={title} action={{ label: 'View all', to: '/shop' }} />
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+      {/* Phones scroll the cards sideways, so no card is left alone on a row. */}
+      <ul className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-5">
         {types.map((type) => (
-          <Link
-            key={type._id}
-            to={`/shop?category=${type.slug}`}
-            className="group flex aspect-[4/3] flex-col justify-between rounded-card border border-line bg-surface p-5 transition hover:border-cognac hover:shadow-md"
-          >
-            <span className="font-display text-xl">{type.name.replace(/ Straps$/, '')}</span>
-            <span className="flex items-center gap-1 text-sm text-muted group-hover:text-cognac">
-              Shop now
-              <Icon name="arrowRight" className="size-4" />
-            </span>
-          </Link>
+          <li key={type._id} className="w-[44%] shrink-0 snap-start sm:w-auto">
+            <Link
+              to={`/shop?category=${type.slug}`}
+              className="group flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface transition hover:border-cognac hover:shadow-md"
+            >
+              {/* The category photo from Catalog settings, else our drawing of the material. */}
+              <span className="block aspect-[4/3] overflow-hidden bg-sand">
+                {type.image ? (
+                  <img src={thumbnail(type.image)} alt="" loading="lazy" className="size-full object-cover transition duration-500 group-hover:scale-105" />
+                ) : (
+                  <StrapTypeArt name={`${type.name} ${type.slug}`} className="size-full transition duration-500 group-hover:scale-105" />
+                )}
+              </span>
+              <span className="flex flex-1 flex-col p-4">
+                <span className="font-display text-xl">{type.name.replace(/ Straps$/, '')}</span>
+                {type.description ? <span className="mt-1 line-clamp-2 text-sm text-muted">{type.description}</span> : null}
+                <span className="mt-auto flex items-center gap-1 pt-3 text-sm font-medium text-ink-soft group-hover:text-cognac">
+                  Shop now
+                  <Icon name="arrowRight" className="size-4 transition group-hover:translate-x-0.5" />
+                </span>
+              </span>
+            </Link>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   )
 }
