@@ -377,17 +377,21 @@ function WatchDetail({ watch }) {
       </nav>
 
       <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
-        <WatchGallery
-          key={variant?._id}
-          images={images}
-          name={watch.name}
-          initialImage={shownImage}
-          onPick={pickImage}
-          labelFor={(image) => {
-            const other = otherDialOf(image)
-            return other ? `Show the ${W.labelOf(W.DIAL_COLOURS, other.dialColour) || 'other'} dial` : null
-          }}
-        />
+        {/* On wide screens the photos stay in view while the specs scroll (below the sticky header);
+            the width is capped by the screen height so the whole photo fits. */}
+        <div className="lg:sticky lg:top-64 lg:w-full lg:max-w-[calc(100vh-12rem)] lg:self-start">
+          <WatchGallery
+            key={variant?._id}
+            images={images}
+            name={watch.name}
+            initialImage={shownImage}
+            onPick={pickImage}
+            labelFor={(image) => {
+              const other = otherDialOf(image)
+              return other ? `Show the ${W.labelOf(W.DIAL_COLOURS, other.dialColour) || 'other'} dial` : null
+            }}
+          />
+        </div>
 
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 text-sm">

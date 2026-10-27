@@ -10,6 +10,7 @@ import { Button, EmptyState, ErrorState, SectionHeading, Skeleton } from '../../
 import RatingStars from '../../components/product/RatingStars'
 import { PromoTileCard, WatchGrid } from '../../components/reborn/WatchCard'
 import WatchFilters from '../../components/reborn/WatchFilters'
+import RebornHeroArt from '../../components/reborn/RebornHeroArt'
 import { MAX_COMPARE, useWatchCompare } from '../../hooks/useCompare'
 import { usePromoTiles, useRebornBrand, useRebornBrands, useRebornHome, useRebornWatches } from '../../hooks/useReborn'
 import { useSeo } from '../../hooks/useSeo'
@@ -217,9 +218,14 @@ function Listing({ config, brand = null, crumbs, heading }) {
 /** Brand tiles with how many new and vintage watches each has (home and All watches). */
 function BrandTiles({ makers, compact = false }) {
   return (
-    <ul className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${compact ? 'lg:grid-cols-4 xl:grid-cols-8' : 'lg:grid-cols-4'}`}>
+    // Phones scroll the brands sideways, so the watches below are not pushed a screen down.
+    <ul
+      className={`-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0 ${
+        compact ? 'lg:grid-cols-4 xl:grid-cols-8' : 'lg:grid-cols-4'
+      }`}
+    >
       {makers.map((maker) => (
-        <li key={maker._id}>
+        <li key={maker._id} className="w-[40%] shrink-0 snap-start sm:w-auto">
           <Link to={`/reborn/brand/${maker.slug}`} className="flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface hover:border-ink">
             {/* The brand's tile photo (Watch brands), or its newest watch's. */}
             {maker.tileImage ? (
@@ -333,20 +339,22 @@ export function RebornBrandPage() {
 /** A brand's tile on the home: logo or name, dealer status and counts, its photo on the right. */
 function BrandFeatureTiles({ makers }) {
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    // Phones scroll the brands sideways (the next one peeks in) instead of a long column of cards.
+    <ul className="-mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4">
       {makers.map((maker) => (
-        <li key={maker._id}>
+        <li key={maker._id} className="w-[78%] shrink-0 snap-start sm:w-auto">
           <Link
             to={`/reborn/brand/${maker.slug}`}
             className="group relative flex h-36 overflow-hidden rounded-card border border-line bg-surface shadow-sm transition hover:border-ink"
           >
             {maker.tileImage ? (
               <>
-                <img src={thumbnail(maker.tileImage)} alt="" loading="lazy" className="absolute inset-y-0 right-0 h-full w-1/2 object-cover" />
-                <span aria-hidden="true" className="absolute inset-y-0 right-0 w-1/2 bg-gradient-to-r from-surface via-surface/30 to-transparent" />
+                <img src={thumbnail(maker.tileImage)} alt="" loading="lazy" className="absolute inset-y-0 right-0 h-full w-[45%] object-cover" />
+                <span aria-hidden="true" className="absolute inset-y-0 right-0 w-[45%] bg-gradient-to-r from-surface via-surface/30 to-transparent" />
               </>
             ) : null}
-            <span className="relative flex w-3/5 flex-col p-5">
+            {/* The words keep to the left part, so they never sit on the photo. */}
+            <span className="relative flex w-[55%] flex-col p-5">
               {maker.logo ? (
                 <img src={thumbnail(maker.logo)} alt={maker.name} className="h-7 w-auto max-w-full self-start object-contain object-left" />
               ) : (
@@ -393,8 +401,11 @@ function RebornHero({ title, eyebrow, text, image }) {
             className="absolute inset-y-0 right-0 hidden w-[62%] bg-gradient-to-r from-brand via-brand/40 to-transparent lg:block"
           />
         </>
-      ) : null}
-      <div className={`container-page relative py-14 sm:py-20 ${image ? 'lg:py-24' : ''}`}>
+      ) : (
+        // No photo yet: our own drawing on the right, so the green is not empty.
+        <RebornHeroArt className="absolute inset-y-0 right-0 hidden h-full w-[48%] lg:block" />
+      )}
+      <div className="container-page relative py-14 sm:py-20 lg:py-24">
         <div className="max-w-2xl">
           {eyebrow ? (
             <p className="flex items-center gap-4 text-xs font-semibold uppercase tracking-[0.2em] text-white/80">
@@ -422,6 +433,7 @@ function RebornHero({ title, eyebrow, text, image }) {
             </Link>
           </div>
         </div>
+        {image ? null : <RebornHeroArt className="-mx-4 mt-8 block aspect-[5/4] w-[calc(100%+2rem)] max-w-none sm:mx-auto sm:w-full sm:max-w-lg lg:hidden" />}
       </div>
     </section>
   )
@@ -444,11 +456,12 @@ const REBORN_HOME = {
           {/* The admin's photo (Homepage → Watches) on the right, fading into the card. */}
           {image ? (
             <>
-              <img src={thumbnail(image)} alt="" loading="lazy" className="absolute inset-y-0 right-0 h-full w-1/2 object-cover" />
-              <span aria-hidden="true" className="absolute inset-y-0 right-0 w-1/2 bg-gradient-to-r from-surface via-surface/30 to-transparent" />
+              <img src={thumbnail(image)} alt="" loading="lazy" className="absolute inset-y-0 right-0 h-full w-[42%] object-cover" />
+              <span aria-hidden="true" className="absolute inset-y-0 right-0 w-[42%] bg-gradient-to-r from-surface via-surface/30 to-transparent" />
             </>
           ) : null}
-          <span className="relative">
+          {/* The words keep to the left part, so they never sit on the photo. */}
+          <span className={`relative ${image ? 'max-w-[58%]' : ''}`}>
             <span className="block font-display text-2xl">{label}</span>
             <span className="mt-1 block text-sm text-ink-soft">{text}</span>
             <span className="mt-3 block text-sm text-muted">{home.isLoading ? '…' : `${count ?? 0} on sale`}</span>
