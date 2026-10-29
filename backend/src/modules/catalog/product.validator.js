@@ -32,9 +32,11 @@ const productRules = (partial) => [
     .isMongoId()
     .withMessage("Each collectionId must be a valid id"),
 
-  field("images", partial, "At least one product image is required")
-    .isArray({ min: 1 })
-    .withMessage("At least one product image is required"),
+  // Optional: a strap may keep its photos on its colours (variants) instead.
+  body("images")
+    .optional()
+    .isArray()
+    .withMessage("Product images must be a list"),
   body("images.*")
     .isString()
     .withMessage("Each product image must be a string")

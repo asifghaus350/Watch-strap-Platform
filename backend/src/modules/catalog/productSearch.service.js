@@ -239,7 +239,7 @@ const runSearch = async (params) => {
         let: { productId: "$_id" },
         pipeline: [
           { $match: variantMatch },
-          { $project: { price: 1, compareAtPrice: 1, stock: 1 } },
+          { $project: { price: 1, compareAtPrice: 1, stock: 1, image: { $arrayElemAt: ["$images", 0] } } },
         ],
         as: "variants",
       },
@@ -278,7 +278,8 @@ const runSearch = async (params) => {
               name: 1,
               slug: 1,
               shortDescription: 1,
-              image: { $arrayElemAt: ["$images", 0] },
+              // The product photo, else the first colour's (photos may live on variants only).
+              image: { $ifNull: [{ $arrayElemAt: ["$images", 0] }, { $arrayElemAt: ["$variants.image", 0] }] },
               fromPrice: 1,
               variantCount: 1,
               inStock: 1,

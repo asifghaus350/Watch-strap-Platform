@@ -17,3 +17,7 @@ export const thumbnail = (url) => {
   }
   return url
 }
+
+/** A product's main photo: its own, else its first colour's (a strap may keep every photo on its variants). */
+export const productPhoto = (product) =>
+  product?.images?.[0] || product?.variants?.find((variant) => variant.images?.length)?.images[0] || null

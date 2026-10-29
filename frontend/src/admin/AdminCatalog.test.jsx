@@ -156,7 +156,8 @@ describe('ProductEditorPage: new product', () => {
     await user.click(await screen.findByRole('button', { name: 'Create product' }))
     expect(screen.getByText('Please fix the highlighted fields.')).toBeInTheDocument()
     expect(screen.getByText('Choose the strap type')).toBeInTheDocument()
-    expect(screen.getByText('Add at least one image')).toBeInTheDocument()
+    // Photos are optional: a strap may keep them on its colours (variants).
+    expect(screen.queryByText('Add at least one image')).not.toBeInTheDocument()
     expect(adminCatalogApi.createProduct).not.toHaveBeenCalled()
 
     await user.type(screen.getByLabelText('Product name'), 'Vintage Suede Café')

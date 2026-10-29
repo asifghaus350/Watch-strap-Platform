@@ -44,7 +44,6 @@ const validate = (values) => {
   if (!SLUG.test(values.slug)) errors.slug = 'Use lowercase letters, numbers and hyphens'
   if (!values.description.trim()) errors.description = 'Describe the strap for the product page'
   if (!values.strapTypeId) errors.categoryIds = 'Choose the strap type'
-  if (values.images.length === 0) errors.images = 'Add at least one image'
   return errors
 }
 
@@ -182,6 +181,7 @@ function ProductForm({ product, onSaved }) {
           <Panel title="Images">
             <ImageUploader
               label="Product images"
+              hint="Optional: leave empty to use the colour photos added on the variants"
               value={values.images}
               onChange={(images) => set('images', images)}
               error={errors.images}

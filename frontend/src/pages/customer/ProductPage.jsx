@@ -24,7 +24,9 @@ import { useSeo } from '../../hooks/useSeo'
 import { formatPrice } from '../../utils/format'
 import { colorOf, colorOptions, initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from '../../utils/variants'
 import NotFoundPage from './NotFoundPage'
-import { thumbnail } from '../../utils/images'
+import { productPhoto, thumbnail } from '../../utils/images'
+
+const variantPhotos = (product) => product.variants.flatMap((variant) => variant.images || [])
 
 /**
  * Product photos, plus the strap drawn on a watch ("On a watch") when a variant is selected.
@@ -237,14 +239,14 @@ const productSeo = (product) => {
   return {
     title: product.name,
     description: product.shortDescription || product.description,
-    image: product.images?.[0],
+    image: productPhoto(product),
     type: 'product',
     jsonLd: {
       '@context': 'https://schema.org',
       '@type': 'Product',
       name: product.name,
       description: product.shortDescription || product.description,
-      image: product.images?.slice(0, 4),
+      image: (product.images?.length ? product.images : variantPhotos(product)).slice(0, 4),
       brand: { '@type': 'Brand', name: 'Watch Strap Co.' },
       ...(prices.length
         ? {
@@ -285,7 +287,8 @@ function ProductDetail({ product }) {
 
   const colors = colorOptions(variants)
   const sizes = sizeOptions(variants)
-  const images = [...new Set([...(variant?.images || []), ...product.images])]
+  // Without product photos, every colour's photos show (clicking one selects that colour).
+  const images = [...new Set([...(variant?.images || []), ...(product.images?.length ? product.images : variantPhotos(product))])]
   // A photo of another colour selects that colour (keeping the size when it can), and the gallery opens on it.
   const [shownImage, setShownImage] = useState(null)
   const otherColourOf = (image) => {
