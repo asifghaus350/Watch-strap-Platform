@@ -9,7 +9,7 @@ import { MAX_COMPARE, useCompare } from '../../hooks/useCompare'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { formatPrice } from '../../utils/format'
 import { sizeOf } from '../../utils/variants'
-import { thumbnail } from '../../utils/images'
+import { productPhoto, thumbnail } from '../../utils/images'
 
 /** Distinct, non-empty values in their first order. */
 const distinct = (values) => [...new Set(values.filter((value) => value !== null && value !== undefined && value !== ''))]
@@ -155,9 +155,9 @@ export default function ComparePage() {
                       {result.data ? (
                         <>
                           <Link to={`/products/${result.data.slug}`} className="block">
-                            {result.data.images?.[0] ? (
+                            {productPhoto(result.data) ? (
                               <img
-                                src={thumbnail(result.data.images[0])}
+                                src={thumbnail(productPhoto(result.data))}
                                 alt=""
                                 className="aspect-square w-full rounded-lg bg-sand object-cover"
                               />

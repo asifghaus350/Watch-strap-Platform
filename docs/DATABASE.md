@@ -430,7 +430,7 @@ The marketing identity of a strap: name, story, images and categories. Everythin
 | `shortDescription` | String | Trimmed. |
 | `categoryIds` | [ObjectId → `Category`] | Must contain at least one id. The service requires at least one `strapType` category. |
 | `collectionIds` | [ObjectId → `Collection`] | |
-| `images` | [String] | Must contain at least one image. Each entry is trimmed. |
+| `images` | [String] | Optional. A strap may keep its photos on its variants only; cards then show the first variant photo. Each entry is trimmed. |
 | `careInstructions` | String | Trimmed. |
 | `warranty` | String | Trimmed. |
 | `isFeatured` | Boolean | Default `false`. |

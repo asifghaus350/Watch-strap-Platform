@@ -175,7 +175,7 @@ function StrapTypes({ title, eyebrow }) {
     <section className="container-page py-16">
       <SectionHeading eyebrow={eyebrow} title={title} action={{ label: 'View all', to: '/shop' }} />
       {/* Phones scroll the cards sideways, so no card is left alone on a row. */}
-      <ul className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-5">
+      <ul className="-mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-5">
         {types.map((type) => (
           <li key={type._id} className="w-[44%] shrink-0 snap-start sm:w-auto">
             <Link

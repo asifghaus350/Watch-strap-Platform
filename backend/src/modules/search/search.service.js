@@ -7,6 +7,7 @@ const WatchSeries = require("../../models/WatchSeries");
 const { fold, watchLabel } = require("../../utils/watchLabel");
 const { searchWords, stem, wordPattern, vocabularyOf, correctQuery } = require("../../utils/searchTerms");
 const { searchVocabulary } = require("../catalog/productSearch.service");
+const { variantPhotos, photoOf } = require("../catalog/productPhoto");
 const { STRAPS } = require("../../utils/productKind");
 
 const LIMITS = { products: 5, watches: 5, categories: 3 };
@@ -78,9 +79,10 @@ const suggest = async (rawQuery, { corrected = false } = {}) => {
   ];
   const watches = candidates.filter((watch) => matches(watch.label)).slice(0, LIMITS.watches);
 
+  const photos = await variantPhotos(products.filter((product) => !product.images?.length).map((product) => product._id));
   const found = {
     query,
-    products: products.map(({ _id, name, slug, images, minPrice }) => ({ _id, name, slug, image: images?.[0] ?? null, fromPrice: minPrice })),
+    products: products.map((product) => ({ _id: product._id, name: product.name, slug: product.slug, image: photoOf(product, photos), fromPrice: product.minPrice })),
     watches,
     categories: categories.map(({ _id, name, slug }) => ({ _id, name, slug })),
     lugWidths: lugWidths.map(({ label }) => ({ label })),

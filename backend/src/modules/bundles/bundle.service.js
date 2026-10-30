@@ -3,6 +3,7 @@ const Order = require("../../models/Order");
 const Product = require("../../models/Product");
 const AppError = require("../../errors/AppError");
 const { getProductById } = require("../catalog/product.service");
+const { variantPhotos, photoOf } = require("../catalog/productPhoto");
 const { formatRupees } = require("../../utils/money");
 const { escapeRegex } = require("../../utils/regex");
 const { STRAPS } = require("../../utils/productKind");
@@ -57,7 +58,7 @@ const getLiveSets = async () =>
     productNames: Object.fromEntries(bundle.productIds.map((product) => [String(product._id), product.name])),
   }));
 
-const cardOf = (bundle) => ({
+const cardOf = (bundle, photos) => ({
   _id: bundle._id,
   name: bundle.name,
   slug: bundle.slug,
@@ -69,24 +70,34 @@ const cardOf = (bundle) => ({
     _id: product._id,
     name: product.name,
     slug: product.slug,
-    image: product.images?.[0] ?? null,
+    image: photoOf(product, photos),
     minPrice: product.minPrice,
     maxPrice: product.maxPrice,
   })),
   ...pricesOf(bundle, bundle.productIds),
 });
 
+// Photos of the set's straps that keep theirs on their colours only.
+const photosFor = (bundles) =>
+  variantPhotos(bundles.flatMap((bundle) => bundle.productIds.filter((product) => !product.images?.length).map((product) => product._id)));
+
 /** The sets page, or the sets that include one product (its product page). */
-const listLiveBundles = async ({ productId } = {}) =>
-  (await loadLive(productId ? { productIds: productId } : {})).filter(allActive).map(cardOf);
+const listLiveBundles = async ({ productId } = {}) => {
+  const bundles = (await loadLive(productId ? { productIds: productId } : {})).filter(allActive);
+  const photos = await photosFor(bundles);
+  return bundles.map((bundle) => cardOf(bundle, photos));
+};
 
 /** One live set with each strap's sizes and colours, for picking them. */
 const getBundleBySlug = async (slug) => {
   const [bundle] = await loadLive({ slug });
   if (!bundle || !allActive(bundle)) throw new AppError("Set not found", 404);
 
-  const products = await Promise.all(bundle.productIds.map((product) => getProductById(product._id)));
-  return { ...cardOf(bundle), products: products.map((product) => ({ ...product, image: product.images?.[0] ?? null })) };
+  const [products, photos] = await Promise.all([
+    Promise.all(bundle.productIds.map((product) => getProductById(product._id))),
+    photosFor([bundle]),
+  ]);
+  return { ...cardOf(bundle, photos), products: products.map((product) => ({ ...product, image: photoOf(product, photos) })) };
 };
 
 /* ---------- Admin ---------- */

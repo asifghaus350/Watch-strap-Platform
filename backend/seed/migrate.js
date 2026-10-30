@@ -66,6 +66,20 @@ const migrations = [
       return done.length ? done.join(", ") : "nothing to change";
     },
   },
+  {
+    // 2026-10-27: the demo watches' summary repeated the brand and "Men's watch"
+    // shown just above it. Only the seed's own lines are replaced; a summary an
+    // admin wrote is left alone.
+    name: "Demo watch summaries",
+    async up(db) {
+      const { watchSummary, OLD_DEMO_LINE } = require("./watchSummary");
+      const watches = await db.collection("products").find({ kind: "watch", shortDescription: OLD_DEMO_LINE }).toArray();
+      for (const product of watches) {
+        await db.collection("products").updateOne({ _id: product._id }, { $set: { shortDescription: watchSummary(product) } });
+      }
+      return `${watches.length} watch(es) updated`;
+    },
+  },
 ];
 
 const migrate = async () => {

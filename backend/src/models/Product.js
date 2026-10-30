@@ -127,16 +127,11 @@ const productSchema = new mongoose.Schema(
       },
     ],
 
+    // May be empty: a strap can keep its photos on its colours (variants) and
+    // a watch on its dial colours (the watch service checks one exists
+    // somewhere). Listings then show the first variant photo.
     images: {
       type: [{ type: String, trim: true }],
-      // Straps need one; a watch may keep its photos on its dial colours
-      // instead (the watch service checks that one exists somewhere).
-      validate: {
-        validator: function (images) {
-          return images.length > 0 || this.kind === "watch";
-        },
-        message: "At least one product image is required",
-      },
     },
 
     careInstructions: {

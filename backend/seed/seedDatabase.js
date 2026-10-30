@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const mongoose = require("mongoose");
+const { watchSummary } = require("./watchSummary");
 
 const User = require("../src/models/User");
 const Category = require("../src/models/Category");
@@ -530,7 +531,7 @@ const seedRebornWatches = async (lugWidthByValue) => {
       name,
       slug: slugify(name),
       description: `${name}: a ${caseSizeMm} mm ${movement.replace("-", " ")} watch from ${maker.name}. Demo product created by the seed script for local development.`,
-      shortDescription: `${maker.name} | ${gender === "unisex" ? "Unisex" : gender === "men" ? "Men's" : "Women's"} watch`,
+      shortDescription: watchSummary({ condition: "new", watch: { caseSizeMm, movement, strapMaterial } }),
       categoryIds: [],
       images: dials.map((dial) => placeholderImage(`${name} ${dialLabel.get(dial)} dial`, dialHex.get(dial))),
       soldCount: flags.bestSellerOverride ? 24 + index : index % 5,
@@ -578,7 +579,7 @@ const seedRebornWatches = async (lugWidthByValue) => {
       name,
       slug: slugify(name),
       description: `${name}. A pre-owned piece checked by our watchmaker; every flaw is described and photographed. Demo product created by the seed script.`,
-      shortDescription: `Vintage ${maker.name} | ${year || decade}`,
+      shortDescription: watchSummary({ condition: "vintage", watch: { caseSizeMm, movement, vintage: { year, decade } } }),
       categoryIds: [],
       images: [placeholderImage(`${name}`, dialHex.get(dial)), placeholderImage(`${name} case back`, "#55504A")],
       isNewArrival: index < 3,

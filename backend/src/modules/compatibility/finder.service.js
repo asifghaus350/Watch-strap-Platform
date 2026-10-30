@@ -172,6 +172,8 @@ const aggregateProducts = async ({ variantMatch, productMatch, sort, page, limit
         fromPrice: { $min: "$price" },
         inStock: { $max: { $gt: ["$stock", 0] } },
         onSale: { $max: { $gt: [{ $ifNull: ["$compareAtPrice", 0] }, "$price"] } },
+        // For straps that keep their photos on their colours only.
+        variantPhotos: { $push: { $arrayElemAt: ["$images", 0] } },
       },
     },
     {
@@ -196,7 +198,7 @@ const aggregateProducts = async ({ variantMatch, productMatch, sort, page, limit
               name: "$product.name",
               slug: "$product.slug",
               shortDescription: "$product.shortDescription",
-              image: { $arrayElemAt: ["$product.images", 0] },
+              image: { $ifNull: [{ $arrayElemAt: ["$product.images", 0] }, { $arrayElemAt: ["$variantPhotos", 0] }] },
               isNewArrival: "$product.isNewArrival",
               ratingAvg: "$product.ratingAvg",
               ratingCount: "$product.ratingCount",
