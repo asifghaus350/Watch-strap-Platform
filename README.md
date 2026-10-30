@@ -435,7 +435,7 @@ The browser tests (`e2e/`, Playwright) start their own API on port 5055 and stor
 - **Order SMS need a provider.** With `SMS_PROVIDER=msg91`, an auth key and DLT-approved templates, customers who did not choose WhatsApp get an SMS for each update; without them no SMS is sent.
 - **Policy pages are sample text.** The shipping, returns, privacy and terms pages in the demo data must be replaced with a store's own, reviewed text before going live.
 - **Demo data is illustrative.** Watch lug widths and products are examples, not manufacturer specifications.
-- **Not deployed yet.** The app runs locally. A live deployment is planned for M10.
+- **Not deployed yet.** The app runs locally. A live deployment is planned for M10; the free setup, step by step, is in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## 🗺️ Roadmap
 
