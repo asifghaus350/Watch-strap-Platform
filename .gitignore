@@ -43,3 +43,6 @@ yarn-error.log*
 pnpm-debug.log*
 # Browser test reports (e2e)
 e2e/reports/
+
+# Your own uploaded product photos, kept through `npm run seed` (backend/seed/localPhotos.js)
+backend/seed/local/

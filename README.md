@@ -319,7 +319,8 @@ The server refuses to start when a required variable is missing.
 | `npm run dev` | Start with auto-reload (Node's own `--watch`) |
 | `npm start` | Start for production |
 | `npm test` | Run the API test suite |
-| `npm run seed` | Replace the database with demo data (development only) |
+| `npm run seed` | Replace the database with demo data (development only). It asks you to type the database name when it already has products (`npm run seed -- --yes` skips the question), and keeps the product photos you uploaded: they are saved to `seed/local/photos.json` (not in Git) before the wipe and put back after |
+| `npm run photos:save` | Save the uploaded product photos to `seed/local/photos.json` now (the seed also does it by itself) |
 | `npm run db:sync-indexes` | Make database indexes match the models. It first repairs data that would break a unique rule (several default addresses, a strap twice in a cart, a product twice in a wishlist) and lists names used twice, which you rename in the admin panel. Run it once after pulling C31, and again after D43/D44 (guest retries and courier tracking numbers have new indexes) |
 | `npm run db:migrate` | Run one-off data migrations |
 | `npm run check:services` | Checks every outside service set in `.env` (MongoDB, SMTP, Redis, Shiprocket, WhatsApp, MSG91, Cloudinary, Google) without sending anything, one line each. Run it after adding an account and before going live |
