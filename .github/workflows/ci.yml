@@ -28,7 +28,11 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
+      # Jest in one process keeps every suite's modules; the whole run needs a
+      # little over Node's default 2 GB heap on Linux runners.
       - run: npm test
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
       - run: npm audit --audit-level=high
 
   frontend:
