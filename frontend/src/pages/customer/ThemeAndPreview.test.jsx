@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -139,35 +139,6 @@ describe('strap on a watch', () => {
     await user.click(screen.getByRole('button', { name: 'Dial: Blue' }))
     expect(screen.getByRole('img', { name: /on a gold watch with a blue dial/ })).toBeInTheDocument()
   })
-
-  it('opens from the product gallery and stays open when the colour changes', async () => {
-    const user = userEvent.setup()
-    productApi.bySlug.mockReturnValue(
-      envelope({
-        _id: 'p1',
-        slug: 'heritage',
-        name: 'Heritage Leather',
-        description: 'Leather',
-        images: ['https://example.com/h.jpg'],
-        categoryIds: [],
-        variants: [variant('v1', 'Tan', '#C68E57', 20), variant('v2', 'Black', '#1C1C1C', 20)],
-      })
-    )
-    productApi.list.mockReturnValue(envelope([], { total: 0 }))
-    productApi.variantFits.mockReturnValue(envelope({ lugWidth: null, watches: [] }))
-    promotionApi.live.mockReturnValue(envelope([]))
-    bundleApi.list.mockReturnValue(envelope([]))
-    reviewApi.forProduct.mockReturnValue(envelope({ reviews: [], summary: { average: 0, count: 0, breakdown: {} } }, { total: 0 }))
-    renderWithProviders(<ProductPage />, { url: '/products/heritage', path: '/products/:slug' })
-
-    await user.click(await screen.findByRole('button', { name: 'See this strap on a watch' }))
-    expect(screen.getByRole('img', { name: /^Tan Full-Grain Leather strap, 20mm/ })).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Black' }))
-    const gallery = screen.getByRole('img', { name: /^Black Full-Grain Leather strap, 20mm/ })
-    expect(gallery).toBeInTheDocument()
-    expect(within(gallery.closest('div.aspect-square')).queryByRole('img', { name: 'Heritage Leather' })).not.toBeInTheDocument()
-  })
 })
 
 describe('strap gallery', () => {
@@ -194,7 +165,9 @@ describe('strap gallery', () => {
     reviewApi.forProduct.mockReturnValue(envelope({ reviews: [], summary: { average: 0, count: 0, breakdown: {} } }, { total: 0 }))
     renderWithProviders(<ProductPage />, { url: '/products/heritage', path: '/products/:slug' })
 
+    // The strap-on-a-watch drawing is no longer offered in the gallery.
     await user.click(await screen.findByRole('button', { name: 'Show the Black strap' }))
+    expect(screen.queryByRole('button', { name: 'See this strap on a watch' })).not.toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent('variant=v2')
     expect(screen.getByRole('button', { name: 'Black' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('img', { name: 'Heritage Leather' })).toHaveAttribute('src', 'https://example.com/black.jpg')
