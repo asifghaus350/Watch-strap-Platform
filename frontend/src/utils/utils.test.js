@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { countActiveFilters, readFilters, updateFilters } from './filters'
 import { formatPrice, offerTitle, pluralize } from './format'
 import { thumbnail } from './images'
-import { initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from './variants'
+import { galleryPhotos, initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from './variants'
 import { validateLogin, validateRegister } from './validators'
 
 describe('formatPrice', () => {
@@ -83,6 +83,30 @@ describe('variant selection', () => {
     // Black has no 22mm variant: switching colour keeps black, drops 22mm.
     expect(pickVariant(variants, { colorId: 'black', size: '22mm' }, 'color')._id).toBe('v3')
     expect(isAvailable(variants, 'black', '22mm')).toBe(false)
+  })
+})
+
+describe('gallery photos', () => {
+  const tan = { _id: 'tan', name: 'Tan' }
+  const black = { _id: 'black', name: 'Black' }
+  const variants = [
+    { _id: 't41', colorId: tan, optionLabel: '41mm', images: ['t41a', 't41b'] },
+    { _id: 't45', colorId: tan, optionLabel: '45mm', images: ['t45a'] },
+    { _id: 'b41', colorId: black, optionLabel: '41mm', images: ['b41'] },
+    { _id: 'b45', colorId: black, optionLabel: '45mm', images: ['b45'] },
+  ]
+  const product = { images: [], variants }
+
+  it('shows the chosen size of the chosen colour, then the other colour in that size', () => {
+    expect(galleryPhotos(product, variants[0])).toEqual(['t41a', 't41b', 'b41'])
+    expect(galleryPhotos(product, variants[1])).toEqual(['t45a', 'b45'])
+  })
+
+  it('borrows the colour photos of another size when the size has none, and keeps product photos', () => {
+    const bare = { ...variants[1], images: [] }
+    expect(galleryPhotos({ images: [], variants: [variants[0], bare, ...variants.slice(2)] }, bare)).toEqual(['t41a', 't41b', 'b45'])
+    expect(galleryPhotos({ images: ['main'], variants }, variants[2])).toEqual(['b41', 'main'])
+    expect(galleryPhotos(product, null)).toEqual(['t41a', 't41b', 't45a', 'b41', 'b45'])
   })
 })
 

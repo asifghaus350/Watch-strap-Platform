@@ -22,11 +22,12 @@ import { promotionsFor, useLivePromotions } from '../../hooks/usePromotions'
 import { useWishlist } from '../../hooks/useWishlist'
 import { useSeo } from '../../hooks/useSeo'
 import { formatPrice } from '../../utils/format'
-import { colorOf, colorOptions, initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from '../../utils/variants'
+import { colorOf, colorOptions, galleryPhotos, initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from '../../utils/variants'
 import NotFoundPage from './NotFoundPage'
 import { productPhoto, thumbnail } from '../../utils/images'
 
 const variantPhotos = (product) => product.variants.flatMap((variant) => variant.images || [])
+
 
 /**
  * Product photos, plus the strap drawn on a watch ("On a watch") when a variant is selected.
@@ -287,8 +288,8 @@ function ProductDetail({ product }) {
 
   const colors = colorOptions(variants)
   const sizes = sizeOptions(variants)
-  // Without product photos, every colour's photos show (clicking one selects that colour).
-  const images = [...new Set([...(variant?.images || []), ...(product.images?.length ? product.images : variantPhotos(product))])]
+  // Without product photos, each other colour's photos show too (clicking one selects that colour).
+  const images = galleryPhotos(product, variant)
   // A photo of another colour selects that colour (keeping the size when it can), and the gallery opens on it.
   const [shownImage, setShownImage] = useState(null)
   const otherColourOf = (image) => {

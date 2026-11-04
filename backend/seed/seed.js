@@ -3,15 +3,34 @@
  *
  * WARNING: deletes every existing record first. Refuses to run unless
  * NODE_ENV is "development", so it cannot wipe a staging or production DB.
+ * When the database already has products, it asks you to type its name
+ * first (skip with `npm run seed -- --yes`). The photos you uploaded are
+ * saved before the wipe and put back afterwards (seed/localPhotos.js).
  *
  * Run: npm run seed
  */
 require("dotenv").config();
 
+const readline = require("readline/promises");
 const mongoose = require("mongoose");
 
 const connectDB = require("../src/config/db");
+const Product = require("../src/models/Product");
 const { seedDatabase } = require("./seedDatabase");
+const { FILE, keepsPhotos, savePhotos, restorePhotos } = require("./localPhotos");
+
+/** Asks before wiping a database that holds products, when someone is at the keyboard. */
+const confirmed = async (name) => {
+  if (process.argv.includes("--yes") || !keepsPhotos(name) || !process.stdin.isTTY) return true;
+  if (!(await Product.exists({}))) return true;
+  const ask = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await ask.question(
+    `\nThis deletes EVERYTHING in "${name}" (products, orders, customers, settings) and puts demo data in.\n` +
+      `Your uploaded product photos are kept. Type the database name to go on: `
+  );
+  ask.close();
+  return answer.trim() === name;
+};
 
 const run = async () => {
   if ((process.env.NODE_ENV || "").toLowerCase() !== "development") {
@@ -25,9 +44,18 @@ const run = async () => {
 
   try {
     await connectDB();
-    console.log(`Seeding ${mongoose.connection.name} (all existing data will be replaced)...`);
+    const name = mongoose.connection.name;
+    if (!(await confirmed(name))) {
+      console.log("Nothing changed: the seed was stopped.");
+      return;
+    }
+
+    const keep = keepsPhotos(name);
+    if (keep) console.log(`Saved the photos of ${await savePhotos()} product(s) to ${FILE}`);
+    console.log(`Seeding ${name} (all existing data will be replaced)...`);
 
     const summary = await seedDatabase();
+    if (keep) console.log(`Put your photos back on ${await restorePhotos()} product(s).`);
 
     console.log(
       `Created ${summary.users} users, ${summary.watchBrands} watch brands, ` +

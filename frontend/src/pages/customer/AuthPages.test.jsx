@@ -71,6 +71,24 @@ describe('LoginPage', () => {
   })
 })
 
+describe('where sign-in lands', () => {
+  it.each([
+    ['operations', '/admin'],
+    ['support', '/admin'],
+    ['customer', '/'],
+  ])('sends %s to %s', async (role, landing) => {
+    const user = userEvent.setup()
+    authApi.login.mockResolvedValue({ data: { token: `jwt-${role}`, user: { name: 'Ravi', email: 'ravi@strap.house', role } } })
+    renderWithProviders(<LoginPage />, { url: '/login', path: '/login' })
+
+    await user.type(screen.getByLabelText('Email'), 'ravi@strap.house')
+    await user.type(screen.getByLabelText('Password'), 'Staff@12345')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(new RegExp(`^${landing}$`)))
+  })
+})
+
 describe('two-step sign-in', () => {
   it('asks staff for the code after the password, and only then signs in', async () => {
     const user = userEvent.setup()

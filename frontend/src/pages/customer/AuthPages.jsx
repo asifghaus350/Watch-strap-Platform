@@ -8,6 +8,7 @@ import { Button } from '../../components/common/ui'
 import { useSettings } from '../../hooks/useSettings'
 import { useAuth } from '../../context/AuthContext'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { isStaff } from '../../utils/permissions'
 import { validateLogin, validateRegister } from '../../utils/validators'
 
 function AuthCard({ title, subtitle, children, footer }) {
@@ -70,8 +71,8 @@ const useRedirectTarget = () => {
   return location.state?.from || '/'
 }
 
-/** Admins with nowhere particular to go land in the admin panel. */
-const homeFor = (user, redirectTo) => (redirectTo === '/' && user?.role === 'admin' ? '/admin' : redirectTo)
+/** Staff (admin, operations, support) with nowhere particular to go land in the admin panel. */
+const homeFor = (user, redirectTo) => (redirectTo === '/' && isStaff(user) ? '/admin' : redirectTo)
 
 export function LoginPage() {
   useDocumentTitle('Sign in')
