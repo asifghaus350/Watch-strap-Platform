@@ -54,3 +54,31 @@ export const isAvailable = (variants, colorId, size) =>
       (colorId === undefined || colorOf(variant)?._id === colorId) &&
       (size === undefined || sizeOf(variant) === size)
   )
+
+/**
+ * The gallery's photos for the selected variant: its own first (else its colour's in another
+ * size), then the product photos, or without those one set per other colour, taken from the
+ * same size when it has photos. Other sizes of the selected colour are left out, so picking a
+ * size shows that size's photos.
+ */
+export const galleryPhotos = (product, variant) => {
+  const variants = product.variants || []
+  const allPhotos = variants.flatMap((item) => item.images || [])
+  const colourId = (item) => (item ? colorOf(item)?._id : undefined)
+  const photosOf = (item) => item?.images || []
+  const sameColour = variants.filter((item) => colourId(item) === colourId(variant))
+  const own = photosOf(variant).length ? photosOf(variant) : sameColour.flatMap(photosOf)
+  let rest = product.images || []
+  if (!rest.length) {
+    const others = new Map()
+    for (const item of variants) {
+      if (colourId(item) === colourId(variant) || !photosOf(item).length) continue
+      const key = colourId(item)
+      // Prefer the photos of the variant in the selected size.
+      if (!others.has(key) || (variant && sizeOf(item) === sizeOf(variant))) others.set(key, photosOf(item))
+    }
+    rest = [...others.values()].flat()
+    if (!variant) rest = allPhotos
+  }
+  return [...new Set([...own, ...rest])]
+}
