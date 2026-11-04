@@ -17,8 +17,10 @@ import { useCart } from '../../context/CartContext'
 import { useToast } from '../../context/ToastContext'
 import { useRebornWatch } from '../../hooks/useReborn'
 import { useSeo } from '../../hooks/useSeo'
+import { useSettings } from '../../hooks/useSettings'
 import { useWishlist } from '../../hooks/useWishlist'
 import { formatPrice } from '../../utils/format'
+import { cannotPayReason } from '../../utils/payment'
 import * as W from '../../utils/watches'
 import NotFoundPage from './NotFoundPage'
 
@@ -101,6 +103,9 @@ function WatchPurchase({ watch, variant }) {
   const vintage = watch.condition === 'vintage'
   const max = Math.max(1, Math.min(variant.stock, MAX_PER_ITEM))
   const saved = wishlist.isSaved(watch._id)
+  // Above the cash on delivery limit while online payment is off: say so here, not at checkout.
+  const settings = useSettings()
+  const payProblem = soldOut ? null : cannotPayReason(settings, variant.price)
 
   const add = async (thenCheckout) => {
     setBusy(thenCheckout ? 'buy' : 'add')
@@ -133,7 +138,15 @@ function WatchPurchase({ watch, variant }) {
 
   return (
     <div className="space-y-3">
-      {soldOut ? null : (
+      {payProblem ? (
+        <p className="rounded-lg bg-sand px-4 py-3 text-sm text-ink-soft">
+          {payProblem}{' '}
+          <Link to="/contact" className="font-medium text-ink underline underline-offset-2">
+            Contact us to buy this watch
+          </Link>
+        </p>
+      ) : null}
+      {soldOut || payProblem ? null : (
         <div className="flex flex-wrap items-center gap-3">
           {vintage ? null : <QuantityStepper value={quantity} max={max} onChange={setQuantity} />}
           <Button size="lg" variant="outline" className="min-w-36 flex-1" onClick={() => add(false)} loading={busy === 'add'} disabled={Boolean(busy)}>

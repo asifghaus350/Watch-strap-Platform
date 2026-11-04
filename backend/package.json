@@ -12,6 +12,7 @@
     "test": "jest --runInBand",
     "seed": "node seed/seed.js",
     "photos:save": "node scripts/savePhotos.js",
+    "setup:live": "node scripts/setupLive.js",
     "db:sync-indexes": "node seed/syncIndexes.js",
     "db:migrate": "node seed/migrate.js",
     "check:services": "node scripts/checkServices.js"

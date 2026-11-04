@@ -292,10 +292,11 @@ After changing endpoints:
 | `MONGODB_URI` | `mongodb://localhost:27017/watch_strap_platform` | yes |
 | `JWT_SECRET` | a long random string | yes |
 | `JWT_EXPIRES_IN` | `7d` | no |
-| `CLIENT_URL` | `http://localhost:5173` (several allowed, comma-separated). In development any `http://localhost:<port>` is also allowed, so Vite moving to 5174 still works | no |
+| `CLIENT_URL` | `http://localhost:5173` (several allowed, comma-separated). In development any `http://localhost:<port>` is also allowed, so Vite moving to 5174 still works | yes in production |
 | `UPLOAD_DIR` | folder for uploaded images (default `backend/uploads`) | no |
 | `PUBLIC_BASE_URL` | base of returned image URLs behind a proxy or CDN | no |
-| `CLOUDINARY_URL` | `cloudinary://<api_key>:<api_secret>@<cloud_name>` from the Cloudinary dashboard. When set, uploads go to Cloudinary instead of the disk | no |
+| `TRUST_PROXY` | proxy hops to trust for the visitor's address (default `1` in production, off otherwise; `false` turns it off) | no |
+| `CLOUDINARY_URL` | `cloudinary://<api_key>:<api_secret>@<cloud_name>` from the Cloudinary dashboard. When set, uploads go to Cloudinary instead of the disk | yes in production |
 | `CLOUDINARY_FOLDER` | Cloudinary folder for uploads (default `watch-strap`) | no |
 | `SMTP_URL` | `smtps://user:password@smtp.example.com:465` from your email provider. Without it, password reset and verification emails are printed in the API terminal in development, and refused in production | no |
 | `EMAIL_FROM` | `Watch Strap Co. <hello@yourdomain.in>`, the sender of those emails | no |
@@ -321,6 +322,7 @@ The server refuses to start when a required variable is missing.
 | `npm test` | Run the API test suite |
 | `npm run seed` | Replace the database with demo data (development only). It asks you to type the database name when it already has products (`npm run seed -- --yes` skips the question), and keeps the product photos you uploaded: they are saved to `seed/local/photos.json` (not in Git) before the wipe and put back after |
 | `npm run photos:save` | Save the uploaded product photos to `seed/local/photos.json` now (the seed also does it by itself) |
+| `npm run setup:live` | Going live: copies this laptop's shop (catalogue, stock, settings, pages; no accounts, orders or reviews) into an **empty** live database and uploads its photos to Cloudinary, then makes the owner account. Takes `LIVE_MONGODB_URI` and `LIVE_CLOUDINARY_URL` for that one command; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) step 9 |
 | `npm run db:sync-indexes` | Make database indexes match the models. It first repairs data that would break a unique rule (several default addresses, a strap twice in a cart, a product twice in a wishlist) and lists names used twice, which you rename in the admin panel. Run it once after pulling C31, and again after D43/D44 (guest retries and courier tracking numbers have new indexes) |
 | `npm run db:migrate` | Run one-off data migrations |
 | `npm run check:services` | Checks every outside service set in `.env` (MongoDB, SMTP, Redis, Shiprocket, WhatsApp, MSG91, Cloudinary, Google) without sending anything, one line each. Run it after adding an account and before going live |
@@ -436,7 +438,7 @@ The browser tests (`e2e/`, Playwright) start their own API on port 5055 and stor
 - **Order SMS need a provider.** With `SMS_PROVIDER=msg91`, an auth key and DLT-approved templates, customers who did not choose WhatsApp get an SMS for each update; without them no SMS is sent.
 - **Policy pages are sample text.** The shipping, returns, privacy and terms pages in the demo data must be replaced with a store's own, reviewed text before going live.
 - **Demo data is illustrative.** Watch lug widths and products are examples, not manufacturer specifications.
-- **Not deployed yet.** The app runs locally. A live deployment is planned for M10; the free setup, step by step, is in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- **Not deployed yet.** The app runs locally. The code for going live is ready (`render.yaml`, `npm run setup:live`, production start checks); the free setup, step by step, is in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## 🗺️ Roadmap
 
@@ -452,7 +454,7 @@ The browser tests (`e2e/`, Playwright) start their own API on port 5055 and stor
 | M7 | Tier 2: store settings, homepage sections, activity log, promotions, CMS pages, blog and FAQ, customer gallery, newsletter, support requests, CSV exports, M7 QA | Done |
 | M8 | Account extras: profile page, mobile number sign-in, Google sign-in, forgot password, email verification, sign out everywhere, M8 QA | Done |
 | M9 | Shopping extras: My Watches, lug width guide, recently viewed, back-in-stock alerts, compare, search suggestions, strap sets (bundles) | Done, see the [QA report](docs/QA_REPORT.md) |
-| M10 | Launch: smaller first load and installable app (Part 1, done), dark mode and strap-on-watch preview (Part 2, done), WhatsApp order updates (Part 3, done), live deployment and launch QA (Part 4) | In progress |
+| M10 | Launch: smaller first load and installable app (Part 1, done), dark mode and strap-on-watch preview (Part 2, done), WhatsApp order updates (Part 3, done), live deployment and launch QA (Part 4: code done 2026-11-05; deployment and launch QA wait for the accounts) | In progress |
 
 ## 📚 Documentation
 

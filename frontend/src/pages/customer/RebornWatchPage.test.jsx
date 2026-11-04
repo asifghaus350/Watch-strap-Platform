@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { cartApi, deliveryApi, rebornApi, reviewApi } from '../../api/endpoints'
+import { cartApi, deliveryApi, rebornApi, reviewApi, settingsApi } from '../../api/endpoints'
 import { envelope, renderWithProviders } from '../../test/render'
 import RebornWatchPage from './RebornWatchPage'
 
@@ -16,6 +16,7 @@ vi.mock('../../api/endpoints', () => ({
   wishlistApi: { get: vi.fn() },
   stockAlertApi: { create: vi.fn() },
   promotionApi: { live: vi.fn() },
+  settingsApi: { get: vi.fn() },
 }))
 
 const strap = { _id: 's1', name: 'Classic Tan Leather', slug: 'classic-tan', image: '', fromPrice: 99900, inStock: true, matchingVariantIds: ['sv20'] }
@@ -70,6 +71,8 @@ const open = (url = '/reborn/watch/titan-neo-splash') =>
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
+  // Settings never arrive unless a test says so: the page uses the defaults.
+  settingsApi.get.mockReturnValue(new Promise(() => {}))
   document.head.querySelectorAll('script[type="application/ld+json"]').forEach((node) => node.remove())
   reviewApi.forProduct.mockReturnValue(envelope({ summary: { average: 0, count: 0, distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 } }, items: [] }, { page: 1, limit: 5, total: 0, totalPages: 0 }))
   cartApi.preview.mockImplementation((items) =>
@@ -149,6 +152,17 @@ describe('Watch page (M11 Part 3)', () => {
     await user.click(screen.getByRole('button', { name: 'Buy now' }))
     expect(await screen.findByText('Checkout page')).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem('ws_guest_cart'))).toEqual([{ variantId: 'v-blue', quantity: 1 }])
+  })
+
+  it('says online payment is coming soon when the watch is above the cash on delivery limit (M10 Part 4)', async () => {
+    rebornApi.watch.mockReturnValue(envelope(newWatch()))
+    settingsApi.get.mockReturnValue(envelope({ codLimit: 500000, features: { onlinePayment: null } }))
+    open()
+
+    expect(await screen.findByText(/Cash on delivery is available on orders up to ₹5,000, and online payment is coming soon/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Contact us to buy this watch' })).toHaveAttribute('href', '/contact')
+    expect(screen.queryByRole('button', { name: 'Buy now' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Add to cart/ })).not.toBeInTheDocument()
   })
 
   it('tells search engines the brand, model number, condition and price', async () => {

@@ -2,7 +2,7 @@
 
 This guide puts Watch Strap Co. on the internet **without spending money**, using free plans only. Follow it from top to bottom.
 
-- Written: 2026-10-31, for M10 Part 4 (B23 in `docs/BACKLOG.md`).
+- Written: 2026-10-31, for M10 Part 4 (B23 in `docs/BACKLOG.md`). Updated 2026-11-05 with what M10 Part 4 added: `render.yaml`, `npm run setup:live`, production start checks and the COD notice on watch pages.
 - Free plans change often. Before you sign up, check the current limits on each site.
 
 ---
@@ -52,25 +52,26 @@ The site has three parts that run in three places:
 ## 3. What a free launch cannot do (know this first)
 
 1. **First visit after a quiet spell is slow.** A sleeping Render API needs 30–50 seconds to wake. UptimeRobot (step 10) pings it every 5 minutes so it stays awake.
-2. **Only cash on delivery** until Razorpay is set up (D42). Without Razorpay keys, production hides online payment. Orders above the COD limit (most watches) cannot be placed. Razorpay has no joining fee (about 2% per payment), but needs KYC: PAN and a bank account.
+2. **Only cash on delivery** until Razorpay is set up (D42). Without Razorpay keys, production hides online payment. A watch above the COD limit says on its page that online payment is coming soon, with a link to the contact page, instead of the Add to cart and Buy now buttons. Razorpay has no joining fee (about 2% per payment), but needs KYC: PAN and a bank account.
 3. **No automatic database backups** on Atlas M0. Take a manual backup every week (section 9).
 4. **Email limits.** Brevo sends about 300 a day. Emails sent from a Gmail address through Brevo may land in spam. A domain of your own fixes this later.
 5. **No SMS sign-in codes, Shiprocket or WhatsApp** at first (D46, D48). Delivery is manual: courier name and tracking number on the admin order page.
 
 ---
 
-## 4. Before you start (code side)
+## 4. What the code already does for going live
 
-These are still to be built (M10 Part 4, items 1–6). Ask Claude: **"M10 PART 4 START KRO"**.
+Built in M10 Part 4 (2026-11-05):
 
-| # | What | Why |
+| What | Where | What it does |
 |---|---|---|
-| 1 | `render.yaml` (API + storefront) | One-click setup on Render, with the build, start, health check and rewrites |
-| 2 | `npm run setup:live` | Fills an **empty** live database with what the shop needs (your owner account, strap types, lug widths, the Find My Strap watch list, policy pages, FAQ), with **no** demo customers or orders. It stops if the database already has data. `npm run seed` must never be used on the live database. |
-| 3 | Production start checks and `trust proxy` | The server refuses to start without `CLOUDINARY_URL`, `CLIENT_URL` and a strong `JWT_SECRET`; rate limits see the real visitor IP behind Render |
-| 4 | COD-only watch pages | Watches above the COD limit say "online payment coming soon" on the page, instead of failing at checkout |
-| 5 | Free-plan tune-up | Light health check for UptimeRobot; background jobs (cart reminders, newsletters) resume after a wake-up |
-| 6 | This guide updated | With the final file names and screens |
+| Render Blueprint | `render.yaml` (repository root) | Creates the API (`watch-strap-api`, Singapore, free) and the storefront (`watch-strap`, static) in one go, with the build and start commands, the health check, `/sitemap.xml` and `/robots.txt` forwarding, the `/*` → `/index.html` rewrite and the `/sw.js` header. Deploys a push to `main` only after GitHub CI passes. |
+| Live setup | `npm run setup:live` (`backend/scripts/setupLive.js`, `backend/seed/liveSetup.js`) | Copies **your laptop's shop** into an **empty** live database: categories, materials, colours, lug widths, the Find My Strap watch list, watch brands, every product with its colours, sizes and stock, promo tiles, strap sets, offers, coupons, pages, blog, FAQ and store settings. Uploads every laptop photo to Cloudinary on the way. **Not** copied: accounts, orders, carts, reviews, subscribers or any other customer or demo record; ratings, sold counts and offer use counts start at 0. Makes your owner account. Stops if the live database has any data. |
+| Production start checks | `backend/src/config/env.js` | With `NODE_ENV=production`, the API refuses to start without `CLOUDINARY_URL`, a real `CLIENT_URL` (not localhost) and a `JWT_SECRET` of 32+ characters, and says which one is wrong. |
+| Real visitor addresses | `trust proxy` in `backend/src/app.js` | Behind Render's proxy, rate limits count each visitor, not the proxy. One hop by default in production; `TRUST_PROXY` changes it. |
+| COD notice on watch pages | `RebornWatchPage.jsx`, `frontend/src/utils/payment.js` | While online payment is off, a watch above the COD limit says "online payment is coming soon" with a contact link, instead of failing at checkout. |
+| Light health check | `GET /api/health` | No database query (UptimeRobot calls it every 5 minutes); answers 503 when the database connection is down, so UptimeRobot emails you. |
+| Background jobs after a wake-up | `backend/src/server.js` | Cart reminders run at start and every 15 minutes; a newsletter that was sending carries on. |
 
 Also before going live:
 
@@ -109,7 +110,7 @@ Create these, logging in with GitHub where offered:
 1. Dashboard → copy the **API environment variable**. It looks like `cloudinary://<api_key>:<api_secret>@<cloud_name>`.
 2. This is `CLOUDINARY_URL`. Uploads then go to the folder `watch-strap` (change it with `CLOUDINARY_FOLDER`).
 
-Photos on your laptop (`backend/uploads/`) do not move to Cloudinary. Upload the real product photos again from the live admin panel (D40).
+The photos on your laptop (`backend/uploads/`) go to Cloudinary in step 9 (`npm run setup:live`); you do not upload them again.
 
 ### Step 4: Email (Brevo or Gmail)
 
@@ -133,7 +134,7 @@ Then set `EMAIL_FROM`, for example `Watch Strap Co. <yourname@gmail.com>`. It mu
 
 ### Step 5: Secrets
 
-Make a strong `JWT_SECRET` on your laptop:
+Nothing to do: Render makes `JWT_SECRET` for you in step 6 (`generateValue` in `render.yaml`). Only if you ever set it by hand, make a strong one on your laptop:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
@@ -141,99 +142,81 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 Keep it safe and **never change it later**. Changing it signs everyone out and breaks staff two-step sign-in, because its secrets are encrypted with this key.
 
-### Step 6: API on Render (web service)
+### Step 6: Both services on Render (Blueprint)
 
-Render → **New** → **Web Service** → connect the GitHub repo.
-
-| Field | Value |
-|---|---|
-| Branch | `main` |
-| Root directory | `backend` |
-| Runtime | Node |
-| Build command | `npm ci` |
-| Start command | `npm start` |
-| Instance type | Free |
-| Health check path | `/api/health` |
-
-**Environment** (Render → service → Environment):
+1. Merge `watch-strap-dev` into `main` first (Render deploys `main`).
+2. Render → **New** → **Blueprint** → connect the GitHub repository. Render reads `render.yaml` and shows two services: `watch-strap-api` and `watch-strap`.
+3. It asks for the values marked `sync: false`:
 
 | Variable | Value |
 |---|---|
-| `NODE_ENV` | `production` |
-| `NODE_VERSION` | `24` |
 | `MONGODB_URI` | from step 2 |
-| `JWT_SECRET` | from step 5 |
-| `CLIENT_URL` | the storefront address from step 7, for example `https://watch-strap.onrender.com` (fill in after step 7) |
-| `APP_URL` | same as `CLIENT_URL` (used in emailed links) |
 | `CLOUDINARY_URL` | from step 3 |
-| `SMTP_URL` | from step 4 |
-| `EMAIL_FROM` | from step 4 |
+| `SMTP_URL`, `EMAIL_FROM` | from step 4 |
+| `CLIENT_URL` | `https://watch-strap.onrender.com` (the storefront's address; check it in step 7) |
+| `APP_URL` | same as `CLIENT_URL` (used in emailed links) |
+
+`JWT_SECRET` is made by Render itself (a long random value). **Never change it later**: that signs everyone out and breaks staff two-step sign-in. `NODE_ENV`, `NODE_VERSION` and `VITE_API_BASE_URL` are already in the file.
+
+4. **Apply**. Both services build (5 to 10 minutes the first time).
+5. Open `https://watch-strap-api.onrender.com/api/health`. It should answer "Watch Strap API is healthy" with `"database": "up"`.
+
+If the API log says **"Not ready for production"**, it names what is missing; add it under the service's **Environment** and it redeploys.
 
 Leave out for now (add later): `RAZORPAY_*`, `GOOGLE_CLIENT_ID`, `SMS_PROVIDER` / `MSG91_*`, `SHIPROCKET_*`, `WHATSAPP_*`, `REDIS_URL`. The full list is in the README under "Environment variables".
 
-Deploy. Then open `https://<api-name>.onrender.com/api/health`. It should answer "Watch Strap API is healthy".
+### Step 7: Check the addresses
 
-### Step 7: Storefront on Render (static site)
+Render normally gives the services `https://watch-strap-api.onrender.com` and `https://watch-strap.onrender.com`. If a name was taken, Render adds letters (for example `watch-strap-api-x1y2.onrender.com`). Then:
 
-Render → **New** → **Static Site** → same repo.
+1. In `render.yaml`, change the API address in `VITE_API_BASE_URL` and in the `/sitemap.xml` and `/robots.txt` rewrites; commit and merge to `main`.
+2. Set `CLIENT_URL` and `APP_URL` on the API to the storefront's real address.
 
-| Field | Value |
-|---|---|
-| Branch | `main` |
-| Root directory | `frontend` |
-| Build command | `npm ci && npm run build` |
-| Publish directory | `dist` |
-| Environment variable | `VITE_API_BASE_URL` = `https://<api-name>.onrender.com/api` |
+`VITE_API_BASE_URL` is read **at build time**: after changing it, the storefront must build again (a push does that).
 
-**Redirects/Rewrites** (static site → Redirects/Rewrites), in this order:
+If Render does not accept a full address as a rewrite, change those two rules to **Redirect** in the dashboard; Google follows it.
 
-| Source | Destination | Action |
-|---|---|---|
-| `/sitemap.xml` | `https://<api-name>.onrender.com/sitemap.xml` | Rewrite |
-| `/robots.txt` | `https://<api-name>.onrender.com/robots.txt` | Rewrite |
-| `/*` | `/index.html` | Rewrite |
+### Step 8: Open the storefront
 
-The last rule lets pages such as `/products/...` open directly. If Render does not accept a full address as a rewrite, use **Redirect** for the first two; Google follows it.
+Open the storefront address. The page loads, but shows no products until step 9. If the browser console says CORS, `CLIENT_URL` does not match the address exactly (no `/` at the end).
 
-**Headers** (static site → Headers):
+### Step 9: Copy your shop and make your account
 
-| Path | Name | Value |
-|---|---|---|
-| `/sw.js` | `Cache-Control` | `no-cache` |
+On your laptop, with your local MongoDB running and `backend/uploads/` holding your photos:
 
-Without it, customers can keep an old version of the installed app.
-
-`VITE_API_BASE_URL` is read **at build time**. After changing it, deploy the static site again.
-
-### Step 8: Connect the two
-
-1. Copy the storefront address (for example `https://watch-strap.onrender.com`).
-2. API service → Environment → set `CLIENT_URL` and `APP_URL` to it → save (Render redeploys).
-3. Open the storefront. The home page should load products from the API (empty until step 9).
-
-### Step 9: First data and your account
-
-1. On your laptop, in a terminal, point **only this one command** at Atlas and run the live setup (built in M10 Part 4):
-   ```bash
+1. Take a copy of `backend/uploads/` first (a pen drive or Google Drive).
+2. Open a **new** PowerShell terminal and give the live addresses **only to this one command**:
+   ```powershell
    cd backend
-   # PowerShell:
-   $env:MONGODB_URI="<Atlas string from step 2>"; npm run setup:live
+   $env:LIVE_MONGODB_URI="<Atlas string from step 2>"; $env:LIVE_CLOUDINARY_URL="<Cloudinary from step 3>"; npm run setup:live
    ```
-   It asks for your owner email and password and refuses to run on a database that already has data. Close the terminal afterwards, so the next command goes to your local database again.
-2. Sign in at `<storefront>/admin`. Then:
-   - **Sign-in security** → turn on two-step sign-in.
-   - **Store settings** → store name, contact email and phone, `alertEmail` (where new-order emails go), COD limit, shipping rules, GST details.
-   - **Products** → add the real straps and photos (D40). Give every colour (variant) a photo.
-   - **Content** → read the policy pages (D41).
-3. Run the service check against the live settings (same temporary terminal method), or from Render's **Shell** tab if your plan has it:
-   ```bash
-   npm run check:services
-   ```
-   Every line should say OK for MongoDB, SMTP and Cloudinary.
+3. It shows *From* (your laptop's database) and *To* (Atlas), then asks for your name, email and a password (10 or more characters) for the owner account, and the live database name to confirm.
+4. It uploads every photo to Cloudinary **before** writing anything, then copies the shop. At the end it lists:
+   - photos whose file was missing (left out),
+   - products that still have only demo pictures (give them photos in the live admin, or set them to draft),
+   - settings or pages that still mention `localhost` or a demo email (change them in the live admin).
+5. Close the terminal. Your `.env` was never changed: every other command still uses your laptop's database.
+
+It refuses to run on a live database that already has data. If it stopped while copying, delete the database in Atlas (Browse Collections → drop) and run it again. A photo upload problem stops it before anything is written.
+
+Then sign in at `<storefront>/admin` with the owner account and:
+- **Sign-in security** → turn on two-step sign-in.
+- **Store settings** → check the store name, contact email and phone, `alertEmail` (where new-order emails go), COD limit, shipping rules, GST details.
+- **Team** → add staff accounts if you need them (the laptop's demo staff were not copied).
+- **Products** → set the demo straps listed by the command to draft, or give them photos.
+- **Coupons and Offers** → keep only the ones you really want.
+- **Content** → read the policy pages (D41).
+
+Then check the services. Easiest: Render → `watch-strap-api` → **Shell** (if your plan has it) → `npm run check:services`. Or on the laptop, in a new terminal, give the live values to that one command:
+```powershell
+cd backend
+$env:MONGODB_URI="<Atlas>"; $env:SMTP_URL="<SMTP>"; $env:CLOUDINARY_URL="<Cloudinary>"; npm run check:services
+```
+Every line should say OK for MongoDB, SMTP and Cloudinary. Close that terminal afterwards.
 
 ### Step 10: Keep the API awake (UptimeRobot)
 
-UptimeRobot → **Add new monitor** → type HTTP(s) → URL `https://<api-name>.onrender.com/api/health` → every 5 minutes → add your email for alerts.
+UptimeRobot → **Add new monitor** → type HTTP(s) → URL `https://watch-strap-api.onrender.com/api/health` → every 5 minutes → add your email for alerts. The health check does not query the database, and it answers 503 (so UptimeRobot emails you) when the API has lost the database.
 
 This keeps the API awake, so cart reminders (every 15 minutes) and order emails keep going, and you get an email if the site goes down.
 
@@ -253,7 +236,7 @@ Do these on the live site, from a phone and a laptop:
 - [ ] Install the app from the browser menu (PWA) and open it.
 - [ ] Lighthouse on the home page (Chrome DevTools → Lighthouse).
 
-Claude does the full launch QA in M10 Part 4 once the site is live.
+Once the site is live, ask Claude for the launch QA (the last step of M10 Part 4): it goes through this list and more on the live site.
 
 ---
 
@@ -317,9 +300,11 @@ Keep the last few weeks. To restore into a **new** empty database: `mongorestore
 | What you see | Likely cause | Fix |
 |---|---|---|
 | API deploy fails: "Missing required environment variables" | `MONGODB_URI` or `JWT_SECRET` not set | Add it in Render → Environment |
+| API deploy fails: "Not ready for production" | `CLOUDINARY_URL` or `CLIENT_URL` missing, `CLIENT_URL` is localhost, or `JWT_SECRET` too short | The message names it; fix it in Render → Environment |
+| `setup:live` says "is not empty" | The live database already has data (or a run stopped while copying) | Drop the database in Atlas and run it again; never on a shop that is already selling |
 | API logs: "querySrv" or "Authentication failed" | Wrong Atlas string, password not URL-encoded, or IP not allowed | Recheck step 2 (user, `0.0.0.0/0`, `%40` for `@`) |
 | Storefront loads but shows no products, browser console says CORS | `CLIENT_URL` does not match the storefront address exactly | Set it without a trailing `/`, then redeploy the API |
-| Storefront calls `localhost:5000` | `VITE_API_BASE_URL` missing at build time | Set it on the static site and deploy again |
+| Storefront calls `localhost:5000` or the wrong API | `VITE_API_BASE_URL` wrong at build time | Fix it in `render.yaml` (step 7) and push, then let the storefront build again |
 | Refreshing `/products/...` gives "Not Found" | The `/*` → `/index.html` rewrite is missing | Add it (step 7) |
 | Photos disappear after a deploy | Uploads went to Render's disk | Set `CLOUDINARY_URL` and upload them again |
 | No emails arrive | `SMTP_URL` wrong, or the sender not verified | Run `npm run check:services`; verify the sender in Brevo; look in spam |
