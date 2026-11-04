@@ -6,7 +6,6 @@ import QuantityStepper from '../../components/common/QuantityStepper'
 import { Badge, Button, ErrorState, Skeleton } from '../../components/common/ui'
 import FitsList from '../../components/product/FitsList'
 import ProductSets from '../../components/product/ProductSets'
-import StrapPreview from '../../components/product/StrapPreview'
 import BackInStock from '../../components/product/BackInStock'
 import { CompareToggle } from '../../components/product/ProductCard'
 import RecentlyViewed from '../../components/product/RecentlyViewed'
@@ -30,27 +29,19 @@ const variantPhotos = (product) => product.variants.flatMap((variant) => variant
 
 
 /**
- * Product photos, plus the strap drawn on a watch ("On a watch") when a variant is selected.
- * `onPick(image)` takes over a thumbnail click (a photo of another colour selects that colour)
+ * Product photos. `onPick(image)` takes over a thumbnail click (a photo of another colour selects that colour)
  * and `initialImage` opens the gallery on that photo.
  */
-function Gallery({ images, name, preview, onWatch = false, onWatchChange = () => {}, onPick, initialImage, labelFor }) {
-  // The gallery restarts for each variant; "On a watch" stays open across colours and sizes.
-  const [index, setIndexState] = useState(() =>
-    images.includes(initialImage) ? images.indexOf(initialImage) : onWatch && preview ? images.length : 0
-  )
-  const setIndex = (next) => {
-    setIndexState(next)
-    onWatchChange(next === images.length)
-  }
-  const showPreview = Boolean(preview) && index === images.length
+function Gallery({ images, name, onPick, initialImage, labelFor }) {
+  // The gallery restarts for each variant.
+  const [index, setIndex] = useState(() => (images.includes(initialImage) ? images.indexOf(initialImage) : 0))
   const current = images[Math.min(index, images.length - 1)]
-  const thumbs = images.length > 1 || preview
+  const thumbs = images.length > 1
 
   return (
     <div>
       <div className="aspect-square overflow-hidden rounded-card bg-sand">
-        {showPreview ? preview : current ? <img src={current} alt={name} className="size-full object-cover" /> : null}
+        {current ? <img src={current} alt={name} className="size-full object-cover" /> : null}
       </div>
       {thumbs ? (
         <div className="mt-3 grid grid-cols-5 gap-2">
@@ -70,20 +61,6 @@ function Gallery({ images, name, preview, onWatch = false, onWatchChange = () =>
               <img src={thumbnail(image)} alt="" className="size-full object-cover" />
             </button>
           ))}
-          {preview ? (
-            <button
-              type="button"
-              onClick={() => setIndex(images.length)}
-              aria-label="See this strap on a watch"
-              aria-current={showPreview}
-              className={`flex aspect-square flex-col items-center justify-center gap-1 rounded-lg border-2 bg-surface text-[11px] font-medium text-ink-soft ${
-                showPreview ? 'border-ink' : 'border-line hover:border-ink/40'
-              }`}
-            >
-              <Icon name="watch" className="size-6" />
-              On a watch
-            </button>
-          ) : null}
         </div>
       ) : null}
     </div>
@@ -272,7 +249,6 @@ function ProductDetail({ product }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const variants = product.variants
   const variant = initialVariant(variants, searchParams.get('variant'))
-  const [onWatch, setOnWatch] = useState(false)
 
   useSeo(productSeo(product))
   useEffect(() => rememberViewed(product._id), [product._id])
@@ -338,9 +314,6 @@ function ProductDetail({ product }) {
             key={variant?._id}
             images={images}
             name={product.name}
-            preview={variant ? <StrapPreview product={product} variant={variant} /> : null}
-            onWatch={onWatch}
-            onWatchChange={setOnWatch}
             initialImage={shownImage}
             onPick={pickImage}
             labelFor={(image) => (otherColourOf(image) ? `Show the ${otherColourOf(image).name} strap` : null)}

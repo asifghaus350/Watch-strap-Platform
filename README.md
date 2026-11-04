@@ -69,7 +69,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 | ![Strap set](docs/screenshots/36-strap-set.jpg) Strap set: pick each strap, one price | ![Lug width guide](docs/screenshots/37-lug-width-guide.jpg) Interactive lug width guide |
 | ![Compare](docs/screenshots/38-compare.jpg) Compare straps side by side | ![Search suggestions](docs/screenshots/39-search-suggestions.jpg) Search suggestions while typing |
 | ![Fits my watch](docs/screenshots/40-product-fits-my-watch.jpg) "Fits" for the customer's saved watches | ![Admin sets](docs/screenshots/41-admin-sets.jpg) Admin: strap sets with their sales |
-| ![Dark mode](docs/screenshots/42-dark-mode.jpg) Dark mode | ![Strap on a watch](docs/screenshots/43-strap-on-watch.jpg) The chosen strap drawn on a watch |
+| ![Dark mode](docs/screenshots/42-dark-mode.jpg) Dark mode | ![Strap on a watch](docs/screenshots/43-strap-on-watch.jpg) The strap drawn on a watch (taken off the product page on 2026-11-04) |
 
 On a phone:
 
