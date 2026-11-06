@@ -89,6 +89,8 @@ export function useMenu(section = 'straps') {
   }
 
   return [
+    // Every strap in one list, like All watches in Watch Reborn.
+    { key: 'all', label: 'All straps', to: '/shop' },
     {
       key: 'strap-type',
       label: 'Strap type',
