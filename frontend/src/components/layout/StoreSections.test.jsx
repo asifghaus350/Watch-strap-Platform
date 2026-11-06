@@ -58,6 +58,7 @@ describe('Straps and Watches, one site (M11)', () => {
     expect(within(mainMenu()).getByRole('button', { name: 'Strap type' })).toBeInTheDocument()
     expect(within(mainMenu()).getByRole('button', { name: 'Straps by watch' })).toBeInTheDocument()
     expect(within(mainMenu()).queryByRole('link', { name: 'All watches' })).not.toBeInTheDocument()
+    expect(within(mainMenu()).getByRole('link', { name: 'All straps' })).toHaveAttribute('href', '/shop')
     expect(screen.getByRole('link', { name: 'Find my strap' })).toHaveAttribute('href', '/find-my-strap')
     expect(screen.getAllByRole('combobox', { name: 'Search straps' }).length).toBeGreaterThan(0)
     expect(rebornApi.brands).not.toHaveBeenCalled()
