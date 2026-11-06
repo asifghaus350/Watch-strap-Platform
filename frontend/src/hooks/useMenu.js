@@ -144,6 +144,8 @@ export function useMenu(section = 'straps') {
       links: (lugWidths.data || []).map((width) => ({
         label: `${width.label} straps`,
         to: `/shop?lugWidth=${width.label}`,
+        // The photo from Admin -> Catalog -> Lug widths; without one, the size in a box.
+        image: width.image || null,
         badge: width.label,
         meta: '',
       })),
@@ -161,6 +163,8 @@ export function useMenu(section = 'straps') {
       links: (materials.data || []).map((material) => ({
         label: material.name,
         to: `/shop?material=${material.slug}`,
+        // The photo from Admin -> Catalog -> Materials; without one, the strap icon.
+        image: material.image || null,
         icon: 'strap',
         meta: '',
       })),
@@ -173,6 +177,8 @@ export function useMenu(section = 'straps') {
       links: (colors.data || []).map((color) => ({
         label: color.name,
         to: `/shop?color=${color.slug}`,
+        // The photo from Admin -> Catalog -> Colours; without one, the colour dot.
+        image: color.image || null,
         swatch: color.hexCode,
         meta: '',
       })),

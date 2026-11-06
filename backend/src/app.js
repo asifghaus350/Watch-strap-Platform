@@ -1,4 +1,5 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const cors = require("cors");
 const helmet = require("helmet");
 
@@ -53,6 +54,20 @@ const activityLog = require("./middleware/activityLog");
 
 const app = express();
 
+/**
+ * Behind a host's proxy (Render), the visitor's address arrives in
+ * X-Forwarded-For. Trusting one hop lets rate limits count real visitors
+ * (not the proxy) and req.protocol read https. Production trusts one hop by
+ * default; TRUST_PROXY overrides it (a number of hops, or "false").
+ */
+const trustProxy = (value = process.env.TRUST_PROXY, env = process.env.NODE_ENV) => {
+  if (value === undefined || value === "") return env === "production" ? 1 : false;
+  if (value === "false") return false;
+  if (value === "true") return true;
+  return /^\d+$/.test(value) ? Number(value) : value;
+};
+app.set("trust proxy", trustProxy());
+
 app.use(helmet());
 app.use(
   cors({
@@ -76,10 +91,16 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 // /sitemap.xml and /robots.txt (outside /api: search engines ask for them at the root)
 app.use(seoRoutes);
 
+// Kept light for uptime pings (UptimeRobot every 5 minutes): no database
+// query, only the connection's state. 503 while the database is away, so the
+// monitor emails the owner.
 app.get("/api/health", (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "Watch Strap API is healthy",
+  const databaseUp = mongoose.connection.readyState === 1;
+  res.status(databaseUp ? 200 : 503).json({
+    success: databaseUp,
+    message: databaseUp ? "Watch Strap API is healthy" : "Watch Strap API cannot reach the database",
+    database: databaseUp ? "up" : "down",
+    uptimeSeconds: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),
   });
 });
@@ -169,3 +190,4 @@ app.use(notFound);
 app.use(errorHandler);
 
 module.exports = app;
+module.exports.trustProxy = trustProxy;

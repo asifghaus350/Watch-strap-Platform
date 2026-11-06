@@ -38,7 +38,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 - [x] B22. Bundles. Done 2026-10-12 (M9 Part 3): strap sets (2 to 4 straps for one price) at /sets, "Save with a set" on product pages, the whole set to the cart in one click, admin Sets screen; priced by the promotion engine (type set).
 
 ### M10: Launch
-- [ ] B23. Live deployment (domain, HTTPS, MongoDB Atlas). Free plan and steps: `docs/DEPLOYMENT.md` (2026-10-31).
+- [ ] B23. Live deployment (domain, HTTPS, MongoDB Atlas). Free plan and steps: `docs/DEPLOYMENT.md` (2026-10-31). Code done 2026-11-05 (M10 Part 4): `render.yaml`, `npm run setup:live` (copies the laptop shop and photos), production start checks, trust proxy, COD notice on watch pages. Left: the accounts, then steps 6 to 11 of the guide.
 - [x] B24. PWA (install on a phone). Done 2026-10-13 (M10 Part 1): manifest, icons, service worker (built files cached, API never), offline screen and strip, "Install the app" in the footer.
 - [x] B25. Dark mode. Done 2026-10-13 (M10 Part 2): header toggle and footer Theme menu (device, light, dark), no flash on load, admin included.
 - [x] B26. Order updates on WhatsApp. Done 2026-10-13 (M10 Part 3): opt-in at checkout and in the profile, placed/shipped/delivered/cancelled/returned templates through the WhatsApp Cloud API, once each, admin log and resend. Needs a WhatsApp Business account and approved templates before launch.

@@ -21,6 +21,7 @@ import { normalizePhone } from '../../utils/validators'
 import { thumbnail } from '../../utils/images'
 import { holdKey } from '../../utils/holdKey'
 import { DEFAULT_SETTINGS } from '../../config/site'
+import { onlinePaymentOf } from '../../utils/payment'
 
 const PAYMENT_OPTIONS = [
   {
@@ -426,7 +427,7 @@ export default function CheckoutPage() {
       ? `Available on orders up to ${formatPrice(codLimit)}. Please pay online for this order.`
       : null
   // Online payment as the server has it: Razorpay, the demo page, or off (production without keys).
-  const onlineMode = settings.features ? settings.features.onlinePayment : 'demo'
+  const onlineMode = onlinePaymentOf(settings)
   const onlineOff = !onlineMode
   const paymentMethod = onlineOff ? 'cod' : codBlocked && chosenPayment === 'cod' ? 'mock' : chosenPayment
   // Neither way to pay works for this order: say so instead of letting it fail.
