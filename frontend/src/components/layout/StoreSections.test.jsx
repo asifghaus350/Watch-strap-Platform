@@ -81,6 +81,25 @@ describe('Straps and Watches, one site (M11)', () => {
     expect(within(plain).getByText('22mm')).toBeInTheDocument()
   })
 
+  it('shows material and colour photos in the menu when the admin added them', async () => {
+    const user = userEvent.setup()
+    catalogApi.materials.mockReturnValue(
+      envelope([
+        { _id: 'm1', name: 'Suede', slug: 'suede', image: 'https://res.cloudinary.com/demo/image/upload/v1/suede.webp' },
+        { _id: 'm2', name: 'Nylon', slug: 'nylon', image: null },
+      ])
+    )
+    catalogApi.colors.mockReturnValue(envelope([{ _id: 'c1', name: 'Tan', slug: 'tan', hexCode: '#C68E57', image: 'https://res.cloudinary.com/demo/image/upload/v1/tan.webp' }]))
+    renderWithProviders(<Header />, { url: '/shop' })
+
+    await user.hover(within(mainMenu()).getByRole('button', { name: 'Material' }))
+    expect((await screen.findByRole('link', { name: 'Suede' })).querySelector('img')).toHaveAttribute('src', expect.stringContaining('suede.webp'))
+    expect(screen.getByRole('link', { name: 'Nylon' }).querySelector('img')).toBeNull()
+
+    await user.hover(within(mainMenu()).getByRole('button', { name: 'Colour' }))
+    expect((await screen.findByRole('link', { name: 'Tan' })).querySelector('img')).toHaveAttribute('src', expect.stringContaining('tan.webp'))
+  })
+
   it('shows the watch menu, watch search and Compare in Watch Reborn', async () => {
     const user = userEvent.setup()
     rebornApi.watches.mockReturnValue(
