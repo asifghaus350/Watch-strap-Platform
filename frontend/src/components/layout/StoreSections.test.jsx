@@ -164,7 +164,7 @@ describe('Straps and Watches, one site (M11)', () => {
 
     await user.hover(within(mainMenu()).getByRole('button', { name: 'Strap type' }))
     expect(await screen.findByRole('link', { name: 'Leather Straps, Full-grain and padded' })).toHaveAttribute('href', '/shop?category=leather')
-    expect(screen.getByRole('link', { name: 'Shop all straps, Every strap in one place' })).toHaveAttribute('href', '/shop')
+    expect(screen.queryByRole('link', { name: /Shop all straps/ })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Strap sets, Two straps, one price' })).toHaveAttribute('href', '/sets')
     expect(screen.getByRole('link', { name: /Not sure what fits/ })).toHaveAttribute('href', '/find-my-strap')
   })

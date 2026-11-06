@@ -29,7 +29,9 @@ function useChips(filters) {
   const { data: colors = [] } = useColors()
 
   return useMemo(() => {
-    const nameOf = (list, slug) => list.find((item) => item.slug === slug)?.name || slug
+    // An unknown slug (old link, or while the lists load) reads as words: "leather-straps" -> "Leather Straps".
+    const words = (slug) => String(slug).replace(/-/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
+    const nameOf = (list, slug) => list.find((item) => item.slug === slug)?.name || words(slug)
     const chips = []
 
     if (filters.category) chips.push({ key: 'category', label: nameOf(strapTypes, filters.category) })

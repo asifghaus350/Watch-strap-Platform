@@ -106,8 +106,8 @@ export function useMenu(section = 'straps') {
       })),
       extra: {
         title: 'Browse',
+        // "All straps" is its own menu item, so it is not repeated here.
         links: [
-          { label: 'Shop all straps', to: '/shop', icon: 'grid', meta: 'Every strap in one place' },
           { label: 'Strap sets', to: '/sets', icon: 'layers', meta: 'Two straps, one price' },
         ],
       },
