@@ -144,6 +144,8 @@ export function useMenu(section = 'straps') {
       links: (lugWidths.data || []).map((width) => ({
         label: `${width.label} straps`,
         to: `/shop?lugWidth=${width.label}`,
+        // The photo from Admin -> Catalog -> Lug widths; without one, the size in a box.
+        image: width.image || null,
         badge: width.label,
         meta: '',
       })),

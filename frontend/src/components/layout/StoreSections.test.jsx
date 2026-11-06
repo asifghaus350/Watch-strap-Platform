@@ -63,6 +63,24 @@ describe('Straps and Watches, one site (M11)', () => {
     expect(rebornApi.brands).not.toHaveBeenCalled()
   })
 
+  it('shows a lug width photo in the menu when the admin added one, else the size', async () => {
+    const user = userEvent.setup()
+    catalogApi.lugWidths.mockReturnValue(
+      envelope([
+        { _id: 'l20', value: 20, label: '20mm', image: 'https://res.cloudinary.com/demo/image/upload/v1/w20.webp' },
+        { _id: 'l22', value: 22, label: '22mm', image: null },
+      ])
+    )
+    renderWithProviders(<Header />, { url: '/shop' })
+
+    await user.hover(within(mainMenu()).getByRole('button', { name: 'Lug width' }))
+    const withPhoto = await screen.findByRole('link', { name: '20mm straps' })
+    expect(withPhoto.querySelector('img')).toHaveAttribute('src', expect.stringContaining('w20.webp'))
+    const plain = screen.getByRole('link', { name: '22mm straps' })
+    expect(plain.querySelector('img')).toBeNull()
+    expect(within(plain).getByText('22mm')).toBeInTheDocument()
+  })
+
   it('shows the watch menu, watch search and Compare in Watch Reborn', async () => {
     const user = userEvent.setup()
     rebornApi.watches.mockReturnValue(
