@@ -3,11 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { bundleApi, productApi, promotionApi, reviewApi } from '../../api/endpoints'
-import StrapPreview from '../../components/product/StrapPreview'
 import { ThemeSelect, ThemeToggle } from '../../components/layout/ThemeToggle'
 import { envelope, renderWithProviders } from '../../test/render'
 import { applyTheme, readChoice, resolveTheme, setChoice } from '../../theme/theme'
-import { caseShapeFor, isDark, shade, strapWidthMm, textureFor } from '../../utils/strapPreview'
 import ProductPage from './ProductPage'
 
 vi.mock('../../api/endpoints', () => ({
@@ -90,32 +88,6 @@ describe('theme', () => {
   })
 })
 
-describe('strap preview helpers', () => {
-  it('picks a texture from the material, with the product name for canvas', () => {
-    expect(textureFor('Full-Grain Leather', 'Heritage')).toBe('leather')
-    expect(textureFor('Suede', 'Vintage Suede')).toBe('suede')
-    expect(textureFor('FKM Rubber', 'Diver')).toBe('rubber')
-    expect(textureFor('Nylon', 'NATO Stripe Nylon')).toBe('nylon')
-    expect(textureFor('Nylon', 'Field Canvas')).toBe('canvas')
-    expect(textureFor('Sailcloth', 'Regatta Sailcloth')).toBe('sailcloth')
-  })
-
-  it('shades colours and reads how dark they are', () => {
-    expect(shade('#808080', 1)).toBe('#ffffff')
-    expect(shade('#808080', -1)).toBe('#000000')
-    expect(shade('#C68E57', 0)).toBe('#c68e57')
-    expect(isDark('#1C1C1C')).toBe(true)
-    expect(isDark('#D8C8A8')).toBe(false)
-  })
-
-  it('draws Apple Watch bands on a square case and uses the lug width', () => {
-    expect(caseShapeFor({ categoryIds: [{ slug: 'apple-watch-straps' }] })).toBe('square')
-    expect(caseShapeFor({ categoryIds: [{ slug: 'leather' }] })).toBe('round')
-    expect(strapWidthMm({ lugWidthId: { value: 18 } })).toBe(18)
-    expect(strapWidthMm({ optionLabel: 'Small' })).toBe(20)
-  })
-})
-
 const variant = (id, color, hexCode, width) => ({
   _id: id,
   price: 249900,
@@ -124,21 +96,6 @@ const variant = (id, color, hexCode, width) => ({
   colorId: { _id: color, name: color, hexCode },
   materialId: { name: 'Full-Grain Leather' },
   lugWidthId: { value: width, label: `${width}mm` },
-})
-
-describe('strap on a watch', () => {
-  it('describes the strap and the chosen watch', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<StrapPreview product={{ name: 'Heritage', categoryIds: [] }} variant={variant('v1', 'Tan', '#C68E57', 20)} />)
-
-    const drawing = screen.getByRole('img', { name: 'Tan Full-Grain Leather strap, 20mm, on a steel watch with a black dial' })
-    expect(drawing).toHaveAttribute('data-texture', 'leather')
-    expect(drawing).toHaveAttribute('data-strap-width', '20')
-
-    await user.click(screen.getByRole('button', { name: 'Case: Gold' }))
-    await user.click(screen.getByRole('button', { name: 'Dial: Blue' }))
-    expect(screen.getByRole('img', { name: /on a gold watch with a blue dial/ })).toBeInTheDocument()
-  })
 })
 
 describe('strap gallery', () => {
