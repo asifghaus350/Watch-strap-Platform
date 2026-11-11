@@ -20,6 +20,7 @@ const { can, isStaff } = require("../../constants/permissions");
 const shiprocket = require("../shipping/shiprocket");
 const { getSettings } = require("../settings/settings.service");
 const { returnsForOrder } = require("../returns/returnInfo");
+const { orderDeliveryEstimate } = require("../shipping/delivery.service");
 
 // Loaded when needed: the return flow itself uses this service.
 const returnService = () => require("../returns/return.service");
@@ -89,6 +90,8 @@ const toDetail = async (order, user) => {
 
   // WhatsApp updates sent for this order (admins also see why one failed).
   // Updates sent for this order on every channel (D43); whatsappUpdates keeps the WhatsApp ones.
+  // When it should arrive (null once delivered, cancelled or returned).
+  detail.expectedDelivery = orderDeliveryEstimate(order);
   detail.orderUpdates = await orderUpdates.updatesFor(order._id, { withErrors: isStaff(user) });
   detail.whatsappUpdates = detail.orderUpdates.filter((update) => update.channel === "whatsapp");
 
@@ -582,6 +585,7 @@ const trackOrder = async ({ orderNumber, contact }) => {
       ? { courier: detail.shipment.courier, awb: detail.shipment.awb, trackingUrl: detail.shipment.trackingUrl, lastStatus: detail.shipment.lastStatus }
       : null,
     statusHistory: detail.statusHistory.map(({ status, note, at }) => ({ status, note, at })),
+    expectedDelivery: detail.expectedDelivery,
     isGuestOrder: Boolean(order.guestEmail),
     actions: { canPay: detail.actions.canPay },
   };

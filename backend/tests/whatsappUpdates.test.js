@@ -5,6 +5,9 @@ const User = require("../src/models/User");
 const { outbox } = require("../src/modules/notifications/whatsapp");
 const { settleOrderUpdates, notifyOrder } = require("../src/modules/notifications/orderUpdates.service");
 
+// The PIN in the fixtures (560001, Bengaluru) arrives in 2 to 3 working days.
+const WINDOW = /^between \w{3}, \d{1,2} \w{3} and \w{3}, \d{1,2} \w{3}$/;
+
 beforeAll(db.connect);
 afterEach(async () => {
   await settleOrderUpdates();
@@ -42,11 +45,11 @@ describe("WhatsApp order updates (development: kept in the outbox)", () => {
       expect.objectContaining({
         to: "9876543210",
         template: "order_placed",
-        params: ["Asha", order.orderNumber, "₹1,098", `http://localhost:5173/account/orders/${order._id}`],
+        params: ["Asha", order.orderNumber, "₹1,098", expect.stringMatching(WINDOW), `http://localhost:5173/account/orders/${order._id}`],
       }),
     ]);
     expect(outbox[0].text).toBe(
-      `Hi Asha, thank you for your order ${order.orderNumber} of ₹1,098 from Watch Strap Co. We will message you when it ships. Track it here: http://localhost:5173/account/orders/${order._id}`
+      `Hi Asha, thank you for your order ${order.orderNumber} of ₹1,098 from Watch Strap Co. Expected delivery: ${outbox[0].params[3]}. We will message you when it ships. Track it here: http://localhost:5173/account/orders/${order._id}`
     );
     expect((await User.findById(buyer.user._id).lean()).whatsappUpdates).toBe(true);
 
@@ -69,7 +72,7 @@ describe("WhatsApp order updates (development: kept in the outbox)", () => {
     await moveTo(token, order._id, [["confirmed"], ["processing"], ["shipped", "Shipped with Delhivery, AWB 1234567890"], ["delivered"]]);
 
     expect(outbox.map((message) => message.template)).toEqual(["order_placed", "order_shipped", "order_delivered"]);
-    expect(outbox[1].text).toContain("has shipped. Shipped with Delhivery, AWB 1234567890 Track it here:");
+    expect(outbox[1].text).toMatch(/has shipped\. Shipped with Delhivery, AWB 1234567890 Expected delivery between \w{3}, \d{1,2} \w{3} and \w{3}, \d{1,2} \w{3}\. Track it here:/);
     expect(outbox[2].params).toEqual(["Asha", order.orderNumber, expect.stringContaining(`/account/orders/${order._id}`)]);
   });
 
@@ -169,7 +172,7 @@ describe("WhatsApp Cloud API", () => {
         components: [
           {
             type: "body",
-            parameters: ["Asha", order.orderNumber, "₹1,098", expect.stringContaining("/account/orders/")].map((text) => ({ type: "text", text })),
+            parameters: ["Asha", order.orderNumber, "₹1,098", expect.stringMatching(WINDOW), expect.stringContaining("/account/orders/")].map((text) => ({ type: "text", text })),
           },
         ],
       },

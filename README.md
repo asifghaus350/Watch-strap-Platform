@@ -425,7 +425,7 @@ The browser tests (`e2e/`, Playwright) start their own API on port 5055 and stor
 
 | Template name | Body |
 |---|---|
-| `order_placed` | Hi {{1}}, thank you for your order {{2}} of {{3}} from Watch Strap Co. We will message you when it ships. Track it here: {{4}} |
+| `order_placed` | Hi {{1}}, thank you for your order {{2}} of {{3}} from Watch Strap Co. Expected delivery: {{4}}. We will message you when it ships. Track it here: {{5}} |
 | `order_shipped` | Hi {{1}}, your Watch Strap Co. order {{2}} has shipped. {{3}} Track it here: {{4}} |
 | `order_delivered` | Hi {{1}}, your Watch Strap Co. order {{2}} has been delivered. We hope you love it. Tell us how it fits: {{3}} |
 | `order_cancelled` | Hi {{1}}, your Watch Strap Co. order {{2}} has been cancelled. {{3}} Details: {{4}} |
