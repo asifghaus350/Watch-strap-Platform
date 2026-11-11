@@ -104,7 +104,7 @@ function TrackedOrder({ order }) {
           <h3 className="font-sans text-base font-semibold">Order status</h3>
           <div className="mt-5">
             <ExpectedDelivery estimate={order.expectedDelivery} />
-            <OrderStatusTimeline status={order.orderStatus} history={order.statusHistory} />
+            <OrderStatusTimeline status={order.orderStatus} history={order.statusHistory} returns={order.returns} />
           </div>
         </div>
       </div>

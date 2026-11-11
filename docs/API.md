@@ -1952,7 +1952,7 @@ Returns the order detail:
 
 - All order fields: `items`, `shippingAddress`, the totals, `couponCode`, `notes`, `statusHistory[]` (each entry is `{ status, by, note, at }`), and timestamps. `idempotencyKey` is not included.
 - `payment`: `{ method, provider, status, transactionId, amount, paidAt, refundedAt, failureReason }`.
-- `expectedDelivery`: `{ from, by }` (India days, `"2026-11-18"`) from the delivery PIN by the rules of `GET /delivery/estimate`, counted from the day it shipped or, before that, from now; `null` once delivered, cancelled or returned. `POST /orders/track` returns it too.
+- `expectedDelivery`: `{ from, by }` (India days, `"2026-11-18"`) from the delivery PIN by the rules of `GET /delivery/estimate`, counted from the day it shipped or, before that, from now; `null` once delivered, cancelled or returned. `POST /orders/track` returns it too, with the order's `returns` (as the customer sees them).
 - `actions`: what the viewer can do next.
   - Customer: `nextStatuses: []`. `canCancel` is true when the order is `pending` or `confirmed`. `canPay` is true for an unpaid, pending `mock` order.
   - Admin: `nextStatuses` follows the transition table, minus `confirmed` for an unpaid `mock` order. `canCancel` is true when `cancelled` is an allowed next step. `canPay: false`.

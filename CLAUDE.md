@@ -4,7 +4,7 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
 
 ## How to work with Asif
 
-- Reply in **Hinglish**, short and clear.
+- Reply in **/**, short and clear.
 - **Never commit or push yourself.** Make the changes, run the tests, then give the exact `git add` / `git commit` / `git push` commands.
 - Only two permanent branches: `main` and `watch-strap-dev`. Work on `watch-strap-dev`, then merge to `main` with a GitHub PR. Never delete either branch, and remind Asif not to click "Delete branch" after a merge.
 - Keep the branding original (Watch Strap Co.). Never copy another shop.
@@ -27,7 +27,7 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
     - `admin/components/` DataTable, fields, PageHeader and StatusPill.
     - `admin/hooks/useListParams` (filters kept in the URL).
   - Watch phone width (390px): content inside a `sr-only` element must not widen the page.
-- Tests: `cd backend && npm test` (683 tests) · `cd frontend && npm test && npm run lint` (371 tests) · `cd e2e && npm test` (Playwright, 54 tests: journeys, 390px widths, axe) and `npm run lighthouse`; they use ports 5055/5180 and the `watch_strap_e2e` database (seeded and dropped by global setup/teardown, refuses names not ending in `_e2e`), so stop any check servers first. CI: `.github/workflows/ci.yml`. The Postman collection is built by `docs/postman/build-collection.js` (278 requests, run with newman; refresh its examples with `record-examples.js`).
+- Tests: `cd backend && npm test` (683 tests) · `cd frontend && npm test && npm run lint` (374 tests) · `cd e2e && npm test` (Playwright, 54 tests: journeys, 390px widths, axe) and `npm run lighthouse`; they use ports 5055/5180 and the `watch_strap_e2e` database (seeded and dropped by global setup/teardown, refuses names not ending in `_e2e`), so stop any check servers first. CI: `.github/workflows/ci.yml`. The Postman collection is built by `docs/postman/build-collection.js` (278 requests, run with newman; refresh its examples with `record-examples.js`).
 - Demo logins after seeding: `admin@watchstrap.local / Admin@12345`, `ops@watchstrap.local / Staff@12345` (operations), `support@watchstrap.local / Staff@12345` (support), `asha@example.com / Customer@123`, `rahul@example.com / Customer@123`.
 
 ## Where the project is (2026-10-16)
@@ -132,4 +132,5 @@ Everything still to build, fix or decide is listed in `docs/BACKLOG.md` (tick it
 - Reviews (2026-11-11): Store setting `autoPublishReviews` (default on) puts a verified buyer's review live at once (`createReview` sets `approved` and refreshes the rating); an edit stays live unless staff rejected or hid it. Off: the old moderation flow. Tests that check moderation create settings with it off (`moderated()` in `tests/reviews.test.js`); the seed sets its one demo pending review directly.
 - Accounts (2026-11-11): Store setting `confirmEmails` (default off): no verification email on sign-up or email change (`sendVerificationQuietly` checks it) and no `VerifyEmailBanner`; guest orders still move in only for a verified email. `PUT /auth/profile { phone }` lets an email account add, change or remove a mobile number (`phoneVerifiedAt: null`, contact only); `otp.service` `verifyCode` never signs in to an account whose phone is unverified: it unsets the number there and makes or signs in the code owner's own account. Tests that OTP-sign-in a `createUser` account must pass `phoneVerifiedAt`.
 - Expected delivery (2026-11-11): `delivery.service` `orderDeliveryEstimate(order)` (from the shipped day, else now; null once delivered/cancelled/returned) and `deliveryWindowText`; order detail and Track order return `expectedDelivery`; `templates.js` `deliveryLine` goes into the placed and shipped email, the shipped WhatsApp/SMS value {{3}}, and the placed template's new {{4}} (the link is now {{5}}). Frontend `components/account/ExpectedDelivery.jsx`, `deliveryWindow` in `utils/format.js`.
+- Return timeline (2026-11-11): `OrderStatusTimeline` takes `returns` (customer and admin order pages, Track order) and continues after Delivered with each request's steps (requested, approved: send the parcel, parcel received with the refund; later steps grey, rejected/withdrawn red); a returned order's own "Returned" entry is left out when a request tells the story. Admin "Parcel received: complete return" asks first (`ConfirmDialog` "Has the parcel arrived?").
 - Policy pages: placeholders `{codLimit}`, `{returnDaysStrap}`, `{returnDaysWatch}`, `{returnHoursVintage}` (plus `{freeShipping}`, `{shippingFee}`) in `utils/content.js`; seed has a Warranty page. `npm run db:migrate` adds or refreshes the policy pages only where an admin has not edited them.
