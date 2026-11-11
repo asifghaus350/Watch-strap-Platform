@@ -8,6 +8,7 @@ import { formatPrice } from '../../utils/format'
 import { formatDateTime } from '../../utils/orders'
 import { thumbnail } from '../../utils/images'
 import { saveBlob } from '../../utils/download'
+import DocumentDownload from './DocumentDownload'
 import { RETURN_REASONS, RETURN_STATUS, VINTAGE_REASONS, reasonLabel } from '../../utils/returns'
 
 const MAX_PHOTOS = 3
@@ -290,10 +291,7 @@ export function ReturnRequestCard({ request, orderId, onChanged }) {
         </p>
       ) : null}
       {request.creditNoteNumber ? (
-        <Button size="sm" variant="outline" className="mt-3" loading={busy} onClick={downloadNote}>
-          <Icon name="archive" className="size-4" />
-          Download credit note ({request.creditNoteNumber})
-        </Button>
+        <DocumentDownload title="Credit note" label="credit note" number={request.creditNoteNumber} busy={busy} onClick={downloadNote} className="mt-3 sm:max-w-sm" />
       ) : null}
       {request.status === 'requested' ? (
         <Button size="sm" variant="outline" className="mt-3" loading={busy} onClick={withdraw}>
