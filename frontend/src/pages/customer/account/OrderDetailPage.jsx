@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import OrderStatusTimeline from '../../../components/account/OrderStatusTimeline'
+import DocumentDownload from '../../../components/account/DocumentDownload'
 import ExpectedDelivery from '../../../components/account/ExpectedDelivery'
 import ParcelInfo from '../../../components/account/ParcelInfo'
 import { ReturnRequestCard, ReturnRequestForm } from '../../../components/account/ReturnRequests'
@@ -44,10 +45,7 @@ function InvoiceLink({ order, guest }) {
     }
   }
   return (
-    <Button size="sm" variant="outline" className="mt-4" onClick={download} loading={busy}>
-      <Icon name="archive" className="size-4" />
-      Download GST invoice{order.invoice.number ? ` (${order.invoice.number})` : ''}
-    </Button>
+    <DocumentDownload title="GST invoice" number={order.invoice.number} busy={busy} onClick={download} />
   )
 }
 
