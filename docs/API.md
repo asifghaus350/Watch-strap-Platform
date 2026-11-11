@@ -2600,8 +2600,8 @@ Automatic offers: no code to type. The cart, the guest preview, the checkout quo
 **How offers combine**
 
 1. Only the **best discount offer** applies (the one that takes the most off; a tie goes to the lower `priority`). Discount offers never stack on the same straps.
-2. **Free delivery** and **one free gift** can apply on top of that discount.
-3. The **coupon** then applies to what is left (its minimum order is checked against the subtotal after promotions).
+2. **Free delivery** and **one free gift** can apply on top of that discount. Their minimum is checked on what is **paid** for the straps in their scope: after the discount offer's share on those straps (2026-11-11). Example: two straps at ₹5,098 in a ₹4,300 set do not reach "free gift over ₹4,999"; the cart says "Add ₹699 more".
+3. The **coupon** then applies to what is left (its minimum order is checked against the subtotal after promotions). If the coupon takes the order under a free-delivery or free-gift offer's minimum (the coupon shared over the order by value), that offer is left out of the quote and the order, with a hint saying how much more to add.
 4. Delivery is charged on the amount after both discounts, unless a free-shipping offer applies.
 5. **Limits:** an offer can have `usageLimit` (orders in all) and `perCustomerLimit` (orders per customer). A used-up offer leaves `GET /promotions/live` and stops applying; one a customer has used up stops applying to that customer's cart. Checkout takes one use of each offer the order got (`usedCount`); if another order took the last use meanwhile, it answers `409 The offer "<title>" has just run out. Please review your cart.` A cancellation gives the use back.
 6. **Free gift sold out during checkout:** the order is placed without it (and without the gift offer), instead of failing.

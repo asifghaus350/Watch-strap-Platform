@@ -84,7 +84,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 
 ## D. Before going live (mostly not code)
 
-- [ ] D40. Real product photos and verified lug widths and data (today: placeholders).
+- [ ] D40. Real product photos and verified lug widths and data (today: placeholders). (2026-11-11: photos are in; the demo line "Demo product created by the seed script" is replaced by real descriptions with `npm run db:migrate`. Left: check each strap's and watch's specs, and replace the watches' "(demo manufacturer address)" with the real manufacturer or importer address and the vintage "authenticated by" with the real watchmaker, in the admin.)
 - [ ] D41. Real shipping, returns, privacy and terms text, reviewed by someone qualified. (2026-10-20: the demo texts now cover watches, the COD limit and a Warranty page, with numbers filled from Settings; `npm run db:migrate` adds them to a database without wiping it. The review is still to do.)
 - [ ] D42. A real payment gateway (Razorpay). (2026-10-20: code done and tested against a mocked API: checkout, signature and payment check, capture, webhook, refunds on cancel or return. Left: Razorpay account and KYC, test keys in `.env`, one real test payment and refund, then live keys.)
 - [x] D43. Courier integration and order emails and SMS. Done 2026-10-15: every order update emailed (accounts and guests), SMS through MSG91 when set up, courier and tracking number on orders (typed in or booked with Shiprocket), "Track your parcel" for customers, courier webhook moves orders to shipped and delivered. Needs real Shiprocket and MSG91 accounts to go live.

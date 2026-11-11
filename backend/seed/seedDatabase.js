@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const mongoose = require("mongoose");
 const { watchSummary } = require("./watchSummary");
+const { strapDescription, watchDescription } = require("./productDescriptions");
 
 const User = require("../src/models/User");
 const Category = require("../src/models/Category");
@@ -139,9 +140,7 @@ const mappingKey = (watch, brandSlug, [seriesSlug, modelSlug, sizeLabel]) => {
 const productFields = (family, ref, extraCategory) => ({
   name: family.name,
   slug: slugify(family.name),
-  description:
-    `${family.name} in ${family.colors.join(", ")}. ` +
-    "Demo product created by the seed script for local development.",
+  description: strapDescription({ slug: slugify(family.name), name: family.name }, ref.materials.get(family.material).name),
   shortDescription: `${ref.materials.get(family.material).name} strap`,
   categoryIds: [ref.categories.get(family.category)._id, extraCategory]
     .filter(Boolean)
@@ -530,7 +529,7 @@ const seedRebornWatches = async (lugWidthByValue) => {
       condition: "new",
       name,
       slug: slugify(name),
-      description: `${name}: a ${caseSizeMm} mm ${movement.replace("-", " ")} watch from ${maker.name}. Demo product created by the seed script for local development.`,
+      description: watchDescription({ condition: "new", watch: { caseSizeMm, movement, strapMaterial, warrantyMonths: 24, caseMaterial: "stainless-steel", ...specs } }, maker.name),
       shortDescription: watchSummary({ condition: "new", watch: { caseSizeMm, movement, strapMaterial } }),
       categoryIds: [],
       images: dials.map((dial) => placeholderImage(`${name} ${dialLabel.get(dial)} dial`, dialHex.get(dial))),
@@ -578,7 +577,7 @@ const seedRebornWatches = async (lugWidthByValue) => {
       condition: "vintage",
       name,
       slug: slugify(name),
-      description: `${name}. A pre-owned piece checked by our watchmaker; every flaw is described and photographed. Demo product created by the seed script.`,
+      description: watchDescription({ condition: "vintage", watch: { caseSizeMm, movement, vintage: { year, decade } } }, maker.name),
       shortDescription: watchSummary({ condition: "vintage", watch: { caseSizeMm, movement, vintage: { year, decade } } }),
       categoryIds: [],
       images: [placeholderImage(`${name}`, dialHex.get(dial)), placeholderImage(`${name} case back`, "#55504A")],

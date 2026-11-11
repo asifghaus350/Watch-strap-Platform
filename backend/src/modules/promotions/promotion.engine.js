@@ -10,7 +10,12 @@ const { formatRupees } = require("../../utils/money");
  * - Only the discount offer that saves the customer the most applies
  *   (ties go to the lower priority number). Offers never stack on the
  *   same strap.
- * - Free shipping and a free gift can come on top of that discount.
+ * - Free shipping and a free gift can come on top of that discount. Their
+ *   minimum counts what the customer pays: the in-scope amount after the
+ *   discount offer's share on those lines (so a set or second-strap
+ *   discount can take a cart back under "free gift over ₹4,999").
+ *   `thresholds` keeps that amount so pricing.js can check it again after
+ *   a coupon.
  * - Unit-based offers sort the eligible units from dearest to cheapest
  *   and group them, so the discount always lands on the cheaper straps.
  * - Percentage discounts are rounded down to whole rupees, like coupons.
@@ -151,34 +156,72 @@ const hintFor = (promotion, units, eligibleSubtotal, context, lines = [], cart =
 
 const byPriority = (a, b) => (a.priority ?? 10) - (b.priority ?? 10);
 
+const totalOf = (lines) => lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
+
+/** Offers whose minimum is checked on the amount after the discount offer. */
+const isPerk = (promotion) => promotion.type === "free_shipping" || promotion.type === "free_gift";
+
+/**
+ * The discount offer that saves the most (ties: lower priority number),
+ * with the lines it was worked out on.
+ */
+const bestDiscount = (sorted, lines, context) => {
+  let best = null;
+  for (const promotion of sorted.filter(isDiscount)) {
+    const eligible = lines.filter((line) => inScope(promotion, line));
+    const units = unitsOf(eligible);
+    const eligibleSubtotal = units.reduce((sum, price) => sum + price, 0);
+    if (!units.length || eligibleSubtotal < (promotion.minSubtotal || 0)) continue;
+    const discount = Math.min(discountFor(promotion, units, context, eligible), eligibleSubtotal);
+    if (discount > 0 && (!best || discount > best.discount)) {
+      best = { promotionId: String(promotion._id), title: promotion.title, type: promotion.type, discount, lines: eligible };
+    }
+  }
+  return best;
+};
+
+/** The part of the discount that falls on these lines, shared by value. */
+const discountShare = (best, eligible) => {
+  if (!best) return 0;
+  const base = totalOf(best.lines);
+  const overlap = totalOf(eligible.filter((line) => best.lines.includes(line)));
+  return base ? Math.round((best.discount * overlap) / base) : 0;
+};
+
 /**
  * @param {object} input
  * @param {Array<{ productId, categoryIds, collectionIds, unitPrice, quantity }>} input.lines buyable lines only
  * @param {Array<object>} input.promotions offers that are live now
  * @param {{ signedIn: boolean, isFirstOrder: boolean }} input.context
  * @param {(variantId: string) => boolean} [input.giftAvailable] whether a gift variant can be given
- * @returns {{ discount, applied, freeShipping, gift, hints }}
+ * @returns {{ discount, applied, freeShipping, gift, hints, thresholds }}
+ *   thresholds: { gift?, freeShipping? } as { minSubtotal, amount }, the
+ *   in-scope amount after the discount offer that met the minimum.
  */
 const evaluate = ({ lines, promotions, context, giftAvailable = () => true }) => {
-  const result = { discount: 0, applied: [], freeShipping: null, gift: null, hints: [] };
+  const result = { discount: 0, applied: [], freeShipping: null, gift: null, hints: [], thresholds: {} };
   const sorted = [...promotions].sort(byPriority);
-  let best = null;
+  const best = bestDiscount(sorted, lines, context);
 
   for (const promotion of sorted) {
     const eligible = lines.filter((line) => inScope(promotion, line));
     const units = unitsOf(eligible);
     const eligibleSubtotal = units.reduce((sum, price) => sum + price, 0);
-    const meetsMinimum = units.length > 0 && eligibleSubtotal >= (promotion.minSubtotal || 0);
+    // Free shipping and gifts count what is paid for these lines after the discount offer.
+    const amount = isPerk(promotion) ? eligibleSubtotal - discountShare(best, eligible) : eligibleSubtotal;
+    const minSubtotal = promotion.minSubtotal || 0;
+    const meetsMinimum = units.length > 0 && amount >= minSubtotal;
     const summary = { promotionId: String(promotion._id), title: promotion.title, type: promotion.type };
 
-    if (isDiscount(promotion)) {
-      const discount = meetsMinimum ? Math.min(discountFor(promotion, units, context, eligible), eligibleSubtotal) : 0;
-      if (discount > 0 && (!best || discount > best.discount)) best = { ...summary, discount };
-    } else if (promotion.type === "free_shipping") {
-      if (meetsMinimum && !result.freeShipping) result.freeShipping = summary;
+    if (promotion.type === "free_shipping") {
+      if (meetsMinimum && !result.freeShipping) {
+        result.freeShipping = summary;
+        result.thresholds.freeShipping = { minSubtotal, amount };
+      }
     } else if (promotion.type === "free_gift") {
       if (meetsMinimum && !result.gift && promotion.giftVariantId && giftAvailable(String(promotion.giftVariantId))) {
         result.gift = { ...summary, variantId: String(promotion.giftVariantId) };
+        result.thresholds.gift = { minSubtotal, amount };
       }
     }
 
@@ -187,14 +230,15 @@ const evaluate = ({ lines, promotions, context, giftAvailable = () => true }) =>
       (promotion.type === "free_shipping" && meetsMinimum) ||
       (promotion.type === "free_gift" && meetsMinimum);
     if (!qualified) {
-      const message = hintFor(promotion, units, eligibleSubtotal, context, eligible, lines);
+      const message = hintFor(promotion, units, amount, context, eligible, lines);
       if (message) result.hints.push({ promotionId: summary.promotionId, title: promotion.title, message });
     }
   }
 
   if (best) {
+    const { lines: _lines, ...applied } = best;
     result.discount = best.discount;
-    result.applied.push(best);
+    result.applied.push(applied);
   }
   if (result.freeShipping) result.applied.push({ ...result.freeShipping, discount: 0 });
   if (result.gift) result.applied.push({ promotionId: result.gift.promotionId, title: result.gift.title, type: "free_gift", discount: 0 });
@@ -203,4 +247,37 @@ const evaluate = ({ lines, promotions, context, giftAvailable = () => true }) =>
   return result;
 };
 
-module.exports = { evaluate, inScope, forKind };
+/**
+ * After a coupon (pricing.js): takes away free shipping or the gift when
+ * the coupon brings their amount under the minimum. The coupon is shared
+ * over the order by value. Returns a new result; `dropped` lists the
+ * promotion ids taken away.
+ */
+const afterCoupon = (result, { couponDiscount, afterPromotions }) => {
+  if (!couponDiscount || !afterPromotions) return { ...result, dropped: [] };
+  const paid = ({ amount }) => amount - Math.round((couponDiscount * amount) / afterPromotions);
+  const dropped = [];
+  const hints = [...result.hints];
+  const next = { ...result };
+
+  for (const key of ["freeShipping", "gift"]) {
+    const check = result.thresholds?.[key];
+    if (!result[key] || !check) continue;
+    const left = paid(check);
+    if (left >= check.minSubtotal) continue;
+    dropped.push(result[key].promotionId);
+    next[key] = null;
+    hints.unshift({
+      promotionId: result[key].promotionId,
+      title: result[key].title,
+      message: `Add ${formatRupees(check.minSubtotal - left)} more to get: ${result[key].title}`,
+    });
+  }
+
+  next.applied = result.applied.filter((item) => !(dropped.includes(item.promotionId) && isPerk(item)));
+  next.hints = hints.slice(0, 2);
+  next.dropped = dropped;
+  return next;
+};
+
+module.exports = { evaluate, afterCoupon, inScope, forKind };

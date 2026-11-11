@@ -118,6 +118,22 @@ describe("promotions at checkout", () => {
     expect(await stockOf(gift)).toBe(2);
   });
 
+  it("leaves the gift out when a coupon takes the order under the gift's minimum", async () => {
+    const { tan } = await seedShop();
+    const gift = await giftStrap(2);
+    await offer({ type: "free_gift", giftVariantId: gift._id, minSubtotal: 99900, title: "Free nylon strap" });
+    await coupon({ code: "SAVE10", discountType: "percentage", discountValue: 10 });
+    const customer = await shopper([[tan, 1]]);
+
+    // ₹999 in the cart: the gift shows. With 10% off, ₹900 is paid: no gift.
+    expect((await api().get("/api/cart").set(bearer(customer.token))).body.data.gift).toMatchObject({ sku: "GIFT-NYL" });
+    const order = (await customer.placeOrder({ couponCode: "SAVE10" })).body.data;
+    expect(order.items).toEqual([expect.objectContaining({ sku: "CT-TAN" })]);
+    expect(order.promotions).toEqual([]);
+    expect(order.discount).toBe(9900);
+    expect(await stockOf(gift)).toBe(2);
+  });
+
   it("gives free delivery from a free-shipping offer", async () => {
     const { tan } = await seedShop();
     await offer({ type: "free_shipping", title: "Free delivery this week" });

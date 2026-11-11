@@ -1,4 +1,4 @@
-const { evaluate } = require("../src/modules/promotions/promotion.engine");
+const { evaluate, afterCoupon } = require("../src/modules/promotions/promotion.engine");
 
 const line = (unitPrice, quantity = 1, extra = {}) => ({
   productId: extra.productId ?? `p${unitPrice}`,
@@ -126,5 +126,57 @@ describe("promotion engine", () => {
 
     expect(run([line(250000), watch], [ship]).hints[0].message).toBe("Add ₹500 more of straps to get: Free delivery");
     expect(run([line(250000)], [ship]).hints[0].message).toBe("Add ₹500 more to get: Free delivery");
+  });
+
+  it("checks the gift and free-shipping minimums on what is paid after the discount offer", () => {
+    // Store example: two straps 2,499 + 2,599 = 5,098; the set costs 4,300.
+    const set = promo({ type: "set", title: "Desk to Weekend", setPrice: 430000, scope: { productIds: ["a", "b"] } });
+    const gift = promo({ type: "free_gift", title: "Free loop over 4,999", giftVariantId: "loop", minSubtotal: 499900 });
+    const ship = promo({ type: "free_shipping", title: "Free delivery over 4,999", minSubtotal: 499900 });
+    const lines = [line(249900, 1, { productId: "a" }), line(259900, 1, { productId: "b" })];
+
+    const result = run(lines, [set, gift, ship]);
+    expect(result.discount).toBe(79800);
+    expect(result.gift).toBeNull();
+    expect(result.freeShipping).toBeNull();
+    expect(result.hints.map((hint) => hint.message)).toEqual([
+      "Add ₹699 more to get: Free loop over 4,999",
+      "Add ₹699 more to get: Free delivery over 4,999",
+    ]);
+
+    // Without the set, 5,098 is paid and the gift comes.
+    expect(run(lines, [gift]).gift).toMatchObject({ variantId: "loop" });
+    expect(run(lines, [gift]).thresholds.gift).toEqual({ minSubtotal: 499900, amount: 509800 });
+  });
+
+  it("counts only the discount that falls on the gift's own straps", () => {
+    const nylonDeal = promo({ type: "second_item_discount", percentOff: 50, scope: { categoryIds: ["nylon"] } });
+    const leatherGift = promo({ type: "free_gift", giftVariantId: "g", minSubtotal: 400000, scope: { categoryIds: ["leather"] } });
+    const lines = [line(400000), line(120000, 1, { categoryIds: ["nylon"] }), line(110000, 1, { categoryIds: ["nylon"] })];
+
+    const result = run(lines, [nylonDeal, leatherGift]);
+    expect(result.discount).toBe(55000);
+    expect(result.gift).toMatchObject({ variantId: "g" });
+    expect(result.thresholds.gift.amount).toBe(400000);
+  });
+
+  it("drops the gift or free shipping when a coupon takes the order under the minimum", () => {
+    const gift = promo({ type: "free_gift", title: "Free loop", giftVariantId: "loop", minSubtotal: 500000 });
+    const ship = promo({ type: "free_shipping", title: "Free delivery", minSubtotal: 300000 });
+    const result = run([line(550000)], [gift, ship]);
+
+    // 5,500 - 10% coupon (550) = 4,950: under 5,000 for the gift, still over 3,000 for delivery.
+    const after = afterCoupon(result, { couponDiscount: 55000, afterPromotions: 550000 });
+    expect(after.gift).toBeNull();
+    expect(after.freeShipping).toMatchObject({ type: "free_shipping" });
+    expect(after.dropped).toEqual([String(gift._id)]);
+    expect(after.applied.map((item) => item.type)).toEqual(["free_shipping"]);
+    expect(after.hints[0].message).toBe("Add ₹50 more to get: Free loop");
+
+    // A small coupon keeps both.
+    const small = afterCoupon(result, { couponDiscount: 20000, afterPromotions: 550000 });
+    expect(small.gift).toMatchObject({ variantId: "loop" });
+    expect(small.dropped).toEqual([]);
+    expect(afterCoupon(result, { couponDiscount: 0, afterPromotions: 550000 })).toMatchObject({ gift: result.gift, dropped: [] });
   });
 });

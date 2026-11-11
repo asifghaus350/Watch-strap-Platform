@@ -80,6 +80,30 @@ const migrations = [
       return `${watches.length} watch(es) updated`;
     },
   },
+  {
+    // 2026-11-11: product pages showed "Demo product created by the seed
+    // script". Only descriptions that still hold that line are replaced; one
+    // an admin wrote is left alone.
+    name: "Product descriptions without the demo line",
+    async up(db) {
+      const { DEMO_LINE, strapDescription, watchDescription } = require("./productDescriptions");
+      const products = await db.collection("products").find({ description: DEMO_LINE }).toArray();
+      const makers = new Map((await db.collection("watchmakers").find().toArray()).map((maker) => [String(maker._id), maker.name]));
+      const materials = new Map((await db.collection("materials").find().toArray()).map((material) => [String(material._id), material.name]));
+      const now = new Date();
+      for (const product of products) {
+        let description;
+        if (product.kind === "watch") {
+          description = watchDescription(product, makers.get(String(product.watch?.makerId)));
+        } else {
+          const variant = await db.collection("productvariants").findOne({ productId: product._id, materialId: { $ne: null } });
+          description = strapDescription(product, materials.get(String(variant?.materialId)));
+        }
+        await db.collection("products").updateOne({ _id: product._id }, { $set: { description, updatedAt: now } });
+      }
+      return `${products.length} product(s) updated`;
+    },
+  },
 ];
 
 const migrate = async () => {
@@ -99,4 +123,6 @@ const migrate = async () => {
   }
 };
 
-migrate();
+if (require.main === module) migrate();
+
+module.exports = { migrations };
