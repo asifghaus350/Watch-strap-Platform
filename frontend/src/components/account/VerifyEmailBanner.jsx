@@ -4,12 +4,14 @@ import { authApi } from '../../api/endpoints'
 import DevLink from '../auth/DevLink'
 import { Button } from '../common/ui'
 import { useAuth } from '../../context/AuthContext'
+import { useSettings } from '../../hooks/useSettings'
 
-/** Shown in My account until the email is confirmed. */
+/** Shown in My account until the email is confirmed, while Store settings' confirmEmails is on. */
 export default function VerifyEmailBanner() {
   const { user } = useAuth()
+  const { confirmEmails } = useSettings()
   const [state, setState] = useState({ status: 'idle', message: '', devUrl: '' })
-  if (!user?.email || user.emailVerifiedAt) return null
+  if (!confirmEmails || !user?.email || user.emailVerifiedAt) return null
 
   const resend = async () => {
     setState({ status: 'sending', message: '', devUrl: '' })

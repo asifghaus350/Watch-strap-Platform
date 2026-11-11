@@ -42,6 +42,8 @@ const toForm = (settings) => ({
   alertNewOrders: settings.alertNewOrders ?? true,
   alertLowStock: settings.alertLowStock ?? true,
   cartReminders: settings.cartReminders ?? true,
+  autoPublishReviews: settings.autoPublishReviews ?? true,
+  confirmEmails: settings.confirmEmails ?? false,
   cartReminderHours: String(settings.cartReminderHours ?? 6),
   supportPhone: settings.supportPhone,
   supportHours: settings.supportHours,
@@ -114,6 +116,8 @@ const toPayload = (values) => ({
   alertNewOrders: values.alertNewOrders,
   alertLowStock: values.alertLowStock,
   cartReminders: values.cartReminders,
+  autoPublishReviews: values.autoPublishReviews,
+  confirmEmails: values.confirmEmails,
   cartReminderHours: Number(values.cartReminderHours),
   supportPhone: values.supportPhone.trim(),
   supportHours: values.supportHours.trim(),
@@ -271,6 +275,26 @@ function SettingsForm({ settings, onSaved }) {
                 onChange={(value) => set('alertLowStock', value)}
               />
             </div>
+          </Panel>
+
+          <Panel title="Customer accounts">
+            <ToggleField
+              id="confirmEmails"
+              label="Ask customers to confirm their email"
+              description="Off: a new account can shop straight away and no confirmation email is sent. On: we email a link and My account reminds them until they open it. Orders placed as a guest move into an account only once its email is confirmed (or it signs in with Google)."
+              checked={values.confirmEmails}
+              onChange={(value) => set('confirmEmails', value)}
+            />
+          </Panel>
+
+          <Panel title="Reviews">
+            <ToggleField
+              id="autoPublishReviews"
+              label="Publish reviews without approval"
+              description="Reviews from customers who received the item go live at once. You can still hide one from Reviews. Off: each review waits for your approval."
+              checked={values.autoPublishReviews}
+              onChange={(value) => set('autoPublishReviews', value)}
+            />
           </Panel>
 
           <Panel title="Cart reminders">

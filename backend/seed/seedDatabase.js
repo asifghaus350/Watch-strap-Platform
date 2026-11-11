@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const mongoose = require("mongoose");
 const { watchSummary } = require("./watchSummary");
+const { strapDescription, watchDescription } = require("./productDescriptions");
 
 const User = require("../src/models/User");
 const Category = require("../src/models/Category");
@@ -139,9 +140,7 @@ const mappingKey = (watch, brandSlug, [seriesSlug, modelSlug, sizeLabel]) => {
 const productFields = (family, ref, extraCategory) => ({
   name: family.name,
   slug: slugify(family.name),
-  description:
-    `${family.name} in ${family.colors.join(", ")}. ` +
-    "Demo product created by the seed script for local development.",
+  description: strapDescription({ slug: slugify(family.name), name: family.name }, ref.materials.get(family.material).name),
   shortDescription: `${ref.materials.get(family.material).name} strap`,
   categoryIds: [ref.categories.get(family.category)._id, extraCategory]
     .filter(Boolean)
@@ -373,8 +372,12 @@ const seedReviews = async (users) => {
     const writtenAt = new Date(Math.min(Date.now(), order.createdAt.getTime() + 5 * 24 * 60 * 60 * 1000));
     await Review.collection.updateOne({ _id: review._id }, { $set: { createdAt: writtenAt, updatedAt: writtenAt } });
 
+    // Reviews may go live on their own (autoPublishReviews); the demo keeps one waiting for the admin.
     const status = plan.status || "approved";
-    if (status !== "pending") {
+    if (status === "pending") {
+      await Review.collection.updateOne({ _id: review._id }, { $set: { status: "pending" } });
+      await reviewService.refreshProductRating(review.productId);
+    } else if (review.status !== status) {
       await reviewService.setReviewStatus(review._id, { status, note: plan.note }, admin._id);
     }
     created += 1;
@@ -530,7 +533,7 @@ const seedRebornWatches = async (lugWidthByValue) => {
       condition: "new",
       name,
       slug: slugify(name),
-      description: `${name}: a ${caseSizeMm} mm ${movement.replace("-", " ")} watch from ${maker.name}. Demo product created by the seed script for local development.`,
+      description: watchDescription({ condition: "new", watch: { caseSizeMm, movement, strapMaterial, warrantyMonths: 24, caseMaterial: "stainless-steel", ...specs } }, maker.name),
       shortDescription: watchSummary({ condition: "new", watch: { caseSizeMm, movement, strapMaterial } }),
       categoryIds: [],
       images: dials.map((dial) => placeholderImage(`${name} ${dialLabel.get(dial)} dial`, dialHex.get(dial))),
@@ -578,7 +581,7 @@ const seedRebornWatches = async (lugWidthByValue) => {
       condition: "vintage",
       name,
       slug: slugify(name),
-      description: `${name}. A pre-owned piece checked by our watchmaker; every flaw is described and photographed. Demo product created by the seed script.`,
+      description: watchDescription({ condition: "vintage", watch: { caseSizeMm, movement, vintage: { year, decade } } }, maker.name),
       shortDescription: watchSummary({ condition: "vintage", watch: { caseSizeMm, movement, vintage: { year, decade } } }),
       categoryIds: [],
       images: [placeholderImage(`${name}`, dialHex.get(dial)), placeholderImage(`${name} case back`, "#55504A")],

@@ -3,7 +3,7 @@ const commerce = require("../../config/commerce");
 const { getShippingRules } = require("../settings/settings.service");
 const promotionService = require("../promotions/promotion.service");
 const bundleService = require("../bundles/bundle.service");
-const { evaluate } = require("../promotions/promotion.engine");
+const { evaluate, afterCoupon } = require("../promotions/promotion.engine");
 
 /**
  * Why a line cannot be bought right now. The line stays in the cart so the
@@ -212,22 +212,28 @@ const withContext = (priced, context) =>
 
 /**
  * Re-totals a priced cart with a coupon discount (applied after promotions).
+ * A free gift or free-shipping offer whose minimum the coupon takes the
+ * order under is dropped, with a hint saying how much more to add.
  * @param {{ items, gift, summary }} priced
  * @param {{ discount: number, coupon: object }} applied
  */
-const withDiscount = (priced, { discount, coupon }) =>
-  withContext(
+const withDiscount = (priced, { discount, coupon }) => {
+  const { subtotal, promotionDiscount } = priced.summary;
+  const promotions = afterCoupon(priced.context.promotions, {
+    couponDiscount: discount,
+    afterPromotions: subtotal - promotionDiscount,
+  });
+  const gift = priced.gift && !promotions.dropped.includes(priced.gift.promotionId) ? priced.gift : null;
+
+  return withContext(
     {
       items: priced.items,
-      gift: priced.gift,
-      summary: buildSummary(priced.items, priced.context.rules, {
-        promotions: priced.context.promotions,
-        discount,
-        coupon,
-      }),
+      gift,
+      summary: buildSummary(priced.items, priced.context.rules, { promotions, discount, coupon }),
     },
-    priced.context
+    { ...priced.context, promotions }
   );
+};
 
 module.exports = {
   ISSUES,

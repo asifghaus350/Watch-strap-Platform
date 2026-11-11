@@ -37,7 +37,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
   - free delivery,
   - free gift.
 
-  Only the best discount applies, free delivery and a gift can come on top, and a coupon works on what is left. The cart nudges customers towards offers they almost qualify for. A free gift ships as a ₹0 line that takes stock but never counts as a sale.
+  Only the best discount applies, free delivery and a gift can come on top (their minimum counts what is paid after discounts and the coupon), and a coupon works on what is left. The cart nudges customers towards offers they almost qualify for. A free gift ships as a ₹0 line that takes stock but never counts as a sale.
 - **Strap sets.** Admins put 2 to 4 straps together for one price ("Desk to Weekend": leather + sailcloth). Customers pick each strap's size and colour (or one lug width for all) and add the whole set in one click; the cart applies the set price like a promotion, so only the best discount wins.
 - **Lug width guide.** An interactive page: a diagram that follows a slider, advice for any measurement (between two sizes, or a size we do not stock), a real-size ruler on the screen once it is matched to a bank card, and a link to the straps in that size.
 - **Content.** CMS pages (about, guides, policies), a journal with topics and related posts, and a searchable FAQ, all written in the admin panel with a live preview. Pages are linked from the footer automatically, and amounts such as the free-delivery threshold are filled in from store settings, so they never go stale. The text format is rendered without raw HTML, so content cannot inject scripts. Images can sit inside the text ("Insert image" in the editor), and posts can be scheduled for a later date.
@@ -69,7 +69,7 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 | ![Strap set](docs/screenshots/36-strap-set.jpg) Strap set: pick each strap, one price | ![Lug width guide](docs/screenshots/37-lug-width-guide.jpg) Interactive lug width guide |
 | ![Compare](docs/screenshots/38-compare.jpg) Compare straps side by side | ![Search suggestions](docs/screenshots/39-search-suggestions.jpg) Search suggestions while typing |
 | ![Fits my watch](docs/screenshots/40-product-fits-my-watch.jpg) "Fits" for the customer's saved watches | ![Admin sets](docs/screenshots/41-admin-sets.jpg) Admin: strap sets with their sales |
-| ![Dark mode](docs/screenshots/42-dark-mode.jpg) Dark mode | ![Strap on a watch](docs/screenshots/43-strap-on-watch.jpg) The strap drawn on a watch (taken off the product page on 2026-11-04) |
+| ![Dark mode](docs/screenshots/42-dark-mode.jpg) Dark mode | |
 
 On a phone:
 
@@ -324,7 +324,7 @@ The server refuses to start when a required variable is missing.
 | `npm run photos:save` | Save the uploaded product photos to `seed/local/photos.json` now (the seed also does it by itself) |
 | `npm run setup:live` | Going live: copies this laptop's shop (catalogue, stock, settings, pages; no accounts, orders or reviews) into an **empty** live database and uploads its photos to Cloudinary, then makes the owner account. Takes `LIVE_MONGODB_URI` and `LIVE_CLOUDINARY_URL` for that one command; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) step 9 |
 | `npm run db:sync-indexes` | Make database indexes match the models. It first repairs data that would break a unique rule (several default addresses, a strap twice in a cart, a product twice in a wishlist) and lists names used twice, which you rename in the admin panel. Run it once after pulling C31, and again after D43/D44 (guest retries and courier tracking numbers have new indexes) |
-| `npm run db:migrate` | Run one-off data migrations |
+| `npm run db:migrate` | Run one-off data migrations without wiping anything (for example: policy pages an admin has not edited, and product descriptions that still say "Demo product created by the seed script") |
 | `npm run check:services` | Checks every outside service set in `.env` (MongoDB, SMTP, Redis, Shiprocket, WhatsApp, MSG91, Cloudinary, Google) without sending anything, one line each. Run it after adding an account and before going live |
 
 ## 🔌 API

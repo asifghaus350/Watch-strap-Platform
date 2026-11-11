@@ -5,6 +5,7 @@ const { db, api, bearer, createUser } = require("./helpers");
 const { seedShop, shopper, admin } = require("./shopFixtures");
 const Product = require("../src/models/Product");
 const User = require("../src/models/User");
+const StoreSettings = require("../src/models/StoreSettings");
 
 beforeAll(db.connect);
 afterEach(db.clear);
@@ -29,7 +30,11 @@ const delivered = async (lines, name) => {
 
 const moderate = (token, id, status, note) => api().patch(`/api/reviews/${id}/status`).set(bearer(token)).send({ status, note });
 
+/** These tests check moderation, so reviews wait for approval here. */
+const moderated = () => beforeEach(() => StoreSettings.create({ key: "store", autoPublishReviews: false }));
+
 describe("writing a review", () => {
+  moderated();
   it("accepts a review of a delivered item and keeps it hidden until approved", async () => {
     const { product, tan } = await seedShop();
     const { review } = await delivered([[tan, 1]]);
@@ -90,6 +95,7 @@ describe("writing a review", () => {
 });
 
 describe("moderation and ratings", () => {
+  moderated();
   it("counts only approved reviews in the product rating", async () => {
     const { product, tan } = await seedShop();
     const asha = await delivered([[tan, 1]], "Asha Rao");
@@ -159,6 +165,38 @@ describe("moderation and ratings", () => {
     await Product.updateOne({ _id: product._id }, { isActive: false });
 
     expect((await api().get(`/api/products/${product._id}/reviews`)).status).toBe(404);
+  });
+});
+
+describe("publishing without approval (autoPublishReviews, the default)", () => {
+  it("puts a buyer's review live at once and counts it in the rating", async () => {
+    const { product, tan } = await seedShop();
+    const asha = await delivered([[tan, 1]], "Asha Rao");
+
+    const res = await asha.review({ rating: 4, title: "Nice" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.status).toBe("approved");
+    expect(res.body.message).toMatch(/now live/);
+    expect(await Product.findById(product._id).lean()).toMatchObject({ ratingAvg: 4, ratingCount: 1 });
+    const listing = await api().get(`/api/products/${product._id}/reviews`);
+    expect(listing.body.data.items.map((item) => [item.author, item.rating])).toEqual([["Asha R.", 4]]);
+  });
+
+  it("keeps an edited review live, but sends one staff took down back to moderation", async () => {
+    const { product, tan } = await seedShop();
+    const asha = await delivered([[tan, 1]]);
+    const review = (await asha.review({ rating: 5 })).body.data;
+
+    const edit = await api().put(`/api/reviews/${review._id}`).set(bearer(asha.token)).send({ rating: 3, content: "Softened a lot after a month." });
+    expect(edit.body.data.status).toBe("approved");
+    expect(await Product.findById(product._id).lean()).toMatchObject({ ratingAvg: 3, ratingCount: 1 });
+
+    await moderate(asha.adminToken, review._id, "hidden", "Off topic");
+    expect(await Product.findById(product._id).lean()).toMatchObject({ ratingAvg: 0, ratingCount: 0 });
+    const again = await api().put(`/api/reviews/${review._id}`).set(bearer(asha.token)).send({ content: "Still a good strap after a month." });
+    expect(again.body.data.status).toBe("pending");
+    expect(await Product.findById(product._id).lean()).toMatchObject({ ratingAvg: 0, ratingCount: 0 });
   });
 });
 

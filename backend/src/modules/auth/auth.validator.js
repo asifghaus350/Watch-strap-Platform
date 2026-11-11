@@ -74,6 +74,15 @@ const updateProfileRules = [
     .toLowerCase()
     .isEmail()
     .withMessage("Please provide a valid email address"),
+  // A mobile number for orders; "" removes it (only when the account also has an email).
+  body("phone")
+    .optional()
+    .isString()
+    .withMessage("Mobile number must be text")
+    .bail()
+    .customSanitizer((value) => value.replace(/[\s()-]/g, "").replace(/^(\+91|91|0)(?=\d{10}$)/, ""))
+    .custom((value) => value === "" || /^[6-9]\d{9}$/.test(value))
+    .withMessage("Enter a valid 10-digit mobile number"),
   // Needed to change the email of an account that has a password.
   body("currentPassword").optional().isString().withMessage("Current password must be a string"),
 ];

@@ -284,7 +284,7 @@ Confirms the email (`user.emailVerifiedAt`); returns `data: { user }`. The store
 
 Sends a new verification link (valid **24 hours**). `200` with `data.alreadyVerified: true` when there is nothing to do; `400 Add an email to your account first` for a mobile-only account; `429 Please wait N seconds before asking for another link` (or the hourly limit).
 
-A link is also sent on sign-up and whenever the email changes in `PUT /auth/profile` (which clears `emailVerifiedAt`). Nothing is blocked for an unverified email; My account shows a reminder.
+While Store settings' `confirmEmails` is on, a link is also sent on sign-up and whenever the email changes in `PUT /auth/profile` (which clears `emailVerifiedAt`), and My account shows a reminder. It is off by default: nothing is sent and nothing reminds. Nothing is ever blocked for an unverified email.
 
 ### POST /auth/otp/request
 
@@ -405,12 +405,13 @@ Returns `data: { user }` for the caller.
 
 **Access:** Signed in.
 
-Updates the caller's own name, email and/or avatar. The role cannot be changed here. `GET /auth/profile` and this route return `user.hasPassword`, so the profile page knows whether to ask for the current password.
+Updates the caller's own name, email, mobile number and/or avatar. The role cannot be changed here. `GET /auth/profile` and this route return `user.hasPassword`, so the profile page knows whether to ask for the current password.
 
 | Name | In | Type | Required | Notes |
 |---|---|---|---|---|
 | name | body | string | no | 2 to 100 characters |
 | email | body | string | no | Lowercased. An account with a password must also send `currentPassword`; a mobile-only account can add an email without one |
+| phone | body | string | no | A 10-digit Indian mobile (`+91`, spaces and dashes are removed); `""` removes it. Only for an account with an email (a mobile-only account signs in with its number). It is saved with `phoneVerifiedAt: null`: a contact number for orders, never used by `POST /auth/otp/verify`, which takes it off this account and signs the code's owner in to their own account |
 | currentPassword | body | string | with a new email | Only when the account has a password |
 | avatar | body | string or null | no | Image URL (up to 500 characters), for example from `POST /uploads/avatar`. `null` clears it |
 
@@ -422,6 +423,9 @@ Updates the caller's own name, email and/or avatar. The role cannot be changed h
 | `Enter your current password to change your email` | 400 |
 | `Current password is incorrect` | 401 |
 | `An account with this email already exists` | 409 |
+| `Enter a valid 10-digit mobile number` | 400 |
+| `You sign in with this number, so it cannot be changed here` (mobile-only account) | 400 |
+| `This mobile number is already on another account` | 409 |
 
 ### PUT /auth/change-password
 
@@ -2368,7 +2372,7 @@ Creates a review.
 }
 ```
 
-**Response 201:** the review, with `status: "pending"`. The message is `Thanks! Your review will appear once it is approved.`
+**Response 201:** the review. With Store settings' `autoPublishReviews` on (the default) it has `status: "approved"`, counts in the product's rating at once and the message is `Thanks! Your review is now live on the product page.`; staff can still hide it later. With it off, `status: "pending"` and the message is `Thanks! Your review will appear once it is approved.`
 
 | Error | Status |
 |---|---|
@@ -2390,8 +2394,9 @@ Returns the caller's reviews in any status, newest first, with `productId` popul
 
 Partial edit of `rating`, `title`, `content` and `images`.
 
-- The review always goes back to `pending`, and its moderation note and moderator are cleared.
-- An approved review therefore leaves the product page and the rating until it is approved again.
+- The moderation note and moderator are cleared.
+- With `autoPublishReviews` on, a pending or approved review is `approved` (live) after the edit; one staff rejected or hid goes back to `pending`.
+- With it off, the review always goes back to `pending`, so an approved review leaves the product page and the rating until it is approved again.
 
 Errors: `400`, and `404 Review not found` when the review does not exist or belongs to someone else.
 
@@ -2600,8 +2605,8 @@ Automatic offers: no code to type. The cart, the guest preview, the checkout quo
 **How offers combine**
 
 1. Only the **best discount offer** applies (the one that takes the most off; a tie goes to the lower `priority`). Discount offers never stack on the same straps.
-2. **Free delivery** and **one free gift** can apply on top of that discount.
-3. The **coupon** then applies to what is left (its minimum order is checked against the subtotal after promotions).
+2. **Free delivery** and **one free gift** can apply on top of that discount. Their minimum is checked on what is **paid** for the straps in their scope: after the discount offer's share on those straps (2026-11-11). Example: two straps at ₹5,098 in a ₹4,300 set do not reach "free gift over ₹4,999"; the cart says "Add ₹699 more".
+3. The **coupon** then applies to what is left (its minimum order is checked against the subtotal after promotions). If the coupon takes the order under a free-delivery or free-gift offer's minimum (the coupon shared over the order by value), that offer is left out of the quote and the order, with a hint saying how much more to add.
 4. Delivery is charged on the amount after both discounts, unless a free-shipping offer applies.
 5. **Limits:** an offer can have `usageLimit` (orders in all) and `perCustomerLimit` (orders per customer). A used-up offer leaves `GET /promotions/live` and stops applying; one a customer has used up stops applying to that customer's cart. Checkout takes one use of each offer the order got (`usedCount`); if another order took the last use meanwhile, it answers `409 The offer "<title>" has just run out. Please review your cart.` A cancellation gives the use back.
 6. **Free gift sold out during checkout:** the order is placed without it (and without the gift offer), instead of failing.
@@ -2703,6 +2708,8 @@ The store's own settings live in one document. Anything an admin has not saved y
 |---|---|
 | `storeName`, `tagline` | Shown in the header, footer and page titles |
 | `supportEmail`, `supportPhone`, `supportHours` | Footer contact details |
+| `confirmEmails` | Off (default): a new account shops at once and no confirmation link is sent. On: the link goes out on sign-up and email changes, and My account reminds until it is opened |
+| `autoPublishReviews` | On (default): a verified buyer's review goes live at once (staff can still hide it). Off: each review waits for approval |
 | `cartReminders`, `cartReminderHours` | Cart reminder emails (E50): on (default) or off, and the hours after the last change to a cart (1 to 72, default 6) |
 | `alertEmail`, `alertNewOrders`, `alertLowStock` | Team alerts: an email for every new order (COD when placed, online once paid; once per order, `Order.staffAlertedAt`) and one when a variant falls to its low-stock level (and again if it sells out; vintage pieces are left out). They go to `alertEmail`, else `supportEmail`; each switch defaults to on. `alertEmail` is sent to the owner only (an admin's token), never to shoppers |
 | `announcement` | `{ isVisible, messages }`: up to 3 messages for the bar above the header. The storefront replaces `{freeShipping}` in a message with the free-shipping amount |
