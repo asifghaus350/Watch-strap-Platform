@@ -75,4 +75,32 @@ const estimateDelivery = (pin, now = new Date()) => {
   };
 };
 
-module.exports = { estimateDelivery, isPin, zoneOf, ZONES, CUT_OFF_HOUR };
+/** Statuses whose parcel is still to arrive. */
+const ON_THE_WAY = ["pending", "confirmed", "processing", "shipped"];
+
+/**
+ * When an order should arrive, by the same rules: counted from the day it
+ * shipped, or, before that, from now (so a slow order's date moves on
+ * instead of showing a day that has passed). Null once it is delivered,
+ * cancelled or returned, or without a valid PIN.
+ *
+ * @returns {{ from: string, by: string } | null} India days, "2026-11-17"
+ */
+const orderDeliveryEstimate = (order, now = new Date()) => {
+  if (!ON_THE_WAY.includes(order.orderStatus)) return null;
+  const pin = String(order.shippingAddress?.postalCode || "");
+  if (!isPin(pin)) return null;
+  const shipped = [...(order.statusHistory || [])].reverse().find((entry) => entry.status === "shipped");
+  const start = order.orderStatus === "shipped" && shipped?.at ? new Date(shipped.at) : now;
+  const { deliverFrom, deliverBy } = estimateDelivery(pin, start);
+  return { from: deliverFrom, by: deliverBy };
+};
+
+const dayName = (day) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+
+/** "between Tue, 17 Nov and Thu, 19 Nov", or "on Tue, 17 Nov". */
+const deliveryWindowText = (estimate) =>
+  estimate.from === estimate.by ? `on ${dayName(estimate.by)}` : `between ${dayName(estimate.from)} and ${dayName(estimate.by)}`;
+
+module.exports = { estimateDelivery, orderDeliveryEstimate, deliveryWindowText, isPin, zoneOf, ZONES, CUT_OFF_HOUR };

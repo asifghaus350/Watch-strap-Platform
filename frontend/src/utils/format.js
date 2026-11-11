@@ -21,3 +21,9 @@ export const pluralize = (count, word) => `${count} ${word}${count === 1 ? '' : 
 
 /** How an applied offer reads in the cart and on orders: a strap set says so. */
 export const offerTitle = (promotion) => (promotion.type === 'set' ? `Set: ${promotion.title}` : promotion.title)
+
+const deliveryDay = (day) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+/** "Tue, 17 Nov - Thu, 19 Nov", or one day. */
+export const deliveryWindow = ({ from, by }) => (from === by ? deliveryDay(by) : `${deliveryDay(from)} - ${deliveryDay(by)}`)

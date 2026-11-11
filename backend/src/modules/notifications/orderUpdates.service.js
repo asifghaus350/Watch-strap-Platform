@@ -11,7 +11,7 @@ const { getSettings } = require("../settings/settings.service");
 const { formatRupees } = require("../../utils/money");
 const whatsapp = require("./whatsapp");
 const sms = require("./sms");
-const { paramsFor, render, templateName, shipmentLine, orderPath, refundLine, firstName, noteFor } = require("./templates");
+const { paramsFor, render, templateName, shipmentLine, deliveryLine, orderPath, refundLine, firstName, noteFor } = require("./templates");
 
 /**
  * Order updates (placed, shipped, delivered, cancelled, returned) on every
@@ -61,11 +61,17 @@ const emailLines = (order, event) => {
         order.paymentStatus === "paid" || order.paymentMethod !== "cod"
           ? `Total ${formatRupees(order.total)}, paid online.`
           : `Total ${formatRupees(order.total)}, to pay in cash or by UPI when it arrives.`,
+        deliveryLine(order),
         warrantyLine(order, event),
         "We will email you again when it ships.",
       ].filter(Boolean);
     case "shipped":
-      return [`Order ${number} has shipped.`, shipmentLine(order) || noteFor(order, "shipped") || "It is on its way to you.", warrantyLine(order, event)].filter(Boolean);
+      return [
+        `Order ${number} has shipped.`,
+        shipmentLine(order) || noteFor(order, "shipped") || "It is on its way to you.",
+        deliveryLine(order),
+        warrantyLine(order, event),
+      ].filter(Boolean);
     case "delivered":
       return [
         `Order ${number} has been delivered. We hope you love it.`,

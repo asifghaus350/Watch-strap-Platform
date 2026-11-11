@@ -1952,6 +1952,7 @@ Returns the order detail:
 
 - All order fields: `items`, `shippingAddress`, the totals, `couponCode`, `notes`, `statusHistory[]` (each entry is `{ status, by, note, at }`), and timestamps. `idempotencyKey` is not included.
 - `payment`: `{ method, provider, status, transactionId, amount, paidAt, refundedAt, failureReason }`.
+- `expectedDelivery`: `{ from, by }` (India days, `"2026-11-18"`) from the delivery PIN by the rules of `GET /delivery/estimate`, counted from the day it shipped or, before that, from now; `null` once delivered, cancelled or returned. `POST /orders/track` returns it too.
 - `actions`: what the viewer can do next.
   - Customer: `nextStatuses: []`. `canCancel` is true when the order is `pending` or `confirmed`. `canPay` is true for an unpaid, pending `mock` order.
   - Admin: `nextStatuses` follows the transition table, minus `confirmed` for an unpaid `mock` order. `canCancel` is true when `cancelled` is an allowed next step. `canPay: false`.
@@ -2040,7 +2041,7 @@ Order detail adds `whatsapp: { phone, optedInAt }` and `whatsappUpdates: [{ _id,
 
 The same five events also go out:
 
-- **by email** to every order: the account's email, or a guest's checkout email (accounts with only a phone get none). The email lists the straps and total ("placed"), the courier and tracking number with a "Track your parcel" button ("shipped"), and the refund ("cancelled", "returned"). Links lead to the order page, or `/track-order?order=<number>` for a guest. Sent through `SMTP_URL`; in development printed in the API terminal (`logged`); in production without SMTP: `skipped`.
+- **by email** to every order: the account's email, or a guest's checkout email (accounts with only a phone get none). The email lists the straps, total and expected delivery days ("placed"), the courier, tracking number and expected delivery with a "Track your parcel" button ("shipped"), and the refund ("cancelled", "returned"). Links lead to the order page, or `/track-order?order=<number>` for a guest. Sent through `SMTP_URL`; in development printed in the API terminal (`logged`); in production without SMTP: `skipped`.
 - **by SMS** to the delivery phone, only when an SMS provider is set up (`SMS_PROVIDER=msg91`, `MSG91_AUTH_KEY` and a DLT-approved flow template per event, `MSG91_TEMPLATE_PLACED` … `_RETURNED`, whose `##var1##`… get the WhatsApp template's values) **and** the customer did not choose WhatsApp. Off otherwise, development included.
 
 Order detail adds `orderUpdates`: every update on every channel (`channel` is `whatsapp`, `email` or `sms`); `whatsappUpdates` keeps only the WhatsApp ones.

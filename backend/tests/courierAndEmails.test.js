@@ -99,7 +99,7 @@ describe("order emails (D43)", () => {
   it("sends an SMS when a provider is set up and the customer did not choose WhatsApp", async () => {
     process.env.SMS_PROVIDER = "test";
     const first = await placeCod();
-    expect(texts).toEqual([expect.objectContaining({ to: "9876543210", event: "placed", params: ["Asha", first.order.orderNumber, "₹1,098", expect.any(String)] })]);
+    expect(texts).toEqual([expect.objectContaining({ to: "9876543210", event: "placed", params: ["Asha", first.order.orderNumber, "₹1,098", expect.stringMatching(/^between /), expect.any(String)] })]);
 
     await db.clear();
     texts.length = 0;

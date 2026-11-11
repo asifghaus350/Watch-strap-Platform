@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import OrderStatusTimeline from '../../../components/account/OrderStatusTimeline'
+import ExpectedDelivery from '../../../components/account/ExpectedDelivery'
 import ParcelInfo from '../../../components/account/ParcelInfo'
 import { ReturnRequestCard, ReturnRequestForm } from '../../../components/account/ReturnRequests'
 import WhatsAppUpdates from '../../../components/account/WhatsAppUpdates'
@@ -399,6 +400,7 @@ export default function OrderDetailPage({ guest = false }) {
         <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
           <h3 className="font-sans text-base font-semibold">Order status</h3>
           <div className="mt-5">
+            <ExpectedDelivery estimate={order.expectedDelivery} />
             <OrderStatusTimeline status={order.orderStatus} history={order.statusHistory} />
           </div>
         </section>

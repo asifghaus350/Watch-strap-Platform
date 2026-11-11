@@ -1,4 +1,5 @@
 const { formatRupees } = require("../../utils/money");
+const { orderDeliveryEstimate, deliveryWindowText } = require("../shipping/delivery.service");
 
 /**
  * WhatsApp order updates. Each event is one template that must be created
@@ -10,7 +11,7 @@ const { formatRupees } = require("../../utils/money");
  * one line.
  */
 const BODIES = {
-  placed: "Hi {{1}}, thank you for your order {{2}} of {{3}} from Watch Strap Co. We will message you when it ships. Track it here: {{4}}",
+  placed: "Hi {{1}}, thank you for your order {{2}} of {{3}} from Watch Strap Co. Expected delivery: {{4}}. We will message you when it ships. Track it here: {{5}}",
   shipped: "Hi {{1}}, your Watch Strap Co. order {{2}} has shipped. {{3}} Track it here: {{4}}",
   delivered: "Hi {{1}}, your Watch Strap Co. order {{2}} has been delivered. We hope you love it. Tell us how it fits: {{3}}",
   cancelled: "Hi {{1}}, your Watch Strap Co. order {{2}} has been cancelled. {{3}} Details: {{4}}",
@@ -38,6 +39,12 @@ const shipmentLine = (order) => {
 const orderPath = (order) =>
   order.guestEmail ? `/track-order?order=${encodeURIComponent(order.orderNumber)}` : `/account/orders/${order._id}`;
 
+/** "Expected delivery between Tue, 17 Nov and Thu, 19 Nov." or "" (see delivery.service). */
+const deliveryLine = (order) => {
+  const estimate = orderDeliveryEstimate(order);
+  return estimate ? `Expected delivery ${deliveryWindowText(estimate)}.` : "";
+};
+
 const refundLine = (order) =>
   order.paymentStatus === "refunded" ? `Your refund of ${formatRupees(order.total)} is on its way to your original payment method.` : "No payment was taken.";
 
@@ -51,12 +58,12 @@ const paramsFor = (order, event, link) => {
   const orderLink = link(orderPath(order));
   switch (event) {
     case "placed":
-      return [firstName(order), order.orderNumber, formatRupees(order.total), orderLink];
+      return [firstName(order), order.orderNumber, formatRupees(order.total), deliveryLine(order).replace(/^Expected delivery /, "").replace(/\.$/, "") || "in a few days", orderLink];
     case "shipped":
       return [
         firstName(order),
         order.orderNumber,
-        shipmentLine(order) || noteFor(order, "shipped") || "It is on its way to you.",
+        oneLine([shipmentLine(order) || noteFor(order, "shipped") || "It is on its way to you.", deliveryLine(order)].join(" ")),
         order.shipment?.trackingUrl || orderLink,
       ];
     case "delivered":
@@ -74,4 +81,4 @@ const templateName = (event) => `${process.env.WHATSAPP_TEMPLATE_PREFIX || "orde
 /** The body with its values filled in, as the customer reads it. */
 const render = (event, params) => BODIES[event].replace(/\{\{(\d+)\}\}/g, (match, index) => params[Number(index) - 1] ?? "");
 
-module.exports = { BODIES, paramsFor, templateName, render, shipmentLine, orderPath, refundLine, firstName, noteFor };
+module.exports = { BODIES, paramsFor, templateName, render, shipmentLine, deliveryLine, orderPath, refundLine, firstName, noteFor };
