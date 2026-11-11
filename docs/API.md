@@ -2368,7 +2368,7 @@ Creates a review.
 }
 ```
 
-**Response 201:** the review, with `status: "pending"`. The message is `Thanks! Your review will appear once it is approved.`
+**Response 201:** the review. With Store settings' `autoPublishReviews` on (the default) it has `status: "approved"`, counts in the product's rating at once and the message is `Thanks! Your review is now live on the product page.`; staff can still hide it later. With it off, `status: "pending"` and the message is `Thanks! Your review will appear once it is approved.`
 
 | Error | Status |
 |---|---|
@@ -2390,8 +2390,9 @@ Returns the caller's reviews in any status, newest first, with `productId` popul
 
 Partial edit of `rating`, `title`, `content` and `images`.
 
-- The review always goes back to `pending`, and its moderation note and moderator are cleared.
-- An approved review therefore leaves the product page and the rating until it is approved again.
+- The moderation note and moderator are cleared.
+- With `autoPublishReviews` on, a pending or approved review is `approved` (live) after the edit; one staff rejected or hid goes back to `pending`.
+- With it off, the review always goes back to `pending`, so an approved review leaves the product page and the rating until it is approved again.
 
 Errors: `400`, and `404 Review not found` when the review does not exist or belongs to someone else.
 
@@ -2703,6 +2704,7 @@ The store's own settings live in one document. Anything an admin has not saved y
 |---|---|
 | `storeName`, `tagline` | Shown in the header, footer and page titles |
 | `supportEmail`, `supportPhone`, `supportHours` | Footer contact details |
+| `autoPublishReviews` | On (default): a verified buyer's review goes live at once (staff can still hide it). Off: each review waits for approval |
 | `cartReminders`, `cartReminderHours` | Cart reminder emails (E50): on (default) or off, and the hours after the last change to a cart (1 to 72, default 6) |
 | `alertEmail`, `alertNewOrders`, `alertLowStock` | Team alerts: an email for every new order (COD when placed, online once paid; once per order, `Order.staffAlertedAt`) and one when a variant falls to its low-stock level (and again if it sells out; vintage pieces are left out). They go to `alertEmail`, else `supportEmail`; each switch defaults to on. `alertEmail` is sent to the owner only (an admin's token), never to shoppers |
 | `announcement` | `{ isVisible, messages }`: up to 3 messages for the bar above the header. The storefront replaces `{freeShipping}` in a message with the free-shipping amount |

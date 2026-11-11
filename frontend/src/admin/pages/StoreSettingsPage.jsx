@@ -42,6 +42,7 @@ const toForm = (settings) => ({
   alertNewOrders: settings.alertNewOrders ?? true,
   alertLowStock: settings.alertLowStock ?? true,
   cartReminders: settings.cartReminders ?? true,
+  autoPublishReviews: settings.autoPublishReviews ?? true,
   cartReminderHours: String(settings.cartReminderHours ?? 6),
   supportPhone: settings.supportPhone,
   supportHours: settings.supportHours,
@@ -114,6 +115,7 @@ const toPayload = (values) => ({
   alertNewOrders: values.alertNewOrders,
   alertLowStock: values.alertLowStock,
   cartReminders: values.cartReminders,
+  autoPublishReviews: values.autoPublishReviews,
   cartReminderHours: Number(values.cartReminderHours),
   supportPhone: values.supportPhone.trim(),
   supportHours: values.supportHours.trim(),
@@ -271,6 +273,16 @@ function SettingsForm({ settings, onSaved }) {
                 onChange={(value) => set('alertLowStock', value)}
               />
             </div>
+          </Panel>
+
+          <Panel title="Reviews">
+            <ToggleField
+              id="autoPublishReviews"
+              label="Publish reviews without approval"
+              description="Reviews from customers who received the item go live at once. You can still hide one from Reviews. Off: each review waits for your approval."
+              checked={values.autoPublishReviews}
+              onChange={(value) => set('autoPublishReviews', value)}
+            />
           </Panel>
 
           <Panel title="Cart reminders">

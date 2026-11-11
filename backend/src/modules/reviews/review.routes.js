@@ -62,7 +62,8 @@ const router = express.Router();
 // POST /api/reviews — { orderId, variantId, rating, title?, content, images? } (customer)
 router.post("/", authenticate, validate(createRules), async (req, res) => {
   const data = await reviewService.createReview(req.user.userId, req.body);
-  sendSuccess(res, { status: 201, message: "Thanks! Your review will appear once it is approved.", data });
+  const message = data.status === "approved" ? "Thanks! Your review is now live on the product page." : "Thanks! Your review will appear once it is approved.";
+  sendSuccess(res, { status: 201, message, data });
 });
 
 // GET /api/reviews/mine — the customer's own reviews and their status
@@ -81,10 +82,11 @@ router.get("/mine", authenticate, async (req, res) => {
   sendSuccess(res, { message: "Your reviews", data });
 });
 
-// PUT /api/reviews/:id — the author edits; it goes back to moderation
+// PUT /api/reviews/:id — the author edits; live again at once, or back to moderation
 router.put("/:id", authenticate, validate(updateRules), async (req, res) => {
   const data = await reviewService.updateReview(req.user.userId, req.params.id, req.body);
-  sendSuccess(res, { message: "Review updated. It will appear again once it is approved.", data });
+  const message = data.status === "approved" ? "Review updated." : "Review updated. It will appear again once it is approved.";
+  sendSuccess(res, { message, data });
 });
 
 // GET /api/reviews?status=pending&rating=&search= — moderation queue (admin)

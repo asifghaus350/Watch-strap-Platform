@@ -372,8 +372,12 @@ const seedReviews = async (users) => {
     const writtenAt = new Date(Math.min(Date.now(), order.createdAt.getTime() + 5 * 24 * 60 * 60 * 1000));
     await Review.collection.updateOne({ _id: review._id }, { $set: { createdAt: writtenAt, updatedAt: writtenAt } });
 
+    // Reviews may go live on their own (autoPublishReviews); the demo keeps one waiting for the admin.
     const status = plan.status || "approved";
-    if (status !== "pending") {
+    if (status === "pending") {
+      await Review.collection.updateOne({ _id: review._id }, { $set: { status: "pending" } });
+      await reviewService.refreshProductRating(review.productId);
+    } else if (review.status !== status) {
       await reviewService.setReviewStatus(review._id, { status, note: plan.note }, admin._id);
     }
     created += 1;

@@ -15486,7 +15486,7 @@
                 "value": "application/json"
               }
             ],
-            "description": "Only the buyer of a delivered order can review, once per item. It waits for moderation.",
+            "description": "Only the buyer of a delivered order can review, once per item. Live at once with Store settings autoPublishReviews (the default); otherwise it waits for moderation.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"orderId\": \"{{mockOrderId}}\",\n  \"variantId\": \"{{variantId}}\",\n  \"rating\": 5,\n  \"title\": \"Perfect fit\",\n  \"content\": \"Soft leather, neat stitching and it fits my watch perfectly.\"\n}",
@@ -15540,7 +15540,7 @@
                     "value": "application/json"
                   }
                 ],
-                "description": "Only the buyer of a delivered order can review, once per item. It waits for moderation.",
+                "description": "Only the buyer of a delivered order can review, once per item. Live at once with Store settings autoPublishReviews (the default); otherwise it waits for moderation.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"orderId\": \"{{mockOrderId}}\",\n  \"variantId\": \"{{variantId}}\",\n  \"rating\": 5,\n  \"title\": \"Perfect fit\",\n  \"content\": \"Soft leather, neat stitching and it fits my watch perfectly.\"\n}",
@@ -17215,7 +17215,7 @@
     },
     {
       "name": "Reviews",
-      "description": "Verified reviews: written by the buyer after delivery, shown after an admin approves them.",
+      "description": "Verified reviews: written by the buyer after delivery, live at once (autoPublishReviews, the default) or after an admin approves them.",
       "item": [
         {
           "name": "Moderation queue",
@@ -17687,7 +17687,7 @@
                 "value": "application/json"
               }
             ],
-            "description": "An edited review goes back to moderation.",
+            "description": "An edited review stays live with autoPublishReviews (unless staff rejected or hid it); otherwise it goes back to moderation.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"rating\": 4,\n  \"content\": \"Still great after a month, the leather has softened nicely.\"\n}",
@@ -17741,7 +17741,7 @@
                     "value": "application/json"
                   }
                 ],
-                "description": "An edited review goes back to moderation.",
+                "description": "An edited review stays live with autoPublishReviews (unless staff rejected or hid it); otherwise it goes back to moderation.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rating\": 4,\n  \"content\": \"Still great after a month, the leather has softened nicely.\"\n}",

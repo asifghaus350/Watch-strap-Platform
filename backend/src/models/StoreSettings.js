@@ -46,6 +46,7 @@ const storeSettingsSchema = new mongoose.Schema(
     alertNewOrders: { type: Boolean },
     alertLowStock: { type: Boolean },
     cartReminders: { type: Boolean },
+    autoPublishReviews: { type: Boolean },
     cartReminderHours: { type: Number, min: 1, max: 72 },
     supportPhone: { type: String, trim: true, maxlength: 20 },
     supportHours: { type: String, trim: true, maxlength: 80 },

@@ -971,7 +971,7 @@ const collection = {
             content: "Soft leather, neat stitching and it fits my watch perfectly.",
           },
           tests: [save("reviewId", "pm.response.json().data._id")],
-          description: "Only the buyer of a delivered order can review, once per item. It waits for moderation.",
+          description: "Only the buyer of a delivered order can review, once per item. Live at once with Store settings autoPublishReviews (the default); otherwise it waits for moderation.",
         }),
         request("Customer asks for a return", "POST", "/api/orders/{{mockOrderId}}/returns", {
           auth: "customer",
@@ -1079,7 +1079,7 @@ const collection = {
         request("Edit my review", "PUT", "/api/reviews/{{reviewId}}", {
           auth: "customer",
           body: { rating: 4, content: "Still great after a month, the leather has softened nicely." },
-          description: "An edited review goes back to moderation.",
+          description: "An edited review stays live with autoPublishReviews (unless staff rejected or hid it); otherwise it goes back to moderation.",
         }),
         request("Hide review", "PATCH", "/api/reviews/{{reviewId}}/status", {
           body: { status: "hidden", note: "Shown again once re-approved" },
@@ -1092,7 +1092,7 @@ const collection = {
           description: "Up to 3 jpg, png or webp photos for a review; use the returned urls in images.",
         }),
       ],
-      "Verified reviews: written by the buyer after delivery, shown after an admin approves them."
+      "Verified reviews: written by the buyer after delivery, live at once (autoPublishReviews, the default) or after an admin approves them."
     ),
 
     folder("Inventory (admin)", [

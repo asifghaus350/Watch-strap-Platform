@@ -5,6 +5,7 @@ const Order = require("../../models/Order");
 const Product = require("../../models/Product");
 const AppError = require("../../errors/AppError");
 const { DELETED_NAME } = require("../auth/accountDeletion.service");
+const { getSettings } = require("../settings/settings.service");
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -37,8 +38,9 @@ const refreshProductRating = async (productId) => {
 };
 
 /**
- * A customer reviews one item of one of their own delivered orders. The
- * review waits for moderation before it is shown.
+ * A customer reviews one item of one of their own delivered orders. With
+ * Store settings' autoPublishReviews (default on) it goes live at once and
+ * staff can still hide it later; otherwise it waits for moderation.
  */
 const createReview = async (userId, { orderId, variantId, rating, title, content, images = [] }) => {
   const order = await Order.findById(orderId).select("userId orderStatus items").lean();
@@ -61,8 +63,9 @@ const createReview = async (userId, { orderId, variantId, rating, title, content
     throw new AppError("You have already reviewed this strap from this order", 409);
   }
 
+  const { autoPublishReviews } = await getSettings();
   try {
-    return await Review.create({
+    const review = await Review.create({
       productId: item.productId,
       variantId,
       userId,
@@ -72,7 +75,10 @@ const createReview = async (userId, { orderId, variantId, rating, title, content
       title,
       content,
       images,
+      status: autoPublishReviews ? "approved" : "pending",
     });
+    if (review.status === "approved") await refreshProductRating(item.productId);
+    return review;
   } catch (error) {
     // Two submissions at once: the unique index lets only one through.
     if (error.code === 11000) throw new AppError("You have already reviewed this strap from this order", 409);
@@ -81,18 +87,21 @@ const createReview = async (userId, { orderId, variantId, rating, title, content
 };
 
 /**
- * The author edits their review. It goes back to moderation, so an
- * approved review leaves the product page until it is approved again.
+ * The author edits their review. With autoPublishReviews it stays (or
+ * goes) live, except one staff rejected or hid, which goes back to moderation;
+ * without it every edit goes back to moderation and leaves the page.
  */
 const updateReview = async (userId, reviewId, changes) => {
   const review = await Review.findOne({ _id: reviewId, userId });
   if (!review) throw new AppError("Review not found", 404);
 
+  const { autoPublishReviews } = await getSettings();
   const wasApproved = review.status === "approved";
-  Object.assign(review, changes, { status: "pending", moderationNote: null, moderatedBy: null, moderatedAt: null });
+  const status = autoPublishReviews && ["pending", "approved"].includes(review.status) ? "approved" : "pending";
+  Object.assign(review, changes, { status, moderationNote: null, moderatedBy: null, moderatedAt: null });
   await review.save();
 
-  if (wasApproved) await refreshProductRating(review.productId);
+  if (wasApproved || status === "approved") await refreshProductRating(review.productId);
   return review;
 };
 
