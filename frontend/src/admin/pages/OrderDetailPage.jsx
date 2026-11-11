@@ -630,7 +630,7 @@ export default function OrderDetailPage() {
           </Panel>
 
           <Panel title="Timeline">
-            <OrderStatusTimeline status={order.orderStatus} history={order.statusHistory} showActor />
+            <OrderStatusTimeline status={order.orderStatus} history={order.statusHistory} returns={order.returns} showActor />
           </Panel>
         </div>
 

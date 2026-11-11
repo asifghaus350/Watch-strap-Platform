@@ -48,6 +48,7 @@ describe("expected delivery of an order", () => {
 
     const tracked = await api().post("/api/orders/track").send({ orderNumber: order.orderNumber, contact: buyer.user.email });
     expect(tracked.body.data.expectedDelivery).toEqual(detail.expectedDelivery);
+    expect(tracked.body.data.returns).toEqual([]);
 
     const { setStatus } = await admin();
     for (const status of ["confirmed", "processing", "shipped", "delivered"]) await setStatus(order._id, status);

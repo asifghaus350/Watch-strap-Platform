@@ -85,6 +85,11 @@ describe('admin returns (customer item 6)', () => {
     await user.clear(refund)
     await user.type(refund, '500')
     await user.click(screen.getByRole('button', { name: 'Parcel received: complete return' }))
+    // Nothing happens until the team confirms the parcel is back.
+    const dialog = await screen.findByRole('dialog', { name: 'Has the parcel arrived?' })
+    expect(dialog).toHaveTextContent('refunds ₹500')
+    expect(adminReturnsApi.complete).not.toHaveBeenCalled()
+    await user.click(within(dialog).getByRole('button', { name: 'Yes, complete the return' }))
     await waitFor(() => expect(adminReturnsApi.complete).toHaveBeenCalledWith('r1', { refundAmount: 50000 }))
     expect(await screen.findByText(/Refund ₹500/)).toBeInTheDocument()
   })

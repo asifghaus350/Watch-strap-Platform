@@ -586,6 +586,8 @@ const trackOrder = async ({ orderNumber, contact }) => {
       : null,
     statusHistory: detail.statusHistory.map(({ status, note, at }) => ({ status, note, at })),
     expectedDelivery: detail.expectedDelivery,
+    // The order's returns, as the customer sees them (no staff ids).
+    returns: detail.returns,
     isGuestOrder: Boolean(order.guestEmail),
     actions: { canPay: detail.actions.canPay },
   };
