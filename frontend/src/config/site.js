@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS = {
   alertNewOrders: true,
   cartReminders: true,
   autoPublishReviews: true,
+  confirmEmails: false,
   cartReminderHours: 6,
   alertLowStock: true,
   supportPhone: '',

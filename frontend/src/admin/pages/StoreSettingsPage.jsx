@@ -43,6 +43,7 @@ const toForm = (settings) => ({
   alertLowStock: settings.alertLowStock ?? true,
   cartReminders: settings.cartReminders ?? true,
   autoPublishReviews: settings.autoPublishReviews ?? true,
+  confirmEmails: settings.confirmEmails ?? false,
   cartReminderHours: String(settings.cartReminderHours ?? 6),
   supportPhone: settings.supportPhone,
   supportHours: settings.supportHours,
@@ -116,6 +117,7 @@ const toPayload = (values) => ({
   alertLowStock: values.alertLowStock,
   cartReminders: values.cartReminders,
   autoPublishReviews: values.autoPublishReviews,
+  confirmEmails: values.confirmEmails,
   cartReminderHours: Number(values.cartReminderHours),
   supportPhone: values.supportPhone.trim(),
   supportHours: values.supportHours.trim(),
@@ -273,6 +275,16 @@ function SettingsForm({ settings, onSaved }) {
                 onChange={(value) => set('alertLowStock', value)}
               />
             </div>
+          </Panel>
+
+          <Panel title="Customer accounts">
+            <ToggleField
+              id="confirmEmails"
+              label="Ask customers to confirm their email"
+              description="Off: a new account can shop straight away and no confirmation email is sent. On: we email a link and My account reminds them until they open it. Orders placed as a guest move into an account only once its email is confirmed (or it signs in with Google)."
+              checked={values.confirmEmails}
+              onChange={(value) => set('confirmEmails', value)}
+            />
           </Panel>
 
           <Panel title="Reviews">

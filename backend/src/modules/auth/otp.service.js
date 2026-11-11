@@ -89,6 +89,14 @@ const verifyCode = async ({ phone, code, name }) => {
   }
 
   let user = await User.findOne({ phone });
+  // A number typed into a profile was never confirmed: whoever proves it
+  // with a code does not get that account. The number leaves it, and the
+  // code signs in to (or makes) the number's own account.
+  if (user && !user.phoneVerifiedAt) {
+    if (!name) return { needsName: true };
+    await User.updateOne({ _id: user._id, phoneVerifiedAt: null }, { $unset: { phone: 1 } });
+    user = null;
+  }
   if (user && !user.isActive) throw new AppError("Your account is inactive", 401);
   if (!user && !name) return { needsName: true };
 

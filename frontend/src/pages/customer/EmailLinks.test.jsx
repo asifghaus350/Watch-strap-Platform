@@ -4,7 +4,8 @@ import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../../api/client'
-import { authApi } from '../../api/endpoints'
+import { authApi, settingsApi } from '../../api/endpoints'
+import { DEFAULT_SETTINGS } from '../../config/site'
 import { envelope, renderWithProviders } from '../../test/render'
 import { LoginPage } from './AuthPages'
 import VerifyEmailBanner from '../../components/account/VerifyEmailBanner'
@@ -21,6 +22,7 @@ vi.mock('../../api/endpoints', () => ({
     resendVerification: vi.fn(),
   },
   cartApi: { get: vi.fn(), preview: vi.fn(), merge: vi.fn() },
+  settingsApi: { get: vi.fn() },
 }))
 
 const TOKEN = 'a'.repeat(64)
@@ -28,6 +30,7 @@ const TOKEN = 'a'.repeat(64)
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
+  settingsApi.get.mockReturnValue(envelope({ ...DEFAULT_SETTINGS, confirmEmails: true }))
 })
 
 describe('forgot password', () => {
@@ -128,6 +131,16 @@ describe('email verification', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Please wait 42 seconds')
     await user.click(screen.getByRole('button', { name: 'Send the link again' }))
     expect(await screen.findByText('We have sent you a new link')).toBeInTheDocument()
+  })
+
+  it('stays hidden while the store does not ask for confirmation', async () => {
+    localStorage.setItem('ws_token', 'jwt')
+    settingsApi.get.mockReturnValue(envelope({ ...DEFAULT_SETTINGS, confirmEmails: false }))
+    authApi.profile.mockReturnValue(envelope({ user: { _id: 'u1', name: 'Asha Rao', email: 'asha@example.com', emailVerifiedAt: null } }))
+    renderWithProviders(<VerifyEmailBanner />)
+    await waitFor(() => expect(settingsApi.get).toHaveBeenCalled())
+    await waitFor(() => expect(authApi.profile).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: 'Send the link again' })).not.toBeInTheDocument()
   })
 
   it('stays hidden once the email is confirmed', async () => {

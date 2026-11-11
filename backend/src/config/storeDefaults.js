@@ -19,6 +19,8 @@ const storeDefaults = Object.freeze({
   cartReminders: true,
   // Reviews from verified buyers go live at once; staff can still hide one later.
   autoPublishReviews: true,
+  // Off: a new account shops at once and no "confirm your email" link is sent. On: the link is emailed and My account asks for it.
+  confirmEmails: false,
   cartReminderHours: 6,
   supportPhone: "",
   supportHours: "We reply within 1 business day",

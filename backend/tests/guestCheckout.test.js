@@ -247,6 +247,7 @@ describe("guest orders move into the account (D44)", () => {
   });
 
   it("leaves them alone for an account whose email is not verified, then moves them when it is", async () => {
+    await require("../src/models/StoreSettings").create({ key: "store", confirmEmails: true });
     const { order } = await placeAsGuest();
     mailer.outbox.length = 0;
     const register = await api().post("/api/auth/register").send({ name: "Meera Iyer", email: "meera@example.com", password: "Password123" });

@@ -23,6 +23,7 @@ const SCALAR_FIELDS = [
   "alertLowStock",
   "cartReminders",
   "autoPublishReviews",
+  "confirmEmails",
   "cartReminderHours",
   "rebornFooterImage",
   "supportEmail",

@@ -284,7 +284,7 @@ Confirms the email (`user.emailVerifiedAt`); returns `data: { user }`. The store
 
 Sends a new verification link (valid **24 hours**). `200` with `data.alreadyVerified: true` when there is nothing to do; `400 Add an email to your account first` for a mobile-only account; `429 Please wait N seconds before asking for another link` (or the hourly limit).
 
-A link is also sent on sign-up and whenever the email changes in `PUT /auth/profile` (which clears `emailVerifiedAt`). Nothing is blocked for an unverified email; My account shows a reminder.
+While Store settings' `confirmEmails` is on, a link is also sent on sign-up and whenever the email changes in `PUT /auth/profile` (which clears `emailVerifiedAt`), and My account shows a reminder. It is off by default: nothing is sent and nothing reminds. Nothing is ever blocked for an unverified email.
 
 ### POST /auth/otp/request
 
@@ -405,12 +405,13 @@ Returns `data: { user }` for the caller.
 
 **Access:** Signed in.
 
-Updates the caller's own name, email and/or avatar. The role cannot be changed here. `GET /auth/profile` and this route return `user.hasPassword`, so the profile page knows whether to ask for the current password.
+Updates the caller's own name, email, mobile number and/or avatar. The role cannot be changed here. `GET /auth/profile` and this route return `user.hasPassword`, so the profile page knows whether to ask for the current password.
 
 | Name | In | Type | Required | Notes |
 |---|---|---|---|---|
 | name | body | string | no | 2 to 100 characters |
 | email | body | string | no | Lowercased. An account with a password must also send `currentPassword`; a mobile-only account can add an email without one |
+| phone | body | string | no | A 10-digit Indian mobile (`+91`, spaces and dashes are removed); `""` removes it. Only for an account with an email (a mobile-only account signs in with its number). It is saved with `phoneVerifiedAt: null`: a contact number for orders, never used by `POST /auth/otp/verify`, which takes it off this account and signs the code's owner in to their own account |
 | currentPassword | body | string | with a new email | Only when the account has a password |
 | avatar | body | string or null | no | Image URL (up to 500 characters), for example from `POST /uploads/avatar`. `null` clears it |
 
@@ -422,6 +423,9 @@ Updates the caller's own name, email and/or avatar. The role cannot be changed h
 | `Enter your current password to change your email` | 400 |
 | `Current password is incorrect` | 401 |
 | `An account with this email already exists` | 409 |
+| `Enter a valid 10-digit mobile number` | 400 |
+| `You sign in with this number, so it cannot be changed here` (mobile-only account) | 400 |
+| `This mobile number is already on another account` | 409 |
 
 ### PUT /auth/change-password
 
@@ -2704,6 +2708,7 @@ The store's own settings live in one document. Anything an admin has not saved y
 |---|---|
 | `storeName`, `tagline` | Shown in the header, footer and page titles |
 | `supportEmail`, `supportPhone`, `supportHours` | Footer contact details |
+| `confirmEmails` | Off (default): a new account shops at once and no confirmation link is sent. On: the link goes out on sign-up and email changes, and My account reminds until it is opened |
 | `autoPublishReviews` | On (default): a verified buyer's review goes live at once (staff can still hide it). Off: each review waits for approval |
 | `cartReminders`, `cartReminderHours` | Cart reminder emails (E50): on (default) or off, and the hours after the last change to a cart (1 to 72, default 6) |
 | `alertEmail`, `alertNewOrders`, `alertLowStock` | Team alerts: an email for every new order (COD when placed, online once paid; once per order, `Order.staffAlertedAt`) and one when a variant falls to its low-stock level (and again if it sells out; vintage pieces are left out). They go to `alertEmail`, else `supportEmail`; each switch defaults to on. `alertEmail` is sent to the owner only (an admin's token), never to shoppers |

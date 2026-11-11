@@ -94,3 +94,30 @@ describe('cart reminder emails in the profile (E50)', () => {
     expect(await screen.findByText('Cart reminder emails are off')).toBeInTheDocument()
   })
 })
+
+describe('mobile number in the profile', () => {
+  it('lets an email account add its number, cleaned up, and checks it first', async () => {
+    const user = userEvent.setup()
+    signIn()
+    authApi.updateProfile.mockResolvedValue({ success: true, data: { user: { _id: 'u1', name: 'Asha Rao', email: 'asha@example.com', role: 'customer', phone: '9845012345', phoneVerifiedAt: null } } })
+    renderWithProviders(<SignedInProfile />, { url: '/account/profile' })
+
+    const field = await screen.findByLabelText('Mobile number')
+    await user.type(field, '12345')
+    await user.click(screen.getByRole('button', { name: 'Save details' }))
+    expect(await screen.findByText('Enter a valid 10-digit mobile number')).toBeInTheDocument()
+    expect(authApi.updateProfile).not.toHaveBeenCalled()
+
+    await user.clear(field)
+    await user.type(field, '+91 98450-12345')
+    await user.click(screen.getByRole('button', { name: 'Save details' }))
+    await waitFor(() => expect(authApi.updateProfile).toHaveBeenCalledWith({ phone: '9845012345' }))
+  })
+
+  it('shows the sign-in number of a phone-only account without a field to change it', async () => {
+    signIn({ email: undefined, phone: '9845012345', phoneVerifiedAt: '2026-11-01' })
+    renderWithProviders(<SignedInProfile />, { url: '/account/profile' })
+    expect(await screen.findByText('+91 98450 12345')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Mobile number' })).not.toBeInTheDocument()
+  })
+})

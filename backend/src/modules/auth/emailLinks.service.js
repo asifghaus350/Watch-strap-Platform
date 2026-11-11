@@ -133,8 +133,11 @@ const sendVerification = async (user, { throttle = true } = {}) => {
 };
 
 /** Sends a verification link without failing the request that caused it (sign-up, email change). */
-const sendVerificationQuietly = (user) =>
-  sendVerification(user).catch((error) => console.error("Could not send the verification email:", error.message));
+/** At sign-up or an email change, only while Store settings' confirmEmails is on. */
+const sendVerificationQuietly = async (user) => {
+  if (!(await getSettings()).confirmEmails) return;
+  await sendVerification(user).catch((error) => console.error("Could not send the verification email:", error.message));
+};
 
 /** "Send the link again" from the account. */
 const resendVerification = async (userId) => {

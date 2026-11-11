@@ -114,7 +114,7 @@ describe("POST /api/auth/otp/verify", () => {
   });
 
   it("signs in an existing account by its number and ignores a name sent", async () => {
-    const { user } = await createUser({ name: "Asha Rao", phone: PHONE });
+    const { user } = await createUser({ name: "Asha Rao", phone: PHONE, phoneVerifiedAt: new Date() });
     const { devCode } = (await askCode()).body.data;
 
     const res = await verify({ code: devCode, name: "Someone Else" });
@@ -128,7 +128,7 @@ describe("POST /api/auth/otp/verify", () => {
   });
 
   it("uses a code only once", async () => {
-    await createUser({ phone: PHONE });
+    await createUser({ phone: PHONE, phoneVerifiedAt: new Date() });
     const { devCode } = (await askCode()).body.data;
 
     expect((await verify({ code: devCode })).status).toBe(200);
@@ -170,8 +170,43 @@ describe("POST /api/auth/otp/verify", () => {
     expect((await verify({ code: latest, name: "Meera Iyer" })).status).toBe(201);
   });
 
+  it("never signs in to an account whose number was only typed into its profile", async () => {
+    const { user, token } = await createUser({ name: "Asha Rao", email: "asha@example.com" });
+    const added = await api().put("/api/auth/profile").set(bearer(token)).send({ phone: "+91 98450-12345" });
+    expect(added.status).toBe(200);
+    expect(added.body.data.user).toMatchObject({ phone: PHONE, phoneVerifiedAt: null });
+
+    const { devCode } = (await askCode()).body.data;
+    expect((await verify({ code: devCode })).body.data).toEqual({ needsName: true });
+    const res = await verify({ code: devCode, name: "Meera Iyer" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.user._id).not.toBe(String(user._id));
+    expect(res.body.data.user.phoneVerifiedAt).toEqual(expect.any(String));
+    expect((await User.findById(user._id).lean()).phone).toBeUndefined();
+  });
+
+  it("lets an email account add, change or remove a mobile number, but not take one in use", async () => {
+    await createUser({ phone: "9000000009", phoneVerifiedAt: new Date() });
+    const { token } = await createUser({ email: "asha@example.com" });
+    const put = (phone) => api().put("/api/auth/profile").set(bearer(token)).send({ phone });
+
+    expect((await put("12345")).status).toBe(400);
+    const taken = await put("9000000009");
+    expect(taken.status).toBe(409);
+    expect(taken.body.message).toBe("This mobile number is already on another account");
+    expect((await put("9845012345")).body.data.user.phone).toBe("9845012345");
+    expect((await put("")).body.data.user.phone).toBeUndefined();
+
+    const phoneOnly = await User.create({ name: "Phone Only", phone: "9000000008", phoneVerifiedAt: new Date() });
+    const { generateToken } = require("../src/utils/jwt");
+    const own = await api().put("/api/auth/profile").set(bearer(generateToken(phoneOnly))).send({ phone: "9000000007" });
+    expect(own.status).toBe(400);
+    expect(own.body.message).toBe("You sign in with this number, so it cannot be changed here");
+  });
+
   it("refuses an inactive account", async () => {
-    await createUser({ phone: PHONE, isActive: false });
+    await createUser({ phone: PHONE, phoneVerifiedAt: new Date(), isActive: false });
     const { devCode } = (await askCode()).body.data;
 
     const res = await verify({ code: devCode });

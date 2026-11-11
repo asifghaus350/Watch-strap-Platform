@@ -87,8 +87,8 @@ const getProfile = async (userId) => {
  * Update basic profile fields. The role is not editable here; a new email
  * needs the current password and is verified again by an emailed link.
  */
-const updateProfile = async (userId, { name, avatar, email, currentPassword, whatsappUpdates, cartReminders }) => {
-  if (name === undefined && avatar === undefined && email === undefined && whatsappUpdates === undefined && cartReminders === undefined) {
+const updateProfile = async (userId, { name, avatar, email, phone, currentPassword, whatsappUpdates, cartReminders }) => {
+  if ([name, avatar, email, phone, whatsappUpdates, cartReminders].every((value) => value === undefined)) {
     throw new AppError("At least one profile field must be provided", 400);
   }
 
@@ -121,6 +121,17 @@ const updateProfile = async (userId, { name, avatar, email, currentPassword, wha
     }
     user.email = email;
     user.emailVerifiedAt = null;
+  }
+  if (phone !== undefined && (phone || null) !== (user.phone || null)) {
+    // An account made by mobile number signs in with it, so it keeps it here.
+    if (!user.email) throw new AppError("You sign in with this number, so it cannot be changed here", 400);
+    if (phone && (await User.exists({ phone, _id: { $ne: user._id } }))) {
+      throw new AppError("This mobile number is already on another account", 409);
+    }
+    // Added by hand, not confirmed with a code: a contact number only.
+    // Sign-in with a code does not use it (otp.service).
+    user.phone = phone || undefined;
+    user.phoneVerifiedAt = null;
   }
   const emailChanged = user.isModified("email");
 

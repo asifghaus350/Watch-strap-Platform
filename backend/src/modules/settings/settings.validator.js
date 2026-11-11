@@ -121,6 +121,7 @@ const updateSettingsRules = [
     .withMessage("Enter a valid email for alerts, or leave it empty")
     .customSanitizer((value) => value.toLowerCase()),
   body(["alertNewOrders", "alertLowStock"]).optional().isBoolean().withMessage("Alerts are on or off").toBoolean(),
+  body("confirmEmails").optional().isBoolean().withMessage("Confirming emails is on or off").toBoolean(),
   body("autoPublishReviews").optional().isBoolean().withMessage("Publishing reviews is on or off").toBoolean(),
   body("cartReminders").optional().isBoolean().withMessage("Cart reminders are on or off").toBoolean(),
   wholeNumber("cartReminderHours", "Hours before the cart reminder", 1, 72),
