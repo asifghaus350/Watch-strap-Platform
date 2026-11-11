@@ -71,36 +71,40 @@ function TrackedOrder({ order }) {
         ) : null}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="rounded-card border border-line bg-surface p-5 sm:p-6">
-          <h3 className="font-sans text-base font-semibold">Items</h3>
-          <ul className="mt-4 divide-y divide-line">
-            {order.items.map((item) => (
-              <li key={`${item.variantId}-${item.isGift ? 'gift' : 'sale'}`} className="flex gap-4 py-4 first:pt-0 last:pb-0">
-                <div className="size-14 shrink-0 overflow-hidden rounded-lg bg-sand">
-                  {item.image ? <img src={thumbnail(item.image)} alt="" className="size-full object-cover" /> : null}
-                </div>
-                <div className="min-w-0 flex-1 text-sm">
-                  <p className="font-medium">{item.productName}</p>
-                  <p className="text-muted">{[item.variantName, `Qty ${item.quantity}`].filter(Boolean).join(' · ')}</p>
-                </div>
-                <p className="shrink-0 text-sm font-medium">{item.isGift ? 'Free' : formatPrice(item.lineTotal)}</p>
-              </li>
-            ))}
-          </ul>
-          <dl className="mt-5 space-y-2 border-t border-line pt-5 text-sm">
-            <div className="flex justify-between font-semibold">
-              <dt>Total</dt>
-              <dd>{formatPrice(order.total)}</dd>
-            </div>
-            <div className="flex justify-between text-ink-soft">
-              <dt>{PAYMENT_METHOD[order.paymentMethod]}</dt>
-              <dd>{paymentLabel(order)}</dd>
-            </div>
-          </dl>
+      {/* Desktop: items and parcel on the left, the status alone on the right (as on the account order page). */}
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+          <div className="order-1 rounded-card border border-line bg-surface p-5 sm:p-6 lg:order-none">
+            <h3 className="font-sans text-base font-semibold">Items</h3>
+            <ul className="mt-4 divide-y divide-line">
+              {order.items.map((item) => (
+                <li key={`${item.variantId}-${item.isGift ? 'gift' : 'sale'}`} className="flex gap-4 py-4 first:pt-0 last:pb-0">
+                  <div className="size-14 shrink-0 overflow-hidden rounded-lg bg-sand">
+                    {item.image ? <img src={thumbnail(item.image)} alt="" className="size-full object-cover" /> : null}
+                  </div>
+                  <div className="min-w-0 flex-1 text-sm">
+                    <p className="font-medium">{item.productName}</p>
+                    <p className="text-muted">{[item.variantName, `Qty ${item.quantity}`].filter(Boolean).join(' · ')}</p>
+                  </div>
+                  <p className="shrink-0 text-sm font-medium">{item.isGift ? 'Free' : formatPrice(item.lineTotal)}</p>
+                </li>
+              ))}
+            </ul>
+            <dl className="mt-5 space-y-2 border-t border-line pt-5 text-sm">
+              <div className="flex justify-between font-semibold">
+                <dt>Total</dt>
+                <dd>{formatPrice(order.total)}</dd>
+              </div>
+              <div className="flex justify-between text-ink-soft">
+                <dt>{PAYMENT_METHOD[order.paymentMethod]}</dt>
+                <dd>{paymentLabel(order)}</dd>
+              </div>
+            </dl>
+          </div>
+          <ParcelInfo shipment={order.shipment} className="order-3 lg:order-none" />
         </div>
 
-        <div className="rounded-card border border-line bg-surface p-5 sm:p-6">
+        <div className="order-2 rounded-card border border-line bg-surface p-5 sm:p-6 lg:order-none">
           <h3 className="font-sans text-base font-semibold">Order status</h3>
           <div className="mt-5">
             <ExpectedDelivery estimate={order.expectedDelivery} />
@@ -108,8 +112,6 @@ function TrackedOrder({ order }) {
           </div>
         </div>
       </div>
-
-      <ParcelInfo shipment={order.shipment} />
 
       {!ownLink && order.isGuestOrder && order.actions.canPay ? (
         <p className="rounded-lg bg-cognac/10 px-4 py-3 text-sm text-cognac-dark">

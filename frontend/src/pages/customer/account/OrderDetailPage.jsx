@@ -357,47 +357,94 @@ export default function OrderDetailPage({ guest = false }) {
         </p>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
-        <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
-          <h3 className="font-sans text-base font-semibold">Items</h3>
-          <ul className="mt-4 divide-y divide-line">
-            {order.items.map((item) => (
-              <li key={`${item.variantId}-${item.isGift ? 'gift' : 'sale'}`} className="flex gap-4 py-4 first:pt-0 last:pb-0">
-                <div className="size-16 shrink-0 overflow-hidden rounded-lg bg-sand">
-                  {item.image ? <img src={thumbnail(item.image)} alt="" className="size-full object-cover" /> : null}
-                </div>
-                <div className="min-w-0 flex-1 text-sm">
-                  {item.isGift ? (
-                    <span className="mr-2 inline-block rounded-full bg-brand px-2 py-0.5 align-middle text-[11px] font-semibold uppercase tracking-wide text-white">
-                      Free gift
-                    </span>
-                  ) : null}
-                  {item.productSlug ? (
-                    <Link to={`${item.kind === 'watch' ? '/reborn/watch' : '/products'}/${item.productSlug}`} className="font-medium hover:underline">
-                      {item.productName}
-                    </Link>
-                  ) : (
-                    <p className="font-medium">{item.productName}</p>
-                  )}
-                  <p className="text-muted">
-                    {[item.variantName, `Qty ${item.quantity}`, item.returnedQuantity ? `${item.returnedQuantity} returned` : null].filter(Boolean).join(' · ')}
-                  </p>
-                  <p className="text-xs text-muted">SKU {item.sku}</p>
-                  {item.serialNumbers?.length ? <p className="text-xs text-muted">Serial {item.serialNumbers.join(', ')}</p> : null}
-                  {order.orderStatus === 'delivered' && !guest ? (
-                    <ItemReview item={item} review={myReviews.find(order._id, item.variantId)} onOpen={setReviewing} />
-                  ) : null}
-                </div>
-                <p className="shrink-0 text-sm font-medium">{item.isGift ? 'Free' : formatPrice(item.lineTotal)}</p>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-5 border-t border-line pt-5">
-            <Totals order={order} />
-          </div>
-        </section>
+      {/*
+        Desktop: every card in the left column and the status alone on the
+        right, so a long timeline never leaves a gap under the items. Phones:
+        one column (the left column is `contents` there) with the status
+        right after the items (`order`).
+      */}
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+          <section className="order-1 rounded-card border border-line bg-surface p-5 sm:p-6 lg:order-none">
+            <h3 className="font-sans text-base font-semibold">Items</h3>
+            <ul className="mt-4 divide-y divide-line">
+              {order.items.map((item) => (
+                <li key={`${item.variantId}-${item.isGift ? 'gift' : 'sale'}`} className="flex gap-4 py-4 first:pt-0 last:pb-0">
+                  <div className="size-16 shrink-0 overflow-hidden rounded-lg bg-sand">
+                    {item.image ? <img src={thumbnail(item.image)} alt="" className="size-full object-cover" /> : null}
+                  </div>
+                  <div className="min-w-0 flex-1 text-sm">
+                    {item.isGift ? (
+                      <span className="mr-2 inline-block rounded-full bg-brand px-2 py-0.5 align-middle text-[11px] font-semibold uppercase tracking-wide text-white">
+                        Free gift
+                      </span>
+                    ) : null}
+                    {item.productSlug ? (
+                      <Link to={`${item.kind === 'watch' ? '/reborn/watch' : '/products'}/${item.productSlug}`} className="font-medium hover:underline">
+                        {item.productName}
+                      </Link>
+                    ) : (
+                      <p className="font-medium">{item.productName}</p>
+                    )}
+                    <p className="text-muted">
+                      {[item.variantName, `Qty ${item.quantity}`, item.returnedQuantity ? `${item.returnedQuantity} returned` : null].filter(Boolean).join(' · ')}
+                    </p>
+                    <p className="text-xs text-muted">SKU {item.sku}</p>
+                    {item.serialNumbers?.length ? <p className="text-xs text-muted">Serial {item.serialNumbers.join(', ')}</p> : null}
+                    {order.orderStatus === 'delivered' && !guest ? (
+                      <ItemReview item={item} review={myReviews.find(order._id, item.variantId)} onOpen={setReviewing} />
+                    ) : null}
+                  </div>
+                  <p className="shrink-0 text-sm font-medium">{item.isGift ? 'Free' : formatPrice(item.lineTotal)}</p>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-5 border-t border-line pt-5">
+              <Totals order={order} />
+            </div>
+          </section>
 
-        <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
+          <ParcelInfo shipment={order.shipment} className="order-3 lg:order-none" />
+
+          <div className="order-3 grid gap-6 sm:grid-cols-2 lg:order-none">
+            <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
+              <h3 className="font-sans text-base font-semibold">Delivery address</h3>
+              <address className="mt-3 text-sm not-italic leading-relaxed text-ink-soft">
+                <span className="block font-medium text-ink">{address.fullName}</span>
+                {[address.addressLine1, address.addressLine2].filter(Boolean).join(', ')}
+                <br />
+                {address.city}, {address.state} {address.postalCode}
+                <br />
+                Mobile: {formatPhone(address.phone)}
+              </address>
+              {order.notes ? <p className="mt-3 text-sm text-ink-soft">Note: {order.notes}</p> : null}
+            </section>
+
+            <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
+              <h3 className="font-sans text-base font-semibold">Payment</h3>
+              <p className="mt-3 text-sm">{PAYMENT_METHOD[order.paymentMethod]}</p>
+              <p className="mt-1 text-sm text-ink-soft">{paymentLabel(order)}</p>
+              {order.payment?.transactionId ? (
+                <p className="mt-1 break-all text-xs text-muted">Reference {order.payment.transactionId}</p>
+              ) : null}
+              <InvoiceLink order={order} guest={guest} />
+            </section>
+          </div>
+
+          <div className="order-3 empty:hidden lg:order-none">
+            <ReturnsPanel order={order} guest={guest} />
+          </div>
+
+          <div className="order-3 empty:hidden lg:order-none">
+            <WhatsAppUpdates order={order} />
+          </div>
+
+          <div className="order-3 empty:hidden lg:order-none">
+            {order.actions.canCancel ? <CancelPanel order={order} /> : null}
+          </div>
+        </div>
+
+        <section className="order-2 rounded-card border border-line bg-surface p-5 sm:p-6 lg:order-none">
           <h3 className="font-sans text-base font-semibold">Order status</h3>
           <div className="mt-5">
             <ExpectedDelivery estimate={order.expectedDelivery} />
@@ -405,39 +452,6 @@ export default function OrderDetailPage({ guest = false }) {
           </div>
         </section>
       </div>
-
-      <ParcelInfo shipment={order.shipment} />
-
-      <div className="grid gap-6 sm:grid-cols-2">
-        <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
-          <h3 className="font-sans text-base font-semibold">Delivery address</h3>
-          <address className="mt-3 text-sm not-italic leading-relaxed text-ink-soft">
-            <span className="block font-medium text-ink">{address.fullName}</span>
-            {[address.addressLine1, address.addressLine2].filter(Boolean).join(', ')}
-            <br />
-            {address.city}, {address.state} {address.postalCode}
-            <br />
-            Mobile: {formatPhone(address.phone)}
-          </address>
-          {order.notes ? <p className="mt-3 text-sm text-ink-soft">Note: {order.notes}</p> : null}
-        </section>
-
-        <section className="rounded-card border border-line bg-surface p-5 sm:p-6">
-          <h3 className="font-sans text-base font-semibold">Payment</h3>
-          <p className="mt-3 text-sm">{PAYMENT_METHOD[order.paymentMethod]}</p>
-          <p className="mt-1 text-sm text-ink-soft">{paymentLabel(order)}</p>
-          {order.payment?.transactionId ? (
-            <p className="mt-1 break-all text-xs text-muted">Reference {order.payment.transactionId}</p>
-          ) : null}
-          <InvoiceLink order={order} guest={guest} />
-        </section>
-      </div>
-
-      <ReturnsPanel order={order} guest={guest} />
-
-      <WhatsAppUpdates order={order} />
-
-      {order.actions.canCancel ? <CancelPanel order={order} /> : null}
 
       <Modal
         open={Boolean(reviewing)}
