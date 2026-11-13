@@ -92,7 +92,9 @@ describe('Watch page (M11 Part 3)', () => {
     expect(screen.getByText('₹5,495')).toBeInTheDocument()
     expect(screen.getByText('8% off')).toBeInTheDocument()
     expect(screen.getByText(/Inclusive of all taxes/)).toBeInTheDocument()
-    expect(screen.getByText('Authorised dealer · Official brand warranty, 24 months')).toBeInTheDocument()
+    const promises = screen.getByRole('list', { name: 'Our promises' })
+    expect(promises).toHaveTextContent('24-MonthBrand warranty')
+    expect(promises).toHaveTextContent('AuthorisedDealer')
     expect(screen.getByText('In stock, ready to ship')).toBeInTheDocument()
 
     // The black dial is out of stock: picking it says so and offers an alert.

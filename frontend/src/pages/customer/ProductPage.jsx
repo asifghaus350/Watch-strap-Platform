@@ -23,6 +23,7 @@ import { formatPrice } from '../../utils/format'
 import { colorOf, colorOptions, galleryPhotos, initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from '../../utils/variants'
 import NotFoundPage from './NotFoundPage'
 import OffersAvailable from '../../components/product/OffersAvailable'
+import TrustBadges from '../../components/product/TrustBadges'
 import { productPhoto, thumbnail } from '../../utils/images'
 
 const variantPhotos = (product) => product.variants.flatMap((variant) => variant.images || [])
@@ -405,6 +406,7 @@ function ProductDetail({ product }) {
             <div className="mt-6 space-y-4">
               <StockStatus variant={variant} />
               <PurchaseBox key={variant._id} variant={variant} product={product} />
+              <TrustBadges kind="strap" price={variant.price} className="" />
               <MyWatchFit variantId={variant._id} />
               <FitsList variantId={variant._id} />
             </div>

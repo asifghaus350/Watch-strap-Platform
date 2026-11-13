@@ -5,10 +5,13 @@ import Icon from '../common/Icon'
 /**
  * A row of cards that scrolls sideways (M11 Part 3), with arrows on wider
  * screens. The row scrolls inside itself, so the page never gets wider.
+ * From `sm` the cards fill the row exactly (3, then 4 from `lg`) with no
+ * card cut at the edge, and the arrows move one full row; phones show two
+ * cards and the edge of the next, the hint to swipe.
  */
 export default function Carousel({ title, eyebrow, label = title, action, children }) {
   const row = useRef(null)
-  const scroll = (direction) => row.current?.scrollBy({ left: direction * row.current.clientWidth * 0.8, behavior: 'smooth' })
+  const scroll = (direction) => row.current?.scrollBy({ left: direction * row.current.clientWidth, behavior: 'smooth' })
 
   return (
     <section aria-label={label} className="min-w-0">
@@ -27,9 +30,9 @@ export default function Carousel({ title, eyebrow, label = title, action, childr
           </button>
         </div>
       </div>
-      <ul ref={row} className="-mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto px-1 pb-3 sm:gap-6">
+      <ul ref={row} className="-mx-1 flex snap-x snap-mandatory scroll-px-1 gap-4 overflow-x-auto px-1 pb-3 sm:gap-6 sm:[scrollbar-width:none]">
         {children.map((child) => (
-          <li key={child.key} className="w-[46%] shrink-0 snap-start sm:w-[31%] lg:w-[23%]">
+          <li key={child.key} className="w-[44%] shrink-0 snap-start sm:w-[calc((100%-3rem)/3)] lg:w-[calc((100%-4.5rem)/4)]">
             {child}
           </li>
         ))}
