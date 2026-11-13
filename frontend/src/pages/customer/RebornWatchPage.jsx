@@ -7,6 +7,7 @@ import { Badge, Button, ErrorState, Skeleton } from '../../components/common/ui'
 import BackInStock from '../../components/product/BackInStock'
 import OffersAvailable from '../../components/product/OffersAvailable'
 import ProductCard from '../../components/product/ProductCard'
+import TrustBadges from '../../components/product/TrustBadges'
 import ProductReviews from '../../components/product/ProductReviews'
 import RatingStars from '../../components/product/RatingStars'
 import Carousel from '../../components/reborn/Carousel'
@@ -527,32 +528,13 @@ function WatchDetail({ watch }) {
           </div>
 
           {watch.sold ? null : (
-          <ul className="mt-6 grid gap-2 text-sm sm:grid-cols-2">
-            {vintage ? (
-              <>
-                <li className="flex items-start gap-2">
-                  <Icon name="shield" className="mt-0.5 size-4 shrink-0 text-forest" />
-                  Checked by our watchmaker{watch.watch.warrantyMonths ? `, ${watch.watch.warrantyMonths}-month warranty on the movement` : ''}
-                </li>
-                <li className="flex items-start gap-2">
-                  <Icon name="eye" className="mt-0.5 size-4 shrink-0 text-forest" />
-                  Graded honestly, every flaw shown
-                </li>
-              </>
-            ) : (
-              <>
-                <li className="flex items-start gap-2">
-                  <Icon name="shield" className="mt-0.5 size-4 shrink-0 text-forest" />
-                  {watch.maker.isAuthorised ? 'Authorised dealer' : 'Genuine product'}
-                  {watch.watch.warrantyMonths ? ` · Official brand warranty, ${watch.watch.warrantyMonths} months` : ''}
-                </li>
-                <li className="flex items-start gap-2">
-                  <Icon name="box" className="mt-0.5 size-4 shrink-0 text-forest" />
-                  Brand box and warranty card
-                </li>
-              </>
-            )}
-          </ul>
+            <TrustBadges
+              kind="watch"
+              price={variant.price}
+              vintage={vintage}
+              warrantyMonths={watch.watch.warrantyMonths}
+              authorised={Boolean(watch.maker?.isAuthorised)}
+            />
           )}
 
           {watch.sold ? null : <OffersAvailable product={{ _id: watch._id, kind: 'watch' }} className="mt-6" />}
