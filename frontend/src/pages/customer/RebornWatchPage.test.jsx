@@ -103,10 +103,19 @@ describe('Watch page (M11 Part 3)', () => {
     expect(screen.queryByRole('button', { name: 'Buy now' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Email me when it is back' })).toBeInTheDocument()
 
-    const specs = screen.getByRole('heading', { name: 'Specifications' }).parentElement
+    // The details fold: the description open, the rest a click away.
+    expect(screen.getByRole('button', { name: 'Product description' })).toHaveAttribute('aria-expanded', 'true')
+    const specsButton = screen.getByRole('button', { name: 'Specifications' })
+    expect(specsButton).toHaveAttribute('aria-expanded', 'false')
+    await user.click(specsButton)
+    const specs = screen.getByRole('region', { name: 'Specifications' })
+    expect(specs).toBeVisible()
     expect(specs).toHaveTextContent('Lug width22mm')
     expect(specs).toHaveTextContent('Dial colourBlack')
-    expect(specs).toHaveTextContent('Country of originIndia')
+    await user.click(screen.getByRole('button', { name: 'More information' }))
+    const more = screen.getByRole('region', { name: 'More information' })
+    expect(more).toHaveTextContent('Country of originIndia')
+    expect(more).toHaveTextContent('Net quantity1 watch')
   })
 
   it('selects the dial colour of a photo picked in the gallery, and opens on that photo', async () => {
