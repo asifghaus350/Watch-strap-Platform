@@ -202,10 +202,58 @@ const specRows = (watch, variant) => {
     ['Lug width', spec.lugWidthId?.label],
     ['Water resistance', spec.waterResistanceM ? `${spec.waterResistanceM} m` : null],
     ['Warranty', spec.warrantyMonths ? `${spec.warrantyMonths} months` : null],
-    ['Country of origin', spec.countryOfOrigin],
-    ['Manufacturer', spec.manufacturer],
+  ].filter(([, value]) => value)
+}
+
+/** "More information": who made or imported it, where, and what is in the box (Legal Metrology). */
+const moreInfoRows = (watch, variant) =>
+  [
+    ['Manufacturer / importer', watch.watch.manufacturer],
+    ['Country of origin', watch.watch.countryOfOrigin],
+    ['Net quantity', '1 watch'],
     ['SKU', variant?.sku],
   ].filter(([, value]) => value)
+
+/** Specifications in two columns: the name small and dark, the value under it. */
+function SpecGrid({ rows }) {
+  return (
+    <dl className="grid grid-cols-1 gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
+      {rows.map(([label, value]) => (
+        <div key={label} className="min-w-0">
+          <dt className="font-medium text-ink">{label}</dt>
+          <dd className="mt-0.5 break-words text-ink-soft">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/**
+ * One fold of the watch details: a header button that opens and closes
+ * its panel (a labelled region). Several can be open at once.
+ */
+function DetailsFold({ id, title, defaultOpen = false, children }) {
+  const [open, setOpen] = useState(defaultOpen)
+  return (
+    <div className="border-b border-line">
+      <h2 className="font-sans text-base font-semibold">
+        <button
+          type="button"
+          id={`${id}-button`}
+          aria-expanded={open}
+          aria-controls={`${id}-panel`}
+          onClick={() => setOpen(!open)}
+          className="flex w-full items-center justify-between gap-4 py-4 text-left hover:text-forest"
+        >
+          {title}
+          <Icon name={open ? 'chevronUp' : 'chevronDown'} className="size-5 shrink-0 text-ink-soft" />
+        </button>
+      </h2>
+      <div id={`${id}-panel`} role="region" aria-labelledby={`${id}-button`} hidden={!open} className="pb-5">
+        {children}
+      </div>
+    </div>
+  )
 }
 
 function SpecList({ rows }) {
@@ -236,12 +284,9 @@ function ConditionReport({ watch }) {
   ].filter(([, value]) => value)
 
   return (
-    <section aria-labelledby="condition-report">
-      <h2 id="condition-report" className="font-sans text-base font-semibold">
-        Condition report
-      </h2>
+    <>
       {grade ? (
-        <div className="mt-3 rounded-card bg-sand p-4">
+        <div className="rounded-card bg-sand p-4">
           <p className="text-sm">
             Grade: <strong className="font-semibold">{grade.label}</strong>
           </p>
@@ -276,7 +321,7 @@ function ConditionReport({ watch }) {
           </ul>
         </div>
       ) : null}
-    </section>
+    </>
   )
 }
 
@@ -518,18 +563,21 @@ function WatchDetail({ watch }) {
             </div>
           )}
 
-          <div className="mt-10 space-y-8">
-            <section>
-              <h2 className="font-sans text-base font-semibold">About this watch</h2>
-              <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-soft">{watch.description}</p>
-            </section>
-            {vintage ? <ConditionReport watch={watch} /> : null}
-            <section>
-              <h2 className="font-sans text-base font-semibold">Specifications</h2>
-              <div className="mt-2">
-                <SpecList rows={specRows(watch, variant)} />
-              </div>
-            </section>
+          <div className="mt-10 border-t border-line">
+            <DetailsFold id="watch-description" title="Product description" defaultOpen>
+              <p className="whitespace-pre-line text-sm leading-relaxed text-ink-soft">{watch.description}</p>
+            </DetailsFold>
+            {vintage ? (
+              <DetailsFold id="watch-condition" title="Condition report" defaultOpen>
+                <ConditionReport watch={watch} />
+              </DetailsFold>
+            ) : null}
+            <DetailsFold id="watch-specs" title="Specifications">
+              <SpecGrid rows={specRows(watch, variant)} />
+            </DetailsFold>
+            <DetailsFold id="watch-more" title="More information">
+              <SpecGrid rows={moreInfoRows(watch, variant)} />
+            </DetailsFold>
           </div>
         </div>
       </div>
