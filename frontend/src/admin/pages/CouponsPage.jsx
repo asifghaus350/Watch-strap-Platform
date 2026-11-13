@@ -55,6 +55,7 @@ const toForm = (coupon) => ({
   startAt: toLocalInput(coupon?.startAt),
   endAt: toLocalInput(coupon?.endAt),
   isActive: coupon?.isActive ?? true,
+  showOnSite: coupon?.showOnSite ?? false,
 })
 
 const optionalCount = (text) => (String(text).trim() === '' ? null : Number(text))
@@ -97,6 +98,7 @@ const toPayload = (values) => ({
   startAt: values.startAt ? new Date(values.startAt).toISOString() : null,
   endAt: values.endAt ? new Date(values.endAt).toISOString() : null,
   isActive: values.isActive,
+  showOnSite: values.showOnSite,
 })
 
 function CouponForm({ coupon, onSaved, onCancel }) {
@@ -178,6 +180,13 @@ function CouponForm({ coupon, onSaved, onCancel }) {
       </div>
 
       <ToggleField id="couponActive" label="Active" description="Inactive codes are refused at checkout" checked={values.isActive} onChange={(checked) => set('isActive', checked)} />
+      <ToggleField
+        id="couponShowOnSite"
+        label="Show on the site"
+        description="Listed under Offers available on product pages (straps or watches, as chosen above) and at checkout, where shoppers apply it with one click. Leave off for a private code you hand out yourself."
+        checked={values.showOnSite}
+        onChange={(checked) => set('showOnSite', checked)}
+      />
 
       {coupon ? <p className="text-xs text-muted">Used {coupon.usedCount} time{coupon.usedCount === 1 ? '' : 's'} so far.</p> : null}
 

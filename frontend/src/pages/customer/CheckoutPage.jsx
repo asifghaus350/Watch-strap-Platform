@@ -21,6 +21,7 @@ import { normalizePhone } from '../../utils/validators'
 import { thumbnail } from '../../utils/images'
 import { holdKey } from '../../utils/holdKey'
 import { DEFAULT_SETTINGS } from '../../config/site'
+import { couponOfferText, useCouponOffers } from '../../hooks/useCouponOffers'
 import { onlinePaymentOf } from '../../utils/payment'
 
 const PAYMENT_OPTIONS = [
@@ -292,6 +293,72 @@ function CouponBox({ applied, onApply, onRemove }) {
   )
 }
 
+/**
+ * Coupons the store shows on the site that fit this cart (straps, watches
+ * or both), each applied with one click. A coupon whose minimum the cart
+ * has not reached says how much more it needs, and its button waits.
+ */
+function AvailableCoupons({ items, onApply }) {
+  const { data: coupons = [] } = useCouponOffers()
+  const [busy, setBusy] = useState(null)
+  const [error, setError] = useState('')
+  const kinds = new Set(items.filter((line) => !line.issue).map((line) => (line.kind === 'watch' ? 'watches' : 'straps')))
+  const subtotalFor = (appliesTo) =>
+    items
+      .filter((line) => !line.issue && (appliesTo === 'both' || (line.kind === 'watch' ? 'watches' : 'straps') === appliesTo))
+      .reduce((sum, line) => sum + (line.lineTotal || 0), 0)
+  const fitting = coupons.filter((coupon) => coupon.appliesTo === 'both' || kinds.has(coupon.appliesTo))
+  if (!fitting.length) return null
+
+  const apply = async (code) => {
+    setBusy(code)
+    setError('')
+    try {
+      await onApply(code)
+    } catch (applyError) {
+      setError(applyError.message)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <div className="mt-4">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted">Available offers</p>
+      <ul className="mt-2 space-y-2">
+        {fitting.map((coupon) => {
+          const short = (coupon.minimumOrderValue || 0) - subtotalFor(coupon.appliesTo)
+          return (
+            <li key={coupon._id} className="flex items-center gap-3 rounded-lg border border-dashed border-line px-3 py-2.5">
+              <div className="min-w-0 flex-1 text-sm">
+                <p className="font-mono text-xs font-semibold tracking-wide">{coupon.code}</p>
+                <p className="text-ink-soft">{couponOfferText(coupon)}</p>
+                {short > 0 ? <p className="text-xs text-cognac">Add {formatPrice(short)} more to use it</p> : null}
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={short > 0 || Boolean(busy)}
+                loading={busy === coupon.code}
+                onClick={() => apply(coupon.code)}
+                aria-label={`Apply ${coupon.code}`}
+              >
+                Apply
+              </Button>
+            </li>
+          )
+        })}
+      </ul>
+      {error ? (
+        <p role="alert" className="mt-2 text-sm text-sale">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 function OrderSummary({ quote, onApplyCoupon, onRemoveCoupon, children }) {
   const { items, summary } = quote
 
@@ -327,6 +394,7 @@ function OrderSummary({ quote, onApplyCoupon, onRemoveCoupon, children }) {
 
       <div className="mt-5 border-t border-line pt-5">
         <CouponBox applied={summary.coupon} onApply={onApplyCoupon} onRemove={onRemoveCoupon} />
+        {summary.coupon ? null : <AvailableCoupons items={items} onApply={onApplyCoupon} />}
       </div>
 
       <dl className="mt-5 space-y-3 text-sm">

@@ -22,6 +22,12 @@ router.post("/validate", authenticate, validate(validateCouponRules), async (req
   sendSuccess(res, { message: `Coupon ${data.summary.coupon.code} applied`, data });
 });
 
+// GET /api/coupons/offers — coupons shown on the site (public, "Offers available")
+router.get("/offers", async (req, res) => {
+  const data = await couponService.listPublicOffers();
+  sendSuccess(res, { message: "Offers retrieved", data });
+});
+
 // Everything below is coupon management for admins.
 router.use(adminOnly);
 

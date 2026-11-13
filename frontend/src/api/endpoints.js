@@ -331,6 +331,11 @@ export const adminUserApi = {
   close: (id) => request({ method: 'post', url: `/users/${id}/close` }),
 }
 
+export const couponApi = {
+  /** Coupons the store shows on the site ("Offers available", public). */
+  offers: () => request({ url: '/coupons/offers' }),
+}
+
 export const adminCouponApi = {
   list: (params) => request({ url: '/coupons', params: cleanParams(params) }),
   create: (body) => request({ method: 'post', url: '/coupons', data: body }),

@@ -118,6 +118,13 @@ const couponSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+
+    // Listed under "Offers available" on product pages and at checkout
+    // (2026-11-14). Off: a private code the store hands out itself.
+    showOnSite: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,

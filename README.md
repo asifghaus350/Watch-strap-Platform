@@ -244,7 +244,7 @@ Sign in as the admin and you land on **http://localhost:5173/admin** (staff also
 | Reports | Sales for any period (Indian days): totals, revenue per day, COD vs online, best sellers, cancellations and refunds; download every order as CSV |
 | Orders | Filter by status, payment, date or customer; confirm → pack → ship → deliver with notes the customer sees; cancel or mark returned (stock comes back, paid orders are refunded) |
 | Customers | Search accounts with their orders and spend; create customer or staff accounts; change names and roles; deactivate an account (signs it out everywhere). Admins cannot deactivate or demote themselves. Download the filtered list as CSV |
-| Coupons | Percentage or fixed codes with a cap, minimum order, total and per-customer limits and dates; see each code's status and use |
+| Coupons | Percentage or fixed codes with a cap, minimum order, total and per-customer limits and dates; see each code's status and use; "Show on the site" lists a code under Offers available on product pages and at checkout |
 | Sets | Strap sets: pick 2 to 4 straps, the set price (checked against buying them separately), an optional cover and dates; see each set's state and orders, turn it off or delete it |
 | Promotions | Automatic offers (second strap off, buy X get Y, bundle price, first order, free delivery, free gift), limited to strap types or collections, with a minimum spend, dates, priority and optional limits (uses in all, uses per customer). See each offer's state and how many orders used it, and download which orders used which offer (CSV) |
 | Reviews | Publish, reject or hide customer reviews, with a reason the customer sees; filter by status, stars or product |
@@ -358,7 +358,7 @@ Base URL: `/api`. Write routes marked **admin** need an admin JWT (`Authorizatio
 | Cart | `POST /cart/preview` (guest, public) · `GET /cart` · `POST /cart/items` · `POST /cart/items/bulk` · `PUT /cart/items/:variantId` · `DELETE /cart/items/:variantId` · `DELETE /cart` · `POST /cart/merge` |
 | Wishlist (customer) | `GET /wishlist` · `POST /wishlist/:productId` · `DELETE /wishlist/:productId` |
 | Promotions | `GET /promotions/live` (public) · `GET /promotions?state=&type=&search=` · `POST` · `GET /:id` · `PUT /:id` · `PATCH /:id/status` (admin) |
-| Coupons | `POST /coupons/validate` (customer) · `GET /coupons` · `POST` · `GET /:id` · `PUT /:id` · `PATCH /:id/status` (admin) |
+| Coupons | `GET /coupons/offers` (public, the codes shown on the site) · `POST /coupons/validate` (customer) · `GET /coupons` · `POST` · `GET /:id` · `PUT /:id` · `PATCH /:id/status` (admin) |
 | Orders | `POST /orders/quote` · `POST /orders` (`Idempotency-Key` header) · `GET /orders` (own; admins see all, with `status`, `paymentStatus`, `paymentMethod`, `search` by order number or customer, `from`/`to`, `sort`, and per-status counts) · `GET /orders/:id` · `PATCH /orders/:id/cancel` · `PATCH /orders/:id/status` (admin) |
 | Payments (customer) | `POST /payments/create` · `POST /payments/verify` · `GET /payments/:id` |
 | Inventory (admin) | `GET /inventory?lowStock=true&outOfStock=true&search=` · `POST /inventory/adjust` · `GET /inventory/:variantId/history` |

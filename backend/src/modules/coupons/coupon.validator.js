@@ -75,6 +75,7 @@ const couponRules = (partial) => [
   }),
 
   booleanField("isActive"),
+  booleanField("showOnSite"),
 ];
 
 const listCouponRules = [

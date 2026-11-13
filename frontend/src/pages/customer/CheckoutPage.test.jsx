@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../../api/client'
-import { addressApi, authApi, cartApi, orderApi, paymentApi, settingsApi } from '../../api/endpoints'
+import { addressApi, authApi, cartApi, couponApi, orderApi, paymentApi, settingsApi } from '../../api/endpoints'
 import { DEFAULT_SETTINGS } from '../../config/site'
 import { envelope, renderWithProviders } from '../../test/render'
 import CheckoutPage from './CheckoutPage'
@@ -16,6 +16,7 @@ vi.mock('../../api/endpoints', () => ({
   orderApi: { quote: vi.fn(), place: vi.fn(), get: vi.fn(), list: vi.fn(), cancel: vi.fn() },
   paymentApi: { create: vi.fn(), verify: vi.fn() },
   settingsApi: { get: vi.fn() },
+  couponApi: { offers: vi.fn() },
 }))
 
 /** The settings the server sends, with `onlinePayment` as it has it set up (D42). */
@@ -69,6 +70,7 @@ const order = (overrides = {}) => ({
 beforeEach(() => {
   vi.clearAllMocks()
   withOnlinePayment('demo')
+  couponApi.offers.mockReturnValue(envelope([]))
   localStorage.setItem('ws_token', 'jwt')
   authApi.profile.mockReturnValue(envelope({ user: { name: 'Asha Rao', email: 'asha@example.com', role: 'customer' } }))
   cartApi.get.mockReturnValue(envelope(quote()))
@@ -119,6 +121,31 @@ describe('CheckoutPage', () => {
     expect(await screen.findByText('FLAT200')).toBeInTheDocument()
     expect(screen.getByText('−₹200')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Place order · ₹2,299' })).toBeInTheDocument()
+  })
+
+  it('lists the coupons shown on the site that fit the cart and applies one with a click', async () => {
+    const user = userEvent.setup()
+    couponApi.offers.mockReturnValue(
+      envelope([
+        { _id: 'c1', code: 'FLAT200', discountType: 'fixed', discountValue: 20000, appliesTo: 'straps', minimumOrderValue: 0, maximumDiscount: null },
+        { _id: 'c2', code: 'BIG500', discountType: 'fixed', discountValue: 50000, appliesTo: 'both', minimumOrderValue: 499900, maximumDiscount: null },
+        { _id: 'c3', code: 'WATCH1000', discountType: 'fixed', discountValue: 100000, appliesTo: 'watches', minimumOrderValue: 0, maximumDiscount: null },
+      ])
+    )
+    renderCheckout()
+
+    expect(await screen.findByText('Available offers')).toBeInTheDocument()
+    expect(screen.getByText('Flat ₹200 off on straps')).toBeInTheDocument()
+    // A watch coupon does not fit a strap cart.
+    expect(screen.queryByText('WATCH1000')).not.toBeInTheDocument()
+    // Short of its minimum: says how much more, and waits.
+    expect(screen.getByText('Add ₹2,500 more to use it')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Apply BIG500' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Apply FLAT200' }))
+    expect(await screen.findByText('−₹200')).toBeInTheDocument()
+    expect(orderApi.quote).toHaveBeenLastCalledWith('FLAT200')
+    expect(screen.queryByText('Available offers')).not.toBeInTheDocument()
   })
 
   it('shows an automatic offer and its free gift before the coupon', async () => {

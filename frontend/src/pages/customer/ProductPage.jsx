@@ -17,12 +17,12 @@ import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
 import { useToast } from '../../context/ToastContext'
 import { useProduct } from '../../hooks/queries'
-import { promotionsFor, useLivePromotions } from '../../hooks/usePromotions'
 import { useWishlist } from '../../hooks/useWishlist'
 import { useSeo } from '../../hooks/useSeo'
 import { formatPrice } from '../../utils/format'
 import { colorOf, colorOptions, galleryPhotos, initialVariant, isAvailable, pickVariant, sizeOf, sizeOptions } from '../../utils/variants'
 import NotFoundPage from './NotFoundPage'
+import OffersAvailable from '../../components/product/OffersAvailable'
 import { productPhoto, thumbnail } from '../../utils/images'
 
 const variantPhotos = (product) => product.variants.flatMap((variant) => variant.images || [])
@@ -172,27 +172,6 @@ function PurchaseBox({ variant, product }) {
       {soldOut ? <BackInStock variantId={variant._id} /> : null}
       <CompareToggle product={product} />
     </div>
-  )
-}
-
-/** Offers that apply to this strap, under the price. */
-function ProductOffers({ product }) {
-  const { data: live = [] } = useLivePromotions()
-  const offers = promotionsFor(product, live)
-  if (!offers.length) return null
-
-  return (
-    <ul className="mt-4 space-y-2" aria-label="Offers">
-      {offers.map((offer) => (
-        <li key={offer._id} className="flex gap-2.5 rounded-lg bg-forest-soft/60 px-3 py-2.5 text-sm">
-          <Icon name="tag" className="mt-0.5 size-4 shrink-0 text-forest" />
-          <span>
-            <span className="font-medium text-forest">{offer.title}</span>
-            {offer.description ? <span className="block text-xs text-ink-soft">{offer.description}</span> : null}
-          </span>
-        </li>
-      ))}
-    </ul>
   )
 }
 
@@ -350,7 +329,7 @@ function ProductDetail({ product }) {
             </>
           ) : null}
 
-          <ProductOffers product={product} />
+          <OffersAvailable product={product} />
           <ProductSets product={product} />
 
           {product.shortDescription ? <p className="mt-5 text-ink-soft">{product.shortDescription}</p> : null}
