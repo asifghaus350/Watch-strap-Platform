@@ -1701,6 +1701,12 @@ At most one coupon applies per order. A code is checked in this order, and the f
 - A use is counted when the order is placed. That update re-checks the limit at the same moment, so two customers cannot both take the last use. The loser gets `409 This coupon has just reached its usage limit`.
 - The use is given back when the order is cancelled, but not when it is returned.
 
+### GET /coupons/offers
+
+**Access:** Public.
+
+The coupons the store shows on the site ("Offers available" on product and watch pages, "Available offers" at checkout): `isActive` and `showOnSite`, started, not ended, and with uses left. Up to 10, lowest minimum first. Each is `{ _id, code, description, discountType, discountValue, appliesTo, minimumOrderValue, maximumDiscount, endAt }`; limits and counts are left out, and per-customer limits are still checked at checkout. Admins set `showOnSite` (boolean, default `false`) with `POST`/`PUT /coupons`.
+
 ### POST /coupons/validate
 
 **Access:** Signed in.

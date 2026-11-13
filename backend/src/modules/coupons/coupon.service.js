@@ -117,6 +117,28 @@ const findCouponOrThrow = async (id) => {
   return coupon;
 };
 
+/**
+ * "Offers available" (public): live coupons the store chose to show, that
+ * have started, not ended and still have uses left. Only what a shopper
+ * needs to read and type; per-customer limits are checked at checkout.
+ */
+const PUBLIC_OFFER_FIELDS = "code description discountType discountValue appliesTo minimumOrderValue maximumDiscount endAt";
+const listPublicOffers = async (now = new Date()) =>
+  Coupon.find({
+    isActive: true,
+    showOnSite: true,
+    $and: [
+      { $or: [{ startAt: null }, { startAt: { $lte: now } }] },
+      { $or: [{ endAt: null }, { endAt: { $gt: now } }] },
+      { $or: [{ usageLimit: null }, { $expr: { $lt: ["$usedCount", "$usageLimit"] } }] },
+    ],
+  })
+    .select(PUBLIC_OFFER_FIELDS)
+    .sort({ minimumOrderValue: 1, createdAt: -1 })
+    .limit(10)
+    .lean()
+    .then((coupons) => coupons.map(({ _id, ...coupon }) => ({ _id, ...coupon, appliesTo: coupon.appliesTo || "straps" })));
+
 const listCoupons = async ({ search, isActive, page = 1, limit = 10 }) => {
   const filter = {};
   if (search) filter.code = { $regex: normalizeCode(search).replace(/[^A-Z0-9_-]/g, ""), $options: "i" };
@@ -153,6 +175,7 @@ const setCouponStatus = async (id, isActive) => {
 };
 
 module.exports = {
+  listPublicOffers,
   normalizeCode,
   discountFor,
   evaluateCoupon,

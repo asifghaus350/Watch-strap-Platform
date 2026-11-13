@@ -5,6 +5,7 @@ import Icon from '../../components/common/Icon'
 import QuantityStepper from '../../components/common/QuantityStepper'
 import { Badge, Button, ErrorState, Skeleton } from '../../components/common/ui'
 import BackInStock from '../../components/product/BackInStock'
+import OffersAvailable from '../../components/product/OffersAvailable'
 import ProductCard from '../../components/product/ProductCard'
 import ProductReviews from '../../components/product/ProductReviews'
 import RatingStars from '../../components/product/RatingStars'
@@ -508,6 +509,8 @@ function WatchDetail({ watch }) {
             )}
           </ul>
           )}
+
+          {watch.sold ? null : <OffersAvailable product={{ _id: watch._id, kind: 'watch' }} className="mt-6" />}
 
           {watch.sold ? null : (
             <div className="mt-6">

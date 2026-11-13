@@ -346,6 +346,7 @@ describe('CouponsPage', () => {
         startAt: null,
         endAt: null,
         isActive: true,
+        showOnSite: false,
       })
     )
     expect(await screen.findByText('DIWALI25 created')).toBeInTheDocument()
