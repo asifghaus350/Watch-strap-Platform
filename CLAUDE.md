@@ -4,7 +4,7 @@ A MERN e-commerce site for watch straps in India (INR, COD). The core feature is
 
 ## How to work with Asif
 
-- Reply in **/**, short and clear.
+- Reply in **English**, short and clear.
 - **Never commit or push yourself.** Make the changes, run the tests, then give the exact `git add` / `git commit` / `git push` commands.
 - Only two permanent branches: `main` and `watch-strap-dev`. Work on `watch-strap-dev`, then merge to `main` with a GitHub PR. Never delete either branch, and remind Asif not to click "Delete branch" after a merge.
 - Keep the branding original (Watch Strap Co.). Never copy another shop.
