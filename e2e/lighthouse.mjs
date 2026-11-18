@@ -83,6 +83,10 @@ try {
 
   fs.mkdirSync(out, { recursive: true })
   chrome = await chromeLauncher.launch({ chromeFlags: ['--headless=new', '--no-sandbox'] })
+  // One unscored run first: the first audit otherwise pays for the cold API,
+  // server and Chrome (on CI the home page dropped from about 90 to 63 that
+  // way). The minimums stay the same.
+  await lighthouse(WEB, { port: chrome.port, logLevel: 'error', onlyCategories: ['performance'] })
   const rows = []
   for (const page of PAGES) {
     const result = await lighthouse(`${WEB}${page}`, { port: chrome.port, output: 'html', logLevel: 'error' })
