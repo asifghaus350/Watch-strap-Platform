@@ -42,6 +42,7 @@ const PAGES = [
 const MINIMUM = { performance: 0.7, accessibility: 0.95, 'best-practices': 0.9, seo: 0.9 }
 
 const WEB = `http://localhost:${WEB_PORT}`
+const RUNS = 3
 
 const waitFor = async (url, timeoutMs = 60_000) => {
   const until = Date.now() + timeoutMs
@@ -89,7 +90,15 @@ try {
   await lighthouse(WEB, { port: chrome.port, logLevel: 'error', onlyCategories: ['performance'] })
   const rows = []
   for (const page of PAGES) {
-    const result = await lighthouse(`${WEB}${page}`, { port: chrome.port, output: 'html', logLevel: 'error' })
+    // Three runs, keeping the one with the median performance score, as
+    // Lighthouse advises: a shared CI machine can slow one run by a few
+    // points (a page at 69 once, 80 on the next run). The minimums stay.
+    const runs = []
+    for (let run = 0; run < RUNS; run += 1) {
+      runs.push(await lighthouse(`${WEB}${page}`, { port: chrome.port, output: 'html', logLevel: 'error' }))
+    }
+    runs.sort((a, b) => a.lhr.categories.performance.score - b.lhr.categories.performance.score)
+    const result = runs[Math.floor(runs.length / 2)]
     const scores = Object.fromEntries(Object.keys(MINIMUM).map((key) => [key, result.lhr.categories[key].score]))
     const name = page === '/' ? 'home' : page.replace(/^\//, '').replace(/[^a-z0-9]+/gi, '-').slice(0, 60)
     fs.writeFileSync(path.join(out, `${name}.html`), result.report)
