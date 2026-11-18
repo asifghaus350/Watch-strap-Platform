@@ -33,7 +33,10 @@ jobs:
       - run: npm test
         env:
           NODE_OPTIONS: --max-old-space-size=4096
-      - run: npm audit --audit-level=high
+      # Asif's decision (2026-11-18): audit only what runs for customers. Test
+      # and build tools (Jest, Vite, Vitest) pull in picomatch, which has an
+      # open advisory with no fixed release yet and never reaches the site.
+      - run: npm audit --audit-level=high --omit=dev
 
   frontend:
     name: Storefront lint, tests and build
@@ -52,7 +55,10 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
-      - run: npm audit --audit-level=high
+      # Asif's decision (2026-11-18): audit only what runs for customers. Test
+      # and build tools (Jest, Vite, Vitest) pull in picomatch, which has an
+      # open advisory with no fixed release yet and never reaches the site.
+      - run: npm audit --audit-level=high --omit=dev
 
   e2e:
     name: Browser journeys, accessibility and Lighthouse
