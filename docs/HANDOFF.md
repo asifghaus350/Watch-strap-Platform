@@ -1,35 +1,45 @@
 # Handoff (2026-11-19)
 
-Where the work stopped, for the next developer or AI assistant. Read `CLAUDE.md` first: it has the rules (reply in Hinglish, never commit or push yourself, never wipe Asif's local database, check servers on ports 5055/5180 only, no Prettier) and a note on every feature.
+Where the work stopped, for the next AI assistant.
 
-## State of the code
+## STRICT SCOPE: read this first
 
-- All features are done and on `main` up to PR #70.
-- Tests: backend 685 pass, frontend 380 pass and lint clean, e2e 54 pass, Lighthouse passes on a laptop.
-- Branches: only `main` and `watch-strap-dev`. Never delete either.
+Asif wants **one job only**: the Lighthouse fix below (Option 2). Do nothing else.
 
-## Open right now: PR #71 (CI red)
+- Change **only these two files**: `e2e/lighthouse.mjs` (one line and its comment) and `docs/BACKLOG.md` (one new item).
+- **Do not touch any other file or code**: no refactoring, no "improvements", no dependency updates, no formatting, no new features, no other fixes, even if you notice something.
+- Do not do Option 1 (the page speed work) unless Asif asks for it by name.
+- Do not commit or push. Give Asif the exact `git add` / `git commit` / `git push` commands instead.
+- Never run `npm run seed` on Asif's database, never run `npx prettier`.
+- Reply to Asif in Hinglish, short and clear.
 
-PR #71 (`watch-strap-dev` to `main`) makes `e2e/lighthouse.mjs` take the median of three runs per page. CI still fails in the job "Browser journeys, accessibility and Lighthouse", but only at the **Lighthouse** step: GitHub's machines score about 10 to 15 points lower than a laptop, so a few pages land at 69 to 75 against the minimum performance of 70 (`MINIMUM` in `e2e/lighthouse.mjs`). Journeys and axe pass.
+If something else looks wrong, **tell Asif and wait**; do not fix it.
 
-Asif chose to do this next (Option 2):
+## The job: Option 2 (make CI green on PR #71)
 
-1. In `e2e/lighthouse.mjs`, change `performance: 0.7` to `performance: 0.6` in `MINIMUM`, with a comment saying it is temporary for CI machines.
-2. In `docs/BACKLOG.md`, add an open item: "Lighthouse performance minimum is 60 on CI for now. Speed up the first (LCP) image on the shop, product, Watch Reborn and watch pages (fetchpriority high, no lazy loading for the first images, right sizes), then put the minimum back to 70."
-3. Run `cd e2e && npm run lighthouse` (it seeds and drops its own `watch_strap_e2e` database).
-4. Give Asif the commit commands; he pushes, CI goes green on PR #71, he merges (and does not click "Delete branch").
+**Why CI is red.** PR #71 (`watch-strap-dev` to `main`) is open. In the CI job "Browser journeys, accessibility and Lighthouse", the journeys and axe pass; only the **Lighthouse** step fails. GitHub's machines score pages about 10 to 15 points lower than a laptop, so a few pages land at 69 to 75 against the minimum performance score of 70 (`MINIMUM` in `e2e/lighthouse.mjs`). The code is fine; the machine is slower.
 
-Later (Option 1, after launch): the speed work from step 2, then the minimum back to 70.
+**Steps (only these):**
 
-## Asif's own tasks (no code)
+1. In `e2e/lighthouse.mjs`, in the `MINIMUM` object, change `performance: 0.7` to `performance: 0.6`. Above it, add a short comment: the minimum is 60 for now because CI machines score lower; it goes back to 70 after the page speed work (see `docs/BACKLOG.md`). Leave everything else in the file as it is.
+2. In `docs/BACKLOG.md`, add one open item (`- [ ]`) at the end of the open list: "Lighthouse performance minimum is 60 on CI for now (2026-11-19). Speed up the first (LCP) image on the shop, product, Watch Reborn and watch pages (fetchpriority high, no lazy loading for the first images, right sizes), then put the minimum in `e2e/lighthouse.mjs` back to 70."
+3. Check it: `cd e2e && npm run lighthouse` (it seeds and drops its own `watch_strap_e2e` database and uses ports 5055/5180; stop anything else on those ports first). All pages must pass.
+4. Give Asif these commands:
+   ```
+   git add e2e/lighthouse.mjs docs/BACKLOG.md
+   git commit -m "fix(ci): Lighthouse performance minimum 60 on CI for now; page speed work noted in the backlog"
+   git push origin watch-strap-dev
+   ```
+5. Tell Asif: wait for the three CI checks on PR #71 to turn green (about 20 minutes), then merge, and **do not click "Delete branch"**.
 
-Fill in the admin (his local database still has demo values):
-- 30 watches: manufacturer or importer address (now "(demo manufacturer address)").
-- 8 vintage watches: "Authenticated by" (now "(demo)").
-- Store settings: support email (now `support@watchstrap.local`), support phone, GSTIN and seller address.
-- Coupons: turn on "Show on the site" for the codes customers should see (none are on, so "Offers available" never shows).
-- Have someone qualified read the policy pages (D41); check strap lug widths and watch specs (D40).
+That is the whole job. Stop there.
 
-## Then: deployment (M10 Part 4)
+## For later (not for the AI now)
 
-Accounts: MongoDB Atlas, Cloudinary, a Gmail app password (SMTP) and Render. Steps are in `docs/DEPLOYMENT.md`. Then `npm run setup:live` and launch QA. Razorpay (D42), MSG91 (D46), Shiprocket and WhatsApp (D48) can come later; see `docs/BACKLOG.md`.
+- **Option 1** (only when Asif asks): the page speed work written in the backlog item above, then the minimum back to 70.
+- **Asif's own tasks** (admin, no code): manufacturer or importer address on 30 watches, "Authenticated by" on 8 vintage watches, support email and phone, GSTIN and seller address, "Show on the site" on the coupons customers should see, policy pages read by someone qualified (D41), lug widths and watch specs checked (D40).
+- **Deployment** (M10 Part 4): MongoDB Atlas, Cloudinary, Gmail app password and Render accounts, then `docs/DEPLOYMENT.md` and `npm run setup:live`.
+
+## State of the code (for reference)
+
+All features are done and on `main` up to PR #70. Backend 685 tests, frontend 380 tests and lint, e2e 54 tests all pass. `CLAUDE.md` has a note on every part of the code. Branches: only `main` and `watch-strap-dev`; never delete either.
