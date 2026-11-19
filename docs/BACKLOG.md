@@ -93,6 +93,7 @@ Everything still to build, fix or decide, collected on 7 October 2026 after M7 P
 - [ ] D46. SMS provider for mobile OTP sign-in. (2026-10-20: code done: MSG91 flow template `MSG91_TEMPLATE_OTP`. Left: MSG91 account, DLT sender ID and template registration, then one real sign-in.)
 - [ ] D47. Email service (SMTP). Set `SMTP_URL` so order updates, password and verification links, team alerts (new orders, low stock, return requests), return updates and the account-closed note really go out. Without it, development only prints them and production sends nothing.
 - [ ] D48. Shiprocket and WhatsApp Business accounts (optional). Code done (D43, B26). Left: the accounts, the Shiprocket webhook token and approved WhatsApp templates, then one real parcel and one real message.
+- [ ] D49. Partial return refund when an offer no longer applies (2026-11-19). Today `return.service` `suggestedRefund` shares the order's discounts by value, so on a "Buy 2 straps, 20% off the second" order (Rs 1,399 + Rs 1,199, Rs 239 off, paid Rs 2,359) returning one strap suggests Rs 1,089. The kept strap no longer earns the offer, so the fair refund is paid minus the kept items priced again without it: Rs 2,359 - Rs 1,399 = Rs 960. Fix: re-price the kept lines through the promotion engine (and coupon minimum) and suggest `paid - keptPrice`, never below 0; keep the admin's editable refund box. Until then, staff correct the amount by hand.
 
 ## E. Later (noted 2026-10-26, to do after the current work)
 
