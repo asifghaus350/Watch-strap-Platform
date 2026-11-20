@@ -1,4 +1,7 @@
-# Handoff (2026-11-19)
+# Handoff (2026-11-19, updated 2026-11-20)
+
+> **Update 2026-11-20: CI is green.** PR #71 (median of three Lighthouse runs) was merged and `main` passed every check with the performance minimum still at 70. **There is no job to do now.** Do the Option 2 steps below **only if** the Lighthouse step fails again on CI and Asif asks for it. Otherwise touch nothing and wait for Asif.
+
 
 Where the work stopped, for the next AI assistant.
 
