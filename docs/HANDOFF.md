@@ -1,6 +1,6 @@
 # Handoff (2026-11-19, updated 2026-11-20)
 
-> **Update 2026-11-20: CI is green.** PR #71 (median of three Lighthouse runs) was merged and `main` passed every check with the performance minimum still at 70. **There is no job to do now.** Do the Option 2 steps below **only if** the Lighthouse step fails again on CI and Asif asks for it. Otherwise touch nothing and wait for Asif.
+> **Update 2026-11-20: DO THE JOB NOW.** The median of three runs (PR #71) was not enough: the Lighthouse step failed again on PR #72. Asif has decided: **do Option 2 below now, exactly as written, and nothing else.**
 
 
 Where the work stopped, for the next AI assistant.
@@ -20,20 +20,20 @@ If something else looks wrong, **tell Asif and wait**; do not fix it.
 
 ## The job: Option 2 (make CI green on PR #71)
 
-**Why CI is red.** PR #71 (`watch-strap-dev` to `main`) is open. In the CI job "Browser journeys, accessibility and Lighthouse", the journeys and axe pass; only the **Lighthouse** step fails. GitHub's machines score pages about 10 to 15 points lower than a laptop, so a few pages land at 69 to 75 against the minimum performance score of 70 (`MINIMUM` in `e2e/lighthouse.mjs`). The code is fine; the machine is slower.
+**Why CI is red.** (`.github/workflows/ci.yml` and `CLAUDE.md` already hold Asif's approved change: CI runs only on pull requests and `main`, and skips docs-only changes. Do not edit them; just include them in the commit.) In the CI job "Browser journeys, accessibility and Lighthouse", the journeys and axe pass; only the **Lighthouse** step fails. GitHub's machines score pages about 10 to 15 points lower than a laptop, so a few pages land at 69 to 75 against the minimum performance score of 70 (`MINIMUM` in `e2e/lighthouse.mjs`). The code is fine; the machine is slower.
 
 **Steps (only these):**
 
 1. In `e2e/lighthouse.mjs`, in the `MINIMUM` object, change `performance: 0.7` to `performance: 0.6`. Above it, add a short comment: the minimum is 60 for now because CI machines score lower; it goes back to 70 after the page speed work (see `docs/BACKLOG.md`). Leave everything else in the file as it is.
-2. In `docs/BACKLOG.md`, add one open item (`- [ ]`) at the end of the open list: "Lighthouse performance minimum is 60 on CI for now (2026-11-19). Speed up the first (LCP) image on the shop, product, Watch Reborn and watch pages (fetchpriority high, no lazy loading for the first images, right sizes), then put the minimum in `e2e/lighthouse.mjs` back to 70."
+2. In `docs/BACKLOG.md`, add one open item right after D49, numbered D50: "- [ ] D50. Lighthouse performance minimum is 60 on CI for now (2026-11-19). Speed up the first (LCP) image on the shop, product, Watch Reborn and watch pages (fetchpriority high, no lazy loading for the first images, right sizes), then put the minimum in `e2e/lighthouse.mjs` back to 70."
 3. Check it: `cd e2e && npm run lighthouse` (it seeds and drops its own `watch_strap_e2e` database and uses ports 5055/5180; stop anything else on those ports first). All pages must pass.
 4. Give Asif these commands:
    ```
-   git add e2e/lighthouse.mjs docs/BACKLOG.md
+   git add e2e/lighthouse.mjs docs/BACKLOG.md .github/workflows/ci.yml CLAUDE.md
    git commit -m "fix(ci): Lighthouse performance minimum 60 on CI for now; page speed work noted in the backlog"
    git push origin watch-strap-dev
    ```
-5. Tell Asif: wait for the three CI checks on PR #71 to turn green (about 20 minutes), then merge, and **do not click "Delete branch"**.
+5. Tell Asif: open a pull request from `watch-strap-dev` to `main`, wait for its CI checks to turn green (about 20 minutes), then merge, and **do not click "Delete branch"**.
 
 That is the whole job. Stop there.
 
