@@ -1,13 +1,16 @@
-# Runs on every push to the two branches and on every pull request (C38):
-# API tests, storefront lint, tests and build, then the browser journeys,
-# the accessibility audit (axe) and the Lighthouse check against a real
-# MongoDB.
+# Runs on every pull request and on every push to main (C38): API tests,
+# storefront lint, tests and build, then the browser journeys, the
+# accessibility audit (axe) and the Lighthouse check against a real MongoDB.
+# Asif's decision (2026-11-20): no run on pushes to watch-strap-dev (its pull
+# request tests the same code) and none when only docs or Markdown change.
 name: CI
 
 on:
   push:
-    branches: [main, watch-strap-dev]
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
   pull_request:
+    paths-ignore: ["docs/**", "**.md"]
 
 concurrency:
   group: ci-${{ github.ref }}
