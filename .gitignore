@@ -46,3 +46,6 @@ e2e/reports/
 
 # Your own uploaded product photos, kept through `npm run seed` (backend/seed/localPhotos.js)
 backend/seed/local/
+
+# Personal interview notes (kept on this laptop only)
+docs/PROJECT_GUIDE.md
