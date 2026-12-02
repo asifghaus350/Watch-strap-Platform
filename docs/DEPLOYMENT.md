@@ -112,18 +112,22 @@ Create these, logging in with GitHub where offered:
 
 The photos on your laptop (`backend/uploads/`) go to Cloudinary in step 9 (`npm run setup:live`); you do not upload them again.
 
-### Step 4: Email (Brevo or Gmail)
+### Step 4: Email (Brevo)
+
+Render's free plan blocks the usual email ports (25, 465 and 587), so Gmail times out there ("Connection timeout" in the order's Customer updates). Use Brevo on port **2525**, which Render does not block.
 
 **Brevo:**
 1. **Senders & IP** → add and verify the sender email (for example your Gmail).
 2. **SMTP & API** → **SMTP** → create an SMTP key. Note the login (looks like `xxxx@smtp-brevo.com`).
 3. `SMTP_URL`:
    ```
-   smtp://<login>:<smtp-key>@smtp-relay.brevo.com:587
+   smtp://<login>:<smtp-key>@smtp-relay.brevo.com:2525
    ```
    Write the login with `@` as `%40`.
 
-**Or Gmail:**
+**Or SMTP2GO** (free, 1,000 emails a month), also on port 2525: verify the sender under **Sending → Verified Senders**, add an SMTP user under **Sending → SMTP Users**, then `SMTP_URL=smtp://<user>:<password>@mail.smtp2go.com:2525`.
+
+**Gmail** works only on a paid Render plan (or another host that allows port 465):
 1. Google account → Security → 2-step verification on → **App passwords** → create one.
 2. `SMTP_URL`:
    ```

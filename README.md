@@ -4,7 +4,9 @@ A full-stack e-commerce platform for watch straps, built with the MERN stack. It
 
 The platform targets the Indian market (INR, COD + online payments) and is designed as a production-style product, not a CRUD demo.
 
-> **Status:** Tier 1 (the core store) is complete. The storefront, Find My Strap, cart, checkout (COD and a simulated online payment), orders, inventory, the admin back office and verified reviews work end to end and have been through a full QA pass ([QA report](docs/QA_REPORT.md)). Tier 2 (M7) is complete too: promotions, CMS pages, blog and FAQ, customer gallery, newsletter, support requests, store settings, a configurable homepage, an activity log and CSV exports, checked in a second QA pass. The account extras (M8) are done as well: mobile number sign-in, Google sign-in, password reset and email verification by email, a profile page, and signing out that revokes the token on the server. The shopping extras (M9) are done and checked too: search suggestions, My Watches, recently viewed, back-in-stock alerts, compare, an interactive lug width guide and strap sets. Next is the launch (M10); see the roadmap below.
+**🌐 Live site: [watch-strap.onrender.com](https://watch-strap.onrender.com)** (a real store, live since 2 December 2026; the first visit can take up to a minute while the free server wakes up).
+
+> **Status:** Live. Every milestone in the roadmap below is built, tested and deployed: the core store (Find My Strap, cart, checkout, orders, inventory, admin back office, verified reviews), the advanced features (promotions, CMS, blog, FAQ, newsletter, support requests, store settings, activity log), account extras (mobile and Google sign-in, password reset), shopping extras (My Watches, compare, back-in-stock alerts, strap sets), the installable app and dark mode, and **Watch Reborn**, a second section that sells new and vintage watches. Each milestone went through its own QA pass ([QA report](docs/QA_REPORT.md)).
 
 ![Find My Strap: the straps that fit a Seiko Cocktail Time](docs/screenshots/03-find-my-strap.jpg)
 
@@ -21,13 +23,12 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Order lifecycle with side effects.** Placed → confirmed → packed → shipped → delivered, with cancellation and returns that put stock back, refund paid orders and release coupon uses. Every stock change is recorded in an append-only ledger.
 - **An admin panel to run the store.** Dashboard and sales reports, order fulfilment, products with photo uploads and variants, stock with a full history, customers and staff accounts, coupons, the watch catalogue and strap compatibility, all without touching the API by hand. It loads as a separate bundle, so shoppers never download it.
 - **Fast first load.** Only the shopping path (home, shop, product, Find My Strap, cart, sign in) is in the main file (142 kB); every other page downloads the first time it is opened, and libraries sit in their own file that browsers keep cached across releases.
-- **Watch Reborn (in progress, M11).** A section for new watches (Titan, Fastrack, Sonata, Casio and Timex, as an authorised dealer) and single-piece vintage watches with an honest condition report. Built and tested (M11, see the M11 QA in [docs/QA_REPORT.md](docs/QA_REPORT.md)): the back office (watches, dial-colour variants, vintage reports, brands, promo tiles), demo data, and the shop's Watch Reborn home, an All watches page, New and Vintage listings and brand pages, with 17 filters that show how many watches each option gives, honest badges (Sold, Only N left, Best seller, Trending, New) and a separate watch comparison; and the watch page (zoomable photos, dial-colour swatches, price with MRP, Buy now, delivery check by PIN code, specifications, the vintage condition report with flaw photos, **straps that fit the watch**, recommendations, "customers also bought" from real orders). A watch and a strap that fits it go in one cart and one order. Selling rules: cash on delivery up to ₹15,000, a 15-minute hold on a vintage piece at checkout (two people cannot buy the one piece), serial numbers before a watch ships, a GST tax invoice PDF for every confirmed order, return windows by kind, and offers and coupons for straps, watches or both. Watches never appear in the strap shop: the site has two sections, **Straps** and **Watches**, switched by tabs at the top, each with its own menu, search and main button; cart, checkout and account are shared. See [docs/M11_PLAN.md](docs/M11_PLAN.md).
+- **Watch Reborn.** A section for new watches (Titan, Fastrack, Sonata, Casio and Timex, as an authorised dealer) and single-piece vintage watches with an honest condition report. Built and tested (see the M11 QA in [docs/QA_REPORT.md](docs/QA_REPORT.md)): the back office (watches, dial-colour variants, vintage reports, brands, promo tiles), demo data, and the shop's Watch Reborn home, an All watches page, New and Vintage listings and brand pages, with 17 filters that show how many watches each option gives, honest badges (Sold, Only N left, Best seller, Trending, New) and a separate watch comparison; and the watch page (zoomable photos, dial-colour swatches, price with MRP, Buy now, delivery check by PIN code, specifications, the vintage condition report with flaw photos, **straps that fit the watch**, recommendations, "customers also bought" from real orders). A watch and a strap that fits it go in one cart and one order. Selling rules: cash on delivery up to ₹15,000, a 15-minute hold on a vintage piece at checkout (two people cannot buy the one piece), serial numbers before a watch ships, a GST tax invoice PDF for every confirmed order, return windows by kind, and offers and coupons for straps, watches or both. Watches never appear in the strap shop: the site has two sections, **Straps** and **Watches**, switched by tabs at the top, each with its own menu, search and main button; cart, checkout and account are shared. See [docs/M11_PLAN.md](docs/M11_PLAN.md).
 - **Newsletters and support replies.** Admins write newsletters in the page format, try them on their own inbox and send them once to every subscriber, each with their own unsubscribe link. Contact-form guests get a private page for their request and an email for every staff reply. Guest orders move into an account with the same email once that email is verified.
 - **Guest checkout and order tracking.** Visitors can buy without an account: an email and a delivery address are enough. The browser keeps a link to the order (pay online, see it, cancel it), and the public Track order page finds any order by its number and the email or mobile number used. Header shortcuts (Track order, Wishlist, Account, Cart) carry labels on larger screens.
 - **Order emails and parcel tracking.** Every order update is emailed to the customer (guests too). Staff add the courier and tracking number when they ship (or book it with Shiprocket in one click), customers get a "Track your parcel" link on their order and on Track order, and the courier's webhook marks the order delivered by itself.
 - **Order updates on WhatsApp.** At checkout customers tick "Send order updates on WhatsApp" (pre-ticked from their last choice or their profile). They get a message when the order is placed (online orders once paid), shipped (with the courier note), delivered, cancelled or returned, to the delivery phone, each one only once. They can stop them from the order page. Admins see each message's outcome on the order and can send a failed one again. It uses the WhatsApp Business Cloud API with approved templates; a slow or failing WhatsApp never delays or breaks an order.
 - **Dark mode.** A sun/moon button in the header (and a Theme menu in the footer: same as device, light or dark). The first visit follows the device; the choice is remembered, and the right theme is set before the page paints, so it never flashes white. The admin panel follows it too.
-- **See the strap on a watch.** "On a watch" in the product gallery draws the chosen strap on a watch: its colour, its material (leather stitching, suede nap, rubber gloss, nylon weave, sailcloth or canvas pattern) and its real lug width, on a square case for Apple Watch bands. Customers pick a steel, gold or black case and a black, white or blue dial; it stays open while they try other colours and sizes.
 - **Installable app (PWA).** Customers can add the store to their phone's home screen ("Install the app" in the footer, or Share → Add to Home Screen on iPhone). It opens full screen with its own icon and shortcuts (Find my strap, My orders, Cart). Built files are cached so it opens quickly; prices, stock and orders always come live from the API, never from a cache. Offline, a strip says so, and a new page shows an offline screen that reloads itself when the connection returns.
 - **Automatic promotions.** Six kinds of offers, with no code to type:
   - second strap off,
@@ -45,8 +46,8 @@ The platform targets the Indian market (INR, COD + online payments) and is desig
 - **Run the store without code changes.** Admins set the store name, contact details, delivery charges, the announcement bar and the new-arrival window, and choose the order, visibility and headings of the homepage sections. Checkout prices delivery from these settings.
 - **Staff roles.** Besides the admin (everything), **Operations** staff run orders and shipping, products, watches, sets and stock, and **Support** staff see every order (and can cancel one), look customers up, moderate reviews and the gallery and answer the support inbox. Each sees only their part of the admin panel, and the API checks every request. Admins add staff from Customers → Add account.
 - **Activity log.** Every change an admin makes is recorded in plain words, for example "Moved order WS-261005-0001 to shipped" or "Changed stock of HFL-20-TAN by +25 (Supplier delivery)". The log stores the names of changed fields, never their values, so passwords cannot end up in it.
-- **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Every review waits for an admin to publish it, and product ratings are calculated from published reviews only.
-- **Tested.** 606 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 333 frontend tests; and a 262-request Postman collection, 54 browser tests (with an accessibility audit) and a Lighthouse check covers the same API.
+- **Verified reviews.** Only a customer whose order was delivered can review that strap, once per item, with up to 3 photos. Reviews go live at once or wait for an admin (a store setting), staff can hide any review, and product ratings are calculated from published reviews only.
+- **Tested.** 685 API tests run against in-memory MongoDB (both a replica set and a standalone server), including a check that every admin route turns away visitors and customers; 380 frontend tests; 54 browser tests in Playwright (customer journeys, phone widths and an accessibility audit with axe); a Lighthouse performance check; and a 278-request Postman collection. GitHub Actions runs them on every pull request, and the live site deploys only when they pass.
 
 ## 📸 Screenshots
 
@@ -86,9 +87,9 @@ The [specification](docs/Watch_Strap_Master_Specification.pdf) splits the produc
 |---|---|---|
 | **Tier 1: Core** | Accounts and roles, addresses, catalog (categories, collections, materials, colours, products, variants), watch hierarchy, compatibility and Find My Strap, search, filters, sorting and pagination, cart, wishlist, checkout (COD and mock online), orders and payment state, inventory with a stock ledger, verified reviews, coupons, admin dashboard and every admin screen, image upload | **Done** (M0–M6) |
 | **Tier 2: Advanced** | Promotions (second-item discount, buy X get Y, free gift), customer photo gallery, CMS pages, blog, FAQ, newsletter, support requests, store settings, configurable homepage, activity log | **Done** (M7) |
-| **Tier 3: Future** | Designed for, not built: real payment gateway (Razorpay), shipping provider (Shiprocket), email notifications, multi-currency, recommendations, abandoned-cart recovery, Docker, CI/CD | Not started |
+| **Tier 3: Future** | Payment gateway (Razorpay), shipping provider (Shiprocket), email, SMS and WhatsApp notifications, recommendations, abandoned-cart recovery, CI/CD; multi-currency and Docker | **Mostly done** (all but multi-currency and Docker) |
 
-Extra milestones M8–M10 add account and shopping extras and the launch; see the roadmap below.
+Extra milestones M8–M11 add account and shopping extras, the launch and Watch Reborn; see the roadmap below.
 
 ## 🛠️ Tech stack
 
@@ -266,7 +267,7 @@ Sign in as the admin and you land on **http://localhost:5173/admin** (staff also
 ### Postman
 
 Import the collection [`docs/postman/Watch-Strap-Platform.postman_collection.json`](docs/postman/Watch-Strap-Platform.postman_collection.json) and the environment [`Watch-Strap-Platform.postman_environment.json`](docs/postman/Watch-Strap-Platform.postman_environment.json), then pick the **Watch Strap Platform (local)** environment.
-- It has one folder per module (24 folders, 222 requests).
+- It has one folder per module (278 requests).
 - Every request has a saved example response.
 - Run **Auth → Login as admin** and **Login as customer** first. Tokens and ids are saved into collection variables automatically, so the folders can be run top to bottom.
 - The environment only sets `baseUrl`. Change it there if your API is not on port 5000.
@@ -438,7 +439,7 @@ The browser tests (`e2e/`, Playwright) start their own API on port 5055 and stor
 - **Order SMS need a provider.** With `SMS_PROVIDER=msg91`, an auth key and DLT-approved templates, customers who did not choose WhatsApp get an SMS for each update; without them no SMS is sent.
 - **Policy pages are sample text.** The shipping, returns, privacy and terms pages in the demo data must be replaced with a store's own, reviewed text before going live.
 - **Demo data is illustrative.** Watch lug widths and products are examples, not manufacturer specifications.
-- **Not deployed yet.** The app runs locally. The code for going live is ready (`render.yaml`, `npm run setup:live`, production start checks); the free setup, step by step, is in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- **Runs on free plans.** The live site uses Render, MongoDB Atlas and Cloudinary free tiers ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)). Render's free server sleeps after 15 idle minutes (an uptime monitor keeps it awake) and blocks the usual email ports, so email goes through a provider on port 2525.
 
 ## 🗺️ Roadmap
 
@@ -454,7 +455,8 @@ The browser tests (`e2e/`, Playwright) start their own API on port 5055 and stor
 | M7 | Tier 2: store settings, homepage sections, activity log, promotions, CMS pages, blog and FAQ, customer gallery, newsletter, support requests, CSV exports, M7 QA | Done |
 | M8 | Account extras: profile page, mobile number sign-in, Google sign-in, forgot password, email verification, sign out everywhere, M8 QA | Done |
 | M9 | Shopping extras: My Watches, lug width guide, recently viewed, back-in-stock alerts, compare, search suggestions, strap sets (bundles) | Done, see the [QA report](docs/QA_REPORT.md) |
-| M10 | Launch: smaller first load and installable app (Part 1, done), dark mode and strap-on-watch preview (Part 2, done), WhatsApp order updates (Part 3, done), live deployment and launch QA (Part 4: code done 2026-11-05; deployment and launch QA wait for the accounts) | In progress |
+| M10 | Launch: smaller first load and installable app, dark mode, WhatsApp order updates, live deployment on Render, MongoDB Atlas and Cloudinary | Done, live since 2 December 2026 |
+| M11 | Watch Reborn: new and vintage watches, watch pages with the straps that fit, COD limit, vintage holds, serial numbers, GST invoices and credit notes, returns | Done |
 
 ## 📚 Documentation
 
@@ -464,8 +466,13 @@ The browser tests (`e2e/`, Playwright) start their own API on port 5055 and stor
 | [API reference](docs/API.md) | Every endpoint with its access, parameters, limits and errors |
 | [Database notes](docs/DATABASE.md) | Collections, fields, relationships and indexes |
 | [QA report](docs/QA_REPORT.md) | The acceptance checklist, how each item was tested, and bugs fixed |
-| [Postman collection](docs/postman/) | 222 requests in 24 folders, with an environment and example responses |
+| [Postman collection](docs/postman/) | 278 requests, with an environment and example responses |
+| [Deployment guide](docs/DEPLOYMENT.md) | How the live site runs on free plans, step by step |
 
 ## 👤 Author
 
-Built by [Asif Ghaus](https://github.com/asifghaus350).
+Designed and built solo by [Asif Ghaus](https://github.com/asifghaus350), with an AI coding assistant (Claude Code) as a pair programmer. The working notes for the assistant are in [CLAUDE.md](CLAUDE.md).
+
+## ©️ Copyright
+
+© 2026 Asif Ghaus / Watch Strap Co. All rights reserved. This code is shared so it can be read and reviewed. It is not open source: please do not copy, reuse or redistribute it, in whole or in part, without written permission.
